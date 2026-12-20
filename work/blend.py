@@ -95,6 +95,27 @@ def setup(sc,kind):
     bpy.ops.object.select_all(action='DESELECT')
 campus=bpy.context.scene
 setup(campus,'校园')
+# Keep the trim editable. Weld split glTF normals only on the selected hard surfaces.
+import bmesh
+for ob in campus.objects:
+    if ob.type != 'MESH' or not ('倒角石材' in ob.name or '门厅金属构件' in ob.name):
+        continue
+    bm=bmesh.new()
+    bm.from_mesh(ob.data)
+    bmesh.ops.remove_doubles(bm,verts=list(bm.verts),dist=.00001)
+    bm.to_mesh(ob.data)
+    bm.free()
+    ob.data.update()
+    for poly in ob.data.polygons:
+        poly.use_smooth=True
+    bevel=ob.modifiers.new('边缘倒角','BEVEL')
+    bevel.width=.009 if '金属' in ob.name else .003
+    bevel.segments=2
+    bevel.limit_method='ANGLE'
+    bevel.angle_limit=.4
+    bevel.harden_normals=True
+    normals=ob.modifiers.new('加权法线','WEIGHTED_NORMAL')
+    normals.keep_sharp=True
 bpy.ops.scene.new(type='EMPTY')
 setup(bpy.context.scene,'室内')
 bpy.context.window.scene=campus

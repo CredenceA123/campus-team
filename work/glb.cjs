@@ -44,7 +44,7 @@ for(let {area,base,g,m,inst} of batches.values()){
  if(!countIdx)continue
  geo.setIndex(new T.BufferAttribute(idx.slice(0,countIdx),1))
  let mt=new T.MeshStandardMaterial({vertexColors:true,side:m.side,map:m.map||null,alphaTest:m.alphaTest,metalness:m===silver?.72:m.isMeshPhongMaterial?.19:m===pane?.22:0,roughness:m.isMeshPhongMaterial?.26:m===pane?.21:.84,transparent:m.transparent,opacity:m.opacity})
- let mesh=new T.Mesh(geo,mt);mesh.name=area+' · '+(m===brickWalk?'红砖步道':m===pane?'玻璃':m.map?'题字':g===plane?'铺装':'结构');parent.add(mesh)
+ let mesh=new T.Mesh(geo,mt);mesh.name=area+' · '+(m===stoneTrim?'倒角石材':m===brickWalk?'红砖步道':m===pane?'玻璃':m.map?'题字':g===plane?'铺装':'结构');parent.add(mesh)
 }
 if(!indoor){
  moving=air=0;animateStudent(0,false);const student=body.clone(true),rig=new T.Group();rig.name='学生 · 春秋校服';rig.add(student);rig.position.set(0,.06,-11);group.add(rig)
