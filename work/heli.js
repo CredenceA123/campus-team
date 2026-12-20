@@ -422,7 +422,7 @@ function playExplosionSound(){
 
   // 主总线：软削波饱和器增强低频冲击力，避免数字破音
   const shaper=ac.createWaveShaper();shaper.curve=expSoftCurve;shaper.oversample='2x'
-  const master=ac.createGain();master.gain.setValueAtTime(.88,now)
+  const master=ac.createGain();master.gain.setValueAtTime(.528,now)
   shaper.connect(master);master.connect(ac.destination)
 
   // 1. 超音速爆轰脆响（0..0.09s）
