@@ -184,6 +184,37 @@ for(let i of [4,5,6,8]){
  go(0);animateStudent(0,false);project.updateMatrixWorld(true)
  const size=new T.Box3().setFromObject(body,true).getSize(V())
  stats.student=size.toArray()
+ // Test all wind phases by expanding each triangle by the shader's maximum displacement.
+ const flags=[],branches=[],eastRows=new Set()
+ for(const {area,g,m,inst} of batches.values()){
+  const flag=area==='田径场 · 东侧旗台'&&g===cloth
+  const crown=m===leafMat
+  const seat=area==='田径场 · 东看台'&&g.name==='stadium-seat'
+  if(!flag&&!crown&&!seat&&g!==bough&&g!==trunk)continue
+  for(const [matrix] of inst){
+   const [x,y,z]=V().setFromMatrixPosition(matrix).toArray()
+   if(seat){eastRows.add(y);continue}
+   if(abs(x-fx-49.64)>23||abs(z-fz)>32)continue
+   const pos=g.attributes.position,idx=g.index
+   const points=Array.from({length:pos.count},(_,i)=>{
+    const p=V().fromBufferAttribute(pos,i),bend=max(0,p.y+.45)*.065
+    const d=flag?V(0,.018*p.x,.048*p.x):crown?V(1.45*bend,0,.75*bend):V()
+    return new T.Box3(p.clone().sub(d),p.add(d)).applyMatrix4(matrix)
+   })
+   if(flag){flags.push(points.reduce((b,p)=>b.union(p),new T.Box3()));continue}
+   for(let i=0;i<(idx?idx.count:pos.count);i+=3){
+    const b=new T.Box3()
+    for(let j=i;j<i+3;j++)b.union(points[idx?idx.getX(j):j])
+    branches.push(b)
+   }
+  }
+ }
+ test(flags.length===3,'三面旗')
+ test(flags.every(f=>!branches.some(b=>b.intersectsBox(f))),'旗面风动净空')
+ stats.eastRows=eastRows.size
+ stats.seatRatio=(Math.min(...eastRows)+.024-fieldBed-.061)*siteScale/size.y
+ test(eastRows.size===5&&stats.seatRatio>.41&&stats.seatRatio<.49,'看台排数和座面相对高度')
+
  stats.bike=scooter.getWorldScale(V()).toArray()
  stats.trees=trees.length
  test(size.distanceTo(V(.9721077217658208,2.710309456689913,.5127751633797075))<.00001,"学生与接力版10同尺寸")
