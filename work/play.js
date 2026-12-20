@@ -484,7 +484,7 @@ function walkY(x,z){
  const r=(x-arcCenter)*sin(.59)-(z-tz)*cos(.59)
  if(r>=55.8&&r<=57.5&&abs((x-arcCenter)*cos(.59)+(z-tz)*sin(.59))<6.5)return .124+.12*min(3,Math.floor((57.5-r)/.2))
  if(abs(z+318)<5.3&&x>69.445&&x<92.85)return x>=77.7?2.38:.136+.132*clamp(Math.floor((x-69.445)/.48),0,17)
- if(abs(x-garageX)<4&&z<=-19&&z>=-54)return garageLevel(x,z)+.036
+ if(abs(x-garageX)<4&&((z<=-19&&z>=-54)||(z>=-168&&z<=-133)))return garageLevel(x,z)+.036
  if(x>=-118&&x<=55&&z>=-330&&z<=-270)return max(.043,pavilionStepY(x,z)+.004)
  if(onRoad(x,z))return .111
  if(Math.hypot(x-cx,z-cz)<23)return .085
@@ -632,7 +632,7 @@ draw(px,pz,7,7,'#a54128')
 for(let [x,z,h,t,inForest] of trees){ctx.fillStyle=inForest?'#568658':'#96b487';ctx.beginPath();ctx.arc(x,z,2.4,0,tau);ctx.fill()}
 draw(-204,-98,126,161,'#70b6ac');draw(-204,-34.95,126,34.9,'#da9183');draw(-229.5,-67.9,75,31,'#da9183')
 for(let [x,z] of hoops)draw(x,z,15,28,x===-252?'#2766a1':'#529992')
-draw(-193,-11,27,10,'#7592a4');draw(119,-153,9,16,'#5183a3')
+draw(-193,-11,27,10,'#7592a4');draw(garageX,-150.5,8,35,'#778184');draw(-252,-35,17,29,'#2766a1')
 draw(fx,fz,122,188,'#cec5ab')
 ctx.beginPath();ctx.roundRect(fx-47,fz-89,94,178,46);ctx.fillStyle='#c77961';ctx.fill();draw(fx,fz,68,105,'#95ba76')
 for(const r of fieldExits)draw(r.x,r.z0+(r.t<0?7.25:-.5),r.width,r.t<0?14.5:28,'#fff9e9')

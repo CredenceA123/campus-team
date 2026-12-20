@@ -120,7 +120,7 @@ function grid(x,y,z,w,h,n,f,a=0,c=blue){
 function path(points,w,c,y=.033,m=paving){let p;for(let b of points){if(p){let dx=b[0]-p[0],dz=b[1]-p[1];ground(b[0]-dx/2,b[1]-dz/2,w,Math.hypot(dx,dz)+.28,c,y,m,atan2(dx,dz))}p=b}}
 // 南门为原点。局部尺寸独立于分区平移，保留三处地面开口的连续高程。
 const garageX=119
-const holes=[[-259,-137,-424,-236],[garageX-4,garageX+4,-54,-19]]
+const holes=[[-259,-137,-424,-236],[garageX-4,garageX+4,-54,-19],[garageX-4,garageX+4,-168,-133]]
 function patchGround(x,z,w,d,c,y=.012,m=basic){
  function place(l,r,n,s,i){
   if(r-l<.001||s-n<.001)return
@@ -1494,8 +1494,12 @@ B(140,.87,-273.15,.42,1.74,.39,red)
 
 
 area='东南 · 地下车库入口'
-const garageLevel=(x,z)=>abs(x-garageX)<=4&&z>=-54&&z<=-19?-min(3.8,(-19-z)*.135):0
+function garageLevel(x,z){
+ const u=z< -93.5?-187-z:z
+ return abs(x-garageX)<=4&&u>=-54&&u<=-19?-min(3.8,(-19-u)*.135):0
+}
 patchGround(119,-37,9.4,54,0x9c9e9a,.019,paving)
+const garageStart=zoneStart()
 B(garageX+4.35,3.32,-34,.1,.18,29.12,0x455969)
 function gradeLine(x0,z0,x1,z1,r,c,dy=.05){
  line([x0,garageLevel(x0,z0)+dy,z0],[x1,garageLevel(x1,z1)+dy,z1],r,c,basic,cube)
@@ -1516,7 +1520,7 @@ for(let s of [-1,1]){
  for(let i=0;i<5;i++){let z=-23-5.5*i;gradeLine(garageX+s*1.78,z,garageX+s*1.78,z-2*s,.105,white)
  for(let t of [-1,1])gradeLine(garageX+s*1.78,z-2*s,garageX+s*1.78+.44*t,z-1.28*s,.09,white)}
 }
-for(let j=0;j<85;j++){let z=-19.6-j*.32;gradeLine(102.38,z,109.62,z,.016,0x465459)}
+for(let j=0;j<85;j++){let z=-19.6-j*.32;gradeLine(garageX-3.62,z,garageX+3.62,z,.016,0x465459)}
 B(garageX,-1.94,-54.05,8.3,4,.22,0x171f27);B(garageX,.08,-50.7,8.21,.26,6.7,0x879391)
 for(let i=0;i<23;i++)B(garageX,-3.72+.147*i,-53.81,7.5,.103,.09,0x38444c)
 B(garageX,-.44,-47.51,7.94,.13,.11,0xf2bc43)
@@ -1541,12 +1545,17 @@ function barrelCanopy(x,z,w,d,h,rise,n,tint){
  }}
 barrelCanopy(garageX,-34,8.63,29,3.36,1.18,7,0x94b7be)
 B(garageX,3.39,-19.48,5.14,.71,.095,0x194565);sign('P  地下车库',garageX,3.39,-19.42,4.55,.46,'#ffffff',0,false,'','Microsoft YaHei')
+area='东北 · 地下车库入口'
+// 将南坡道连同顶棚、入口标牌和碰撞体绕两入口中点旋转半周。
+const halfTurn=new T.Matrix4().makeRotationY(pi).setPosition(2*garageX,0,-187)
+for(const [key,b] of [...batches]){
+ const inst=b.inst.slice(garageStart.inst.get(key)||0).map(([m,c])=>[m.clone().premultiply(halfTurn),c])
+ if(inst.length)batches.set([area,b.g.id,b.m.id].join('/'),{...b,area,inst})
+}
+for(const o of blocks.slice(garageStart.bl))blocks.push({...o,x:2*garageX-o.x,z:-187-o.z})
 area='东南 · 电动车棚'
 const shedX=99
 patchGround(shedX,-55,11.6,29,0xaaa8a1,.045,paving)
-barrelCanopy(119,-153,9,16,3.52,1.44,5,0x5183a3)
-B(119,3.52,-144.94,5.1,.65,.12,0x194565)
-sign('P  地下车库',119,3.52,-144.86,4.5,.45,'#ffffff')
 
 barrelCanopy(shedX,-55,10.4,28,3.08,1.38,7,0x5986a5)
 B(shedX,3.23,-40.99,5,.65,.15,0x1e5360);sign('电动车停放处',shedX,3.23,-40.9,4.28,.43,'#ffffff',0,false,'','Microsoft YaHei')
@@ -2097,17 +2106,20 @@ function outline(x,z,w,d,y=.086,c=white){for(let s of [-1,1]){ground(x+s*w/2,z,.
    for(let k=0;k<29;k++){
     const offset=upperStart+len*(k+.5)/29
     if(abs(x-(fx-57.22))<.49&&[12.14,18.21].some(p=>abs(p-offset)<.48))continue
+    if(offset<upperStart+1.7)continue
     seat(x,h,fz+t*offset,-pi/2,k+j)
    }
   }
   B(fx-51.55,deck/2,z,.18,-deck,len,terrace)
   B(fx-58.02,1.415,z,.25,2.83,len+.22,white)
   for(const end of [upperStart,upperEnd]){
+   if(end===upperStart){section([[0,0],[-4.05,0],[-4.05,1.94],[0,.34]],.22,fx-51.5,0,fz+t*end);continue}
    section([[0,0],[-6.52,0],[-6.52,2.83],[0,.34]],.22,fx-51.5,0,fz+t*end)
    rod([fx-51.5,.34,fz+t*end],[fx-58.02,2.83,fz+t*end],.045,post)
   }
   block(fx-58.02,z,.25,len+.22)
-  for(let end of [upperStart,upperEnd])block(fx-54.76,fz+t*end,6.52,.22)
+  block(fx-53.525,fz+t*upperStart,4.05,.22)
+  block(fx-54.76,fz+t*upperEnd,6.52,.22)
   sportsFloors.push((X,Z)=>{
    const u=fx-X-51.5
    if(u>=0&&u<6.4&&abs(Z-z)<=len/2)return .004+upperRise*(1+Math.floor(u/.64))
@@ -2116,14 +2128,20 @@ function outline(x,z,w,d,y=.086,c=white){for(let s of [-1,1]){ground(x+s*w/2,z,.
 
  area='田径场 · 主席台'
  const stage=deck+stageRise,front=fx-46.62,rear=fx-51.4
- // 后侧保留地面高度的开放通道，内侧是玻璃观景面。
+ // 后侧保留与最高排齐平的实体平台，内侧是玻璃观景面。
  B(fx-54.74,deck/2,fz,6.68,-deck,18.4,0xe8e6df)
  B(fx-53.44,.44,fz,4.08,.88,18.4,0xe8e6df)
  B(fx-54.74,5.22,fz,6.68,.49,18.4,0xe8e6df)
- grid(fx-55.5,2.52,fz,18.37,4.94,14,2,-pi/2,0x406885)
- ground(fx-56.87,fz,2.56,18.8,0xbbb8ac,.052,paving)
- for(let k=-4;k<=4;k++)B(fx-57.98,2.49,fz+k*2.27,.18,4.98,.18,white)
- for(let t of [-1,1])ground(fx-59.2,fz+t*8,2.3,2.28,0xbbb8ac,.054,paving)
+ grid(fx-55.5,3.77,fz,18.37,2.45,14,2,-pi/2,0x406885)
+ const topRow=upperRise*10
+ B(fx-56.81,topRow/2,fz,2.67,topRow,2*upperStart,0xe8e6df)
+ B(fx-58.02,2.69,fz,.25,.28,2*upperStart,white)
+ block(fx-58.02,fz,.25,upperStart*2)
+ sportsFloors.unshift((X,Z)=>fx-X>=55.48&&fx-X<=58.15&&abs(Z-fz)<=upperStart?.004+topRow:undefined)
+ for(let k=-4;k<=4;k++)B(fx-57.98,3.765,fz+k*2.27,.18,2.43,.18,white)
+ for(let k=-12;k<=12;k++)B(fx-58.02,3.2,fz+k*upperEnd/12,.083,.82,.083,white)
+ for(const [y,color] of [[3.04,0x286799],[3.29,0xf2bc41],[3.54,0xb62231]])
+  rod([fx-58.02,y,fz-upperEnd],[fx-58.02,y,fz+upperEnd],.046,color)
  B(fx-53,deck+3.46,fz,5.11,.34,18.98,white)
  grid(fx-50.60,deck+5.79,fz,18.38,4.27,12,1,pi/2,0x426074)
  for(let t of [-1,1])grid(fx-53.05,deck+5.79,fz+t*9.24,4.96,4.27,6,1,t>0?0:pi,0x426074)
@@ -2304,7 +2322,7 @@ for(let i=0;i<5;i++)for(let j=0;j<(i<3?3:4);j++){
  let x=-253.6+i*24.8,z=-161.6+j*31.18
  hoops.push([x,z])
 }
-for(const [x,z] of [...hoops,[-252,-66],[-252,-35]]){
+for(const [x,z] of [...hoops,[-252,-66]]){
  if(x===-252){hoops.push([x,z]);ground(x,z,17,29,0x2766a1,.058)}
  outline(x,z,15,28);ground(x,z,15,.092,white,.085);ring(x,z,1.8,.092,white,.09,0,tau,32)
  for(let s of [-1,1]){
@@ -2348,7 +2366,37 @@ function courtFence(x,z,n,dx,dz){
  block(x+n*dx/2,z+n*dz/2,n*w,.126,a)
 }
 for(let z of [-83.4,-50.5])courtFence(-267,z,9,3,0)
-for(let [a,b] of [[-83.4,-56],[-50.5,-23]])courtFence(-240,a,9,0,(b-a)/9)
+for(let [a,b] of [[-83.4,-56],[-50.5,-17.5]])courtFence(-240,a,9,0,(b-a)/9)
+area='封闭小足球场'
+{
+ const x=-252,z=-35
+ ground(x,z,17,29,0x2766a1,.058)
+ outline(x,z,15,26)
+ ground(x,z,15,.1,white,.086)
+ ring(x,z,2.35,.095,white,.09,0,tau,40)
+ for(const t of [-1,1]){
+  const end=z+t*13,back=end+t*1.1
+  ground(x,end-t*2,9,4,courtRed,.07)
+  outline(x,end-t*2,9,4,.09)
+  for(const spot of [z,end-t*3])ground(x,spot,.2,.2,white,.093)
+  const bar=(a,b,r=.055)=>line(a,b,r,white)
+  bar([x-1.6,2.12,end],[x+1.6,2.12,end])
+  for(const side of [-1,1]){
+   const u=x+side*1.6
+   bar([u,.08,end],[u,2.12,end])
+   bar([u,2.12,end],[u,.08,back],.034)
+   bar([u,.08,end],[u,.08,back],.034)
+   block(u,(end+back)/2,.12,1.1)
+   for(let j=1;j<10;j++)bar([u,.08+j*.204,end],[u,.08+j*.204,end+t*1.1*(1-j/10)],.01)
+  }
+  for(let j=0;j<=16;j++)bar([x-1.6+j*.2,2.12,end],[x-1.6+j*.2,.08,back],.01)
+  for(let j=0;j<10;j++){
+   const v=back-t*.11*j,h=.08+j*.204
+   bar([x-1.6,h,v],[x+1.6,h,v],.01)
+  }
+  block(x,back,3.2,.1)
+ }
+}
 area='小体育馆'
 B(-193,2.57,-11,27,5.14,10,0xbac7cd);block(-193,-11,27,10)
 B(-193,.36,-11,27.13,.71,10.12,con)
@@ -3285,7 +3333,7 @@ for(let t of [-1,1])B(-128.9+t*1.38,.42,-395,.13,.83,14.87,0x476f87)
 // Reserve travel lanes, building footprints and canteen forecourts.
 function reserved21(x,z){
  if(x>35&&x<91&&abs(z+116.5)<17.6||x>91&&x<106&&z>-71&&z<-38)return true
- if(z< -138&&z> -196&&abs(x-119)<8||z>=-204&&z<=-187&&abs(x-119+(z+188)*.6)<5)return true
+ if(z< -131&&z> -196&&abs(x-119)<8||z>=-204&&z<=-187&&abs(x-119+(z+188)*.6)<5)return true
  if(x>-215&&x<-178&&z>-17&&z<-4)return true
  if(abs(x+109)<2.5&&z>-188&&z<-161)return true
  if(x>67.4&&x<80&&z>-261&&z<-212)return true
@@ -3314,7 +3362,7 @@ for(let side of [-1,1])for(let i=0;i<27;i++){
  trees.push([x,z,7.6+1.4*sin(i*5.1+side),0,0,3])
 }
 for(let [x,z] of [[-47,-161],[-60,-177],[-60,-185],[-89,-185],[-103,-185]])trees.push([x,z,15,0,true,4])
-for(let i=trees.length-1;i>=0;i--){const [x,z]=trees[i];if(z< -140&&z> -201&&abs(x-119-clamp((-182-z)/21,0,1)*9)<7.5)trees.splice(i,1)}
+for(let i=trees.length-1;i>=0;i--){const [x,z]=trees[i];if(z< -131&&z> -201&&abs(x-119-clamp((-182-z)/21,0,1)*9)<7.5)trees.splice(i,1)}
 for(let tree of trees){
  let [x,z,h,t,inForest]=tree
  const plot=forestPlots.find(poly=>enclosed(x,z,poly))
