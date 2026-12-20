@@ -22,6 +22,15 @@ actor.name='学生 · 春秋校服';body.name='骨盆';studentChest.name='躯干
 body.scale.setScalar(humanScale);actor.add(body);body.add(studentChest);studentChest.add(studentHead)
 studentHead.position.set(0,.546,-.013)
 function animateStudent(dt,run){
+ if(flying){
+  body.position.set(0,.72,.08).multiplyScalar(humanScale)
+  body.rotation.set(0,0,0);studentChest.rotation.set(-.08,0,0);studentHead.rotation.set(.06,0,0)
+  for(let {t,thigh,shin,foot,arm,fore} of legs){
+   thigh.rotation.set(1.42,0,t*.22);shin.rotation.x=-1.48;foot.rotation.x=.18
+   arm.rotation.set(1.06,0,t*.2);fore.rotation.set(.56,0,0)
+  }
+  return
+ }
  if(riding){
   body.position.set(0,.889,.049)
   body.rotation.set(0,0,0);studentChest.rotation.set(-.14,0,0);studentHead.rotation.set(.12,0,0)
@@ -52,7 +61,11 @@ function animateStudent(dt,run){
    shin.rotation.x=knee;foot.rotation.x=roll-hip-knee
    arm.rotation.set(-.079-v*(front*(sprint?.85:.51)+(sprint?.34:.075)),t*.03,t*(.099+.028*v))
    fore.rotation.set(.175+v*(sprint?1.28:.384)+.116*front*v,0,-t*.163)
-   if(air>0){
+   if(air>1.8){
+    let fl=sin(uTime.value*14+(t<0?0:pi))*.55
+    thigh.rotation.x=.38+fl;shin.rotation.x=-.62-abs(fl)*.35;foot.rotation.x=.2
+    arm.rotation.set(1.85+fl*.35,0,t*(.85+.25*abs(fl)));fore.rotation.set(.35,0,0)
+   }else if(air>0){
     let k=min(1,air*3)
     thigh.rotation.x+=k*(.52+t*.2);shin.rotation.x-=.88*k;foot.rotation.x+=.24*k
     arm.rotation.z+=t*.54*k
@@ -190,7 +203,7 @@ function sqStudent(a){return a*a}
 const contact=new T.Mesh(plane,ao);contact.rotation.x=-pi/2;contact.scale.set(1.6,1.2,1);contact.position.y=.023;actor.add(contact)
 actor.position.set(0,.09,14)
 
-let air=0,vy=0,riding=false,speed=0
+let air=0,vy=0,riding=false,flying=false,speed=0
 const scooter=new T.Group(), wheels=[]
 scooter.name='电动踏板车';actor.add(scooter);scooter.visible=false
 {
@@ -305,14 +318,17 @@ function park(step){
  }
  currentBike=null;scooter.visible=riding=false;speed=0;actor.rotation.x=0
 }
-function resetMotion(){park(false);air=vy=speed=0}
+function resetMotion(){park(false);if(window.heliReset)heliReset();air=vy=speed=0}
 function actions(){
- $('actions').hidden=!mode;$('ride').hidden=inside||!mode;$('jump').hidden=riding
+ $('actions').hidden=!mode;$('ride').hidden=inside||!mode||flying;$('jump').hidden=riding||flying
  $('ride').textContent=riding?'下车 · E':nearby()?'骑车 · E':'召车 · E'
- if(mode)$('help').textContent=riding?'W 前进　·　S 刹车 / 倒车　·　A D 转向　·　E 下车':'WASD 移动　·　空格跳跃'+(inside?'':'　·　E 召车，再按 E 骑行')+'　·　M 地图'
+ const hb=$('heliBtn'),bb=$('boomBtn')
+ if(hb){hb.hidden=inside||!mode;hb.textContent=flying?'降落 · F':(typeof heliNear==='function'&&heliNear())?'登机 · F':'直升机 · F'}
+ if(bb){bb.hidden=inside||!mode||!(flying||(typeof heliOut!=='undefined'&&heliOut))}
+ if(mode)$('help').textContent=flying?'W/S 前后飞行　·　A/D 转向　·　空格上升 / Shift 下降　·　F 降落　·　G 引爆跳机':riding?'W 前进　·　S 刹车 / 倒车　·　A D 转向　·　E 下车　·　F 直升机':'WASD 移动　·　空格跳跃'+(inside?'':'　·　E 电动车　·　F 直升机')+'　·　M 地图'
 }
 function mount(){
- if(inside||air||vy)return
+ if(inside||flying||air||vy)return
  if(!mode)switchMode(1)
  if(riding)park(true)
  else{
@@ -327,6 +343,7 @@ function mount(){
  stop();actions();dirty=true
 }
 function jump(){
+ if(flying)return
  if(!mode)switchMode(1)
  if(!riding&&!air&&!vy){vy=4.55;dirty=true}
 }
@@ -369,7 +386,7 @@ function light(){
  hem.intensity=inside?2.67:isNight?.72:isDusk?1.45:isDawn?1.65:1.95
  render.toneMappingExposure=inside?1.02:isNight?.88:isDusk?1.08:1.10
  scene.fog=new T.FogExp2(isNight?0x0d1526:isDusk?0xe5a28c:isDawn?0xf0d6be:0xdee8ec,inside?.013:isNight?.0028:.0021)
- let r=mode===0?334:72,p=mode===0?V(-60,0,-215):actor.position
+ let r=mode===0?334:flying?145:72,p=mode===0?V(-60,0,-215):actor.position
  sun.target.position.copy(p);sun.position.copy(p).add(sunVec)
  Object.assign(sun.shadow.camera,{left:-r*siteScale,right:r*siteScale,top:r*siteScale,bottom:-r*siteScale,near:1,far:1150*siteScale});sun.shadow.camera.updateProjectionMatrix()
  sun.shadow.normalBias=mode===0?.13:.037;render.shadowMap.needsUpdate=true;dirty=true
@@ -549,9 +566,11 @@ function stop(){speed=0;keys={};joyX=joyY=0;$('stick').style.transform=''}
 joy.onlostpointercapture=onblur=stop
 onkeydown=e=>{if(e.code==='KeyM'&&!e.repeat){if(document.pointerLockElement)document.exitPointerLock?.();showMap();return}if($('dlg').open)return;
  if(e.code==='KeyT'&&!e.repeat&&!inside){timePhase=(timePhase+1)%4;light();return}
- if(e.code==='KeyG'&&!e.repeat){$('perf').hidden=!$('perf').hidden;return}
- if(e.code==='Space'||e.code==='KeyE'){e.preventDefault();if(!e.repeat)(e.code==='Space'?jump:mount)();return}
- keys[e.code]=1;if(e.code==='KeyN')north();if(e.code==='KeyH')home();if(e.code==='KeyF')overview();if(/^Digit[123]$/.test(e.code))switchMode(+e.key-1)}
+ if(e.code==='KeyP'&&!e.repeat){$('perf').hidden=!$('perf').hidden;return}
+ if(e.code==='KeyF'){e.preventDefault();if(!e.repeat&&window.heliToggle)heliToggle();return}
+ if(e.code==='KeyG'){e.preventDefault();if(!e.repeat&&window.heliExplode)heliExplode();return}
+ if(e.code==='Space'||e.code==='KeyE'){e.preventDefault();keys[e.code]=1;if(!e.repeat){if(e.code==='Space'){if(!flying)jump()}else mount()}return}
+ keys[e.code]=1;if(e.code==='KeyN')north();if(e.code==='KeyH')home();if(/^Digit[123]$/.test(e.code))switchMode(+e.key-1)}
 onkeyup=e=>keys[e.code]=0
 let atlas=document.createElement('canvas');atlas.width=920;atlas.height=960
 let ctx=atlas.getContext('2d');ctx.scale(2,2);ctx.translate(295,448)
@@ -675,35 +694,44 @@ function frame(now){
  if(touring){let t=(now-touring)/55000;fly(clamp(t,0,1));if(t>=1)cancelTour()}
  let dt=min(.085,(now-last)/1000);last=now;let dx=(keys.KeyD||0)-(keys.KeyA||0)+joyX,dz=(keys.KeyS||0)-(keys.KeyW||0)+(mode?((keys.ArrowDown||0)-(keys.ArrowUp||0)):0)+joyY,len=Math.hypot(dx,dz),run=keys.ShiftLeft||keys.ShiftRight||Math.hypot(joyX,joyY)>.86
  let spd=(mode?humanScale*(inside?2:run?8:3.5):max(14,dist*.48)*(run?2:1))*dt/max(1,len)
- if(vy||air){
-  air+=vy*dt-6.5*dt*dt;vy-=13*dt
-  if(air<=0)air=vy=0
+ if(window.heliTick)heliTick(dt)
+ if(!flying&&(vy||air)){
+  air+=vy*dt-6.5*dt*dt;vy=max(-38,vy-13*dt)
+  if(air>0&&hit(actor.position.x,actor.position.z)){
+   const [sx,sz]=safePoint(actor.position.x,actor.position.z)
+   actor.position.x+=(sx-actor.position.x)*min(1,dt*8)
+   actor.position.z+=(sz-actor.position.z)*min(1,dt*8)
+  }
+  if(air<=0){air=vy=0;if(!inside)actor.position.y=walkY(actor.position.x,actor.position.z);actions()}
   dirty=true
  }
- if(riding)drive(dt,dx,dz)
+ if(flying)flyHeli(dt,dx,dz)
+ else if(riding)drive(dt,dx,dz)
  else if(len>.05&&move(dx*spd,dz*spd)){steps+=dt*(run?12:8);moving=min(1,moving+dt*8)}
  else if(moving){moving=max(0,moving-dt*7);dirty=true}
- if(!riding&&(keys.ArrowLeft||keys.ArrowRight)){yaw+=dt*((keys.ArrowLeft||0)-(keys.ArrowRight||0))*1.9;dirty=true}
+ if(!riding&&!flying&&(keys.ArrowLeft||keys.ArrowRight)){yaw+=dt*((keys.ArrowLeft||0)-(keys.ArrowRight||0))*1.9;dirty=true}
  if(!mode&&(keys.ArrowUp||keys.ArrowDown)){if(mode)move(0,spd*((keys.ArrowDown||0)-(keys.ArrowUp||0)));else dist=clamp(dist*Math.exp(dt*((keys.ArrowDown||0)-(keys.ArrowUp||0))),10,1100);dirty=true}
  if(dirty){
- if(mode&&!inside&&!riding){let label=nearby()?'骑车 · E':'召车 · E';if($('ride').textContent!==label)$('ride').textContent=label}
+ if(mode&&!inside&&!riding&&!flying){let label=nearby()?'骑车 · E':'召车 · E';if($('ride').textContent!==label)$('ride').textContent=label;if($('heliBtn')&&typeof heliNear==='function'){let hl=heliNear()?'登机 · F':'直升机 · F';if($('heliBtn').textContent!==hl)$('heliBtn').textContent=hl}}
  animateStudent(dt,run)
  let back=V(sin(yaw)*cos(pitch),sin(pitch),cos(yaw)*cos(pitch))
  if(!mode){cam.position.copy(target).addScaledVector(back,dist);cam.position.y=max(2.1,cam.position.y);cam.lookAt(target)}
- else{let p=actor.position.clone();p.y+=humanScale*(air+(mode===2?1.63:1.36))+(riding?.17:0);let d=0
- if(mode===1&&!inside&&Math.hypot(p.x-cx,p.z-cz)<13&&pitch<-.45){
+ else{let p=actor.position.clone();p.y+=humanScale*(air+(mode===2?1.63:1.36))+(riding?.17:flying?.28:0);let d=0
+ body.visible=!(mode===2&&flying)
+ if(mode===1&&!inside&&!flying&&Math.hypot(p.x-cx,p.z-cz)<13&&pitch<-.45){
    // Keep steep views of the dial clear of the student and the low hedge.
    p.y+=.27;actor.visible=false
- }else if(mode===1){let lim=riding?5.05:humanScale*(inside?2.35:5.45);for(let r=.2;r<lim;r+=.19){let v=p.clone().addScaledVector(back,r);if(hit(v.x,v.z,true,v.y)||(!inside&&abs(v.x-cx)<2.98&&abs(v.z-cz)<2.98))break;d=r}
- actor.visible=d>humanScale*(inside?1.65:2.85);if(!actor.visible)d=0}
- cam.position.copy(p).addScaledVector(back,d);cam.position.y=clamp(cam.position.y,inside?.56:walkY(cam.position.x,cam.position.z)+.63,inside?(p.x<-10?8:3.36):200)
+ }else if(mode===1){let lim=flying?8.6:riding?5.05:humanScale*(inside?2.35:5.45);for(let r=.2;r<lim;r+=.19){let v=p.clone().addScaledVector(back,r);if(!flying&&(hit(v.x,v.z,true,v.y)||(!inside&&abs(v.x-cx)<2.98&&abs(v.z-cz)<2.98)))break;d=r}
+ actor.visible=flying||d>humanScale*(inside?1.65:2.85);if(!actor.visible)d=0}
+ cam.position.copy(p).addScaledVector(back,d);cam.position.y=clamp(cam.position.y,inside?.56:walkY(cam.position.x,cam.position.z)+.63,inside?(p.x<-10?8:3.36):flying?240:200)
+ if(window.heliCamShake)heliCamShake(cam.position)
  cam.lookAt(d?p.add(V(0,max(0,-pitch-.12)*3.1,0)):p.sub(back))}
  cam.far=max(2050,dist+1280);cam.near=mode?.16*humanScale:clamp(cam.position.y*.03,.23,14);cam.fov=mode?69:(cam.aspect<.8?63:50);cam.near*=siteScale;cam.far*=siteScale;cam.updateProjectionMatrix();sky.position.copy(cam.position).multiplyScalar(siteScale)
  world.visible=!inside&&(mode!==0||cam.position.y>76||(cam.position.z<111&&cam.position.z>-376&&cam.position.x>-286))
  if(now-lastMap>120){chart();lastMap=now;let p=mode?actor.position:target,best=1e6,name='';for(let s of outdoor){let l=Math.hypot(s[1]-p.x,s[2]-p.z);if(l<best){name=s[0];best=l}}
  $('mini').style.display=inside?'none':'block';$('loc').textContent=inside?roomName:!mode&&dist>176?(p.z<-220?'北区鸟瞰':'校园全景'):!mode&&abs(p.x)<11&&p.z>-142?'银杏广场':name}
  scene.fog.density=inside?.013:mode?.0023:clamp(.245/dist,.00034,.00212)
- scene.fog.density/=siteScale;if(!inside)for(const part of staticParts)part.o.visible=!mode||part.center.distanceToSquared(cam.position)<part.limit*part.limit
+ scene.fog.density/=siteScale;if(!inside)for(const part of staticParts)part.o.visible=!mode||flying||part.center.distanceToSquared(cam.position)<part.limit*part.limit
  cam.position.multiplyScalar(siteScale);render.render(scene,cam);dirty=false}
  requestAnimationFrame(frame)}
 Promise.all(jxMaps).then(()=>{home();actor.position.set(0,walkY(0,14),14);yaw=0;pitch=.08;switchMode(1,false);last=fpsLast=performance.now();frame(last);$('load').style.display='none';window.ready=true})

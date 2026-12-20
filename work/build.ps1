@@ -15,6 +15,7 @@ $three = Read-Work 'three.js'
 $scene = Read-Work 'scene.js'
 $glyphs = Read-Work 'glyphs.json'
 $play = Read-Work 'play.js'
+$heli = Read-Work 'heli.js'
 
 $scene = $scene.Replace('GATE_CONTOURS', $glyphs)
 $scene = [System.Text.RegularExpressions.Regex]::Replace($scene, 'ATLAS_(\w+)', {
@@ -24,7 +25,7 @@ $scene = [System.Text.RegularExpressions.Regex]::Replace($scene, 'ATLAS_(\w+)', 
     return [System.Convert]::ToBase64String($bytes)
 })
 
-$html = $page.Replace('/*THREE*/', "/*$license*/`n$three").Replace('/*CODE*/', "$scene`n$play")
+$html = $page.Replace('/*THREE*/', "/*$license*/`n$three").Replace('/*CODE*/', "$scene`n$play`n$heli")
 $outFile = Join-Path $outDir '介休一中·校园漫游.html'
 [System.IO.File]::WriteAllText($outFile, $html, $utf8)
 Write-Host "Built: $outFile ($([Math]::Round((Get-Item $outFile).Length / 1MB, 2)) MB)"
