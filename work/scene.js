@@ -722,12 +722,45 @@ for(let s of [-1,1]){
   ground(-109,c,27,31,0xc9bcaa,.046,paving)
   ground(-113,c,33,4.57,0xbc8769,.079,paving)
   for(let r of [-1,1])ground(-112,c+r*1.98,30,.14,0xe5caaa,.081)
-  campusCorridor(-38,c,35,true)
+  const wallZ=c+(j?-2.8:2.8)
+  campusCorridor(-38,c,35,wallZ)
   B(-38,5.42,c,5,3.76,35,j?0x757981:con)
   B(-38,7.32,c,5.2,.16,35,0xb9b7b2)
   for(let side of [-1,1]){
    grid(-38+side*2.59,5.57,c,34.6,2.11,24,2,side*pi/2)
   }
+  B(-40.3,1.69,wallZ,.27,3.38,22,j?0xbcb3a0:0x168bc5)
+  block(-40.3,wallZ,.27,22)
+  put(cube,basic,j?0x737e83:0x279ee3,-41.86,3.14,wallZ,3.61,.165,22.61,0,0,.124)
+  if(j){
+   const wallM=mat({map:texture(2048,288,(ctx,w,h)=>{
+    // Segmented Shanxi skyline on painted vertical boards.
+    for(let p=0;p<7;p++){
+     ctx.save();ctx.translate(p*294,0);ctx.beginPath();ctx.rect(0,0,294,h);ctx.clip()
+     let hue=['#50a6b9','#efb95b','#87b6ac','#4878aa','#e8b977','#58a6c3','#487f72'][p]
+     ctx.fillStyle=hue;ctx.fillRect(0,0,294,h)
+     ctx.fillStyle='#fee5a9';ctx.beginPath();ctx.arc(75+p%3*66,65,33,0,tau);ctx.fill()
+     for(let i=0;i<3;i++){
+      ctx.fillStyle=['#8fc7bd','#548f89','#275367'][i];ctx.beginPath();ctx.moveTo(0,h)
+      for(let k=0;k<=294;k+=3)ctx.lineTo(k,127+i*42+sin(k*.04+2*i+p)*22+sin(k*.074+i*2)*11)
+      ctx.lineTo(294,h);ctx.fill()
+     }
+     let count=[2,3,1,5,2,4,1][p]
+     for(let i=0;i<count;i++){
+      let ww=(p%2?190:250)-i*25,base=h-i*(count>3?41:62),top=base-(count>3?37:59),X=148
+      ctx.fillStyle=p%3===0?'#92413b':'#bd5d38';ctx.fillRect(X-ww*.4,top,ww*.8,base-top)
+      for(let k=-2;k<=2;k++){ctx.fillStyle='#492f2d';ctx.fillRect(X+k*ww*.144-ww*.05,top+11,ww*.1,base-top-13);ctx.fillStyle='#e7aa43';ctx.fillRect(X+k*ww*.144-ww*.053,top+5,3,base-top-5)}
+      ctx.fillStyle=p%2?'#2b424b':'#314e40';ctx.beginPath();ctx.moveTo(X-ww/2,top-11);ctx.quadraticCurveTo(X-ww*.28,top,X,top-42);ctx.quadraticCurveTo(X+ww*.28,top,X+ww/2,top-11);ctx.lineTo(X+ww*.39,top+7);ctx.lineTo(X-ww*.39,top+7);ctx.fill()
+      ctx.strokeStyle='#ddb04c';ctx.lineWidth=3;ctx.stroke()
+     }
+     ctx.fillStyle='#28363c';ctx.font='bold 28px KaiTi,serif';ctx.fillText(['晋祠','应县木塔','平遥','五台山','雁门关','双塔寺','绵山'][p],12,35)
+     ctx.restore()
+    }
+    ctx.fillStyle='#1a2a324d';for(let x=0;x<w;x+=21)ctx.fillRect(x,0,2,h)
+   })})
+   panel(-40.45,1.48,wallZ,21.95,2.83,0xffffff,-pi/2,wallM)
+  }
+  for(let i of [-7.3,-.12,7.3])grid(-40.51,1.73,wallZ+i,j?1.24:1.63,1,2,1,-pi/2,0x17202a)
  }
 
  for(let k=0;k<11;k++)for(let t of [-1,1]){let v=s*(44+k*7);if(s>0&&v<80&&((j===1&&t<0)||(j===2&&t>0)))continue;let ht=R(5.6,9.2);if(s<0&&k>=9||s>0&&j===2&&t<0)continue;trees.push([v,z+t*10.8,ht,k%4===0?1:0]);if(k%3===0)hedge(v,z+t*9.35,10,1.26)}
@@ -760,11 +793,12 @@ for(let z of [-67.5,-116.5]){
   }
  }
 }
-function campusCorridor(x,z,length,glazedAbove=false){
+function campusCorridor(x,z,length,westWallZ=null){
+ const glazedAbove=westWallZ!==null
  ground(x,z,4.45,length,0xb5a38b,.086,paving)
  B(x,3.52,z,glazedAbove?5.74:4.68,.28,length,0xf2dfb7)
  if(!glazedAbove)B(x,3.7,z,4.78,.085,length+.1,0xa8a098)
- // Centre a clear bay on the transverse courtyard path.
+ // The west entrances sit beyond the mural and blue wall. Keep the east bay aligned with the path.
  const bays=glazedAbove?7:6,span=(length-3.12)/bays
  for(let side of [-1,1]){
   let u=x+side*1.94
@@ -773,7 +807,8 @@ function campusCorridor(x,z,length,glazedAbove=false){
    const v=z+(k-bays/2)*span
    B(u,1.65,v,.27,3.3,.29,0xeccc92)
    B(u,.31,v,.31,.62,.32,0x928b7b)
-   if(k<bays&&(glazedAbove?k!==3:k!==2&&k!==5)){
+   const westEntry=glazedAbove&&side<0&&abs(v+span/2-westWallZ)>11
+   if(k<bays&&!westEntry&&(glazedAbove?k!==3:k!==2&&k!==5)){
     B(u,.52,v+span/2,.45,.097,span-.43,0xada894)
     for(let d of [.8,span-.88])B(u,.28,v+d,.35,.47,.14,0x817e73)
    }

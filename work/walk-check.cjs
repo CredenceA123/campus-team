@@ -33,7 +33,11 @@ try{
  test(down[0]<fx-26&&down[3]<.325&&abs(down[1]-fieldBed)<.1,['裁判台下行',down])
  for(const z of [-67.5,-116.5]){
   const passage=travel(-38,z-14,0,.05,560)
-  test(travel(-42,z,.05,0,160)[0]>-34.1,['庭院横穿',z])
+  const entryZ=z+(z===-67.5?-9.6:9.6)
+  const wall=travel(-42,z,.05,0,160)
+  test(wall[0]<-40.3&&wall[0]>-41.1,['连廊西墙阻挡',z,wall])
+  test(travel(-46,entryZ,.05,0,160)[0]>-38.1,['连廊西侧入口',entryZ])
+  test(travel(-38,z,.05,0,80)[0]>-34.1,['连廊东侧通道',z])
   test(passage[2]>z+13.9,['教学楼连廊',passage])
  }
  const bath=travel(45,-378.5,.05,0,500),arch=travel(100,-358,0,-.05,450)
