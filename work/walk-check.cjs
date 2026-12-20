@@ -27,8 +27,8 @@ try{
   const bend=travel(fx+47*sin(a),fz+t*(42.18+47*cos(a)),.05*sin(a),t*.05*cos(a),88)
   test(bend[1]>=0&&bend[3]<.325,['弯道看台',t,bend])
  }
- const judge=travel(fx+37.85,fz+18.75,0,.05,128)
- test(judge[1]>1&&judge[3]<.325,['裁判台',judge])
+ const judge=travel(fx-14.75,fz+58,-.05,0,252)
+ test(!hit(fx+37.85,fz+22)&&judge[1]>2&&judge[3]<.325,['裁判台',judge])
  for(const side of [-1,1]){
   const aisle=travel(fx+side*47,fz+26.6,side*.05,0,88)
   test(aisle[1]>=0&&aisle[3]<.325,['看台过道',side,aisle])

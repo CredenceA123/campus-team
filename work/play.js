@@ -618,7 +618,7 @@ for(let r of fieldExits){
 }
 draw(-139.3,-330,10.8,162,'#858b88')
 draw(pondX,pondZ,13,13,'#4d9ca9');draw(garageX,-36.5,8,35,'#778184');draw(shedX,-36,10.5,28,'#4c7ea5')
-for(let [x,z,r,c] of [[cx,cz,23,'#f6ebce'],[0,tz,18,'#689cc3'],[cx,cz,10.5,'#709464']]){ctx.beginPath();ctx.arc(x,z,r,0,tau);ctx.fillStyle=c;ctx.fill()}
+for(let [x,z,r,c] of [[cx,cz,23,'#f6ebce'],[0,tz,hallRadius,'#689cc3'],[cx,cz,10.5,'#709464']]){ctx.beginPath();ctx.arc(x,z,r,0,tau);ctx.fillStyle=c;ctx.fill()}
 draw(cx,cz,3,22,'#f6ebce');draw(cx,cz,22,3,'#f6ebce')
 ctx.textAlign='center';ctx.fillStyle='#354e45';ctx.font='bold 11px Microsoft YaHei';ctx.fillText('↑ 北',132,-421)
 let marks=outdoor.map((s,i)=>({x:(s[1]+295)*2,y:(s[2]+448)*2,i}))

@@ -178,8 +178,8 @@ function roadRibbon(nodes,link=false){
  strip(-roadRadius,roadRadius,0,0,0x54585a,asphalt)
  for(let t of [-1,1]){
   let a=t*roadRadius,b=t*(roadRadius+.17)
-  strip(min(a,b),max(a,b),-.003,-.003,0xc9c5b6,basic)
-  strip(min(b,b+t*.17),max(b,b+t*.17),t<0?-.12:-.003,t<0?-.003:-.12,0xaaa397,basic)
+  strip(min(a,b),max(a,b),.099-y,.099-y,0xc9c5b6,basic)
+  strip(min(b,b+t*.17),max(b,b+t*.17),t<0?-.12:.099-y,t<0?.099-y:-.12,0xaaa397,basic)
  }
 }
 // Survey line at the clock, across the north wall, south along the dormitories and back around the library.
@@ -193,7 +193,7 @@ for(let i=0;i<=48;i++){
 
 arcRoad.push([43,-159.1],[38,-157.1],[32,-156.6],[25,-156.6],[20,-156.6])
 roadRibbon(arcRoad)
-roadRibbon([[62,-277],[82,-277],[114,-277],[146,-277]])
+roadRibbon([[60,-277],[82,-277],[114,-277],[146,-277]])
 roadRibbon([[-130,-170],[-130,-151],[-130,-94],[-130,-33],[-129.6,-19],[-125,-12.5],[-115,-10.5],[-93,-10.5],[-40,-10.5],[0,-10.5],[52,-10.5],[96,-10.5],[103,-13],[105,-20],[105,-49],[107,-57],[115,-61],[119,-65],[119,-69]])
 // Continuous asphalt between the avenue and plaza, clear of the tower circle.
 const forestLinks=[
@@ -886,8 +886,9 @@ area='综合楼北门'
 
 area='礼堂 · 剧场'
 Y(0,.046,tz,29,.046,0xd8c9b7,cyl64)
-for(let r of [19.5,21,26])ring(0,tz,r,.38,grey,.098,0,tau,160)
-Y(0,6.3,tz,18,12.6,0x898681,cyl64);Y(0,12.64,tz,18.39,.48,roof,cyl64);Y(0,14,tz,16,2.52,white,cyl64);Y(0,15.33,tz,16.24,.24,0x4f9bc8,cyl64)
+const hallRadius=21.6
+for(let r of [23.1,24.6,27.5])ring(0,tz,r,.38,grey,.098,0,tau,160)
+Y(0,6.3,tz,hallRadius,12.6,0x898681,cyl64);Y(0,12.64,tz,21.99,.48,roof,cyl64);Y(0,14,tz,19.6,2.52,white,cyl64);Y(0,15.33,tz,19.84,.24,0x4f9bc8,cyl64)
 
 const jxMaps=[]
 function jxPhoto(data){
@@ -899,15 +900,15 @@ function jxPhoto(data){
 
  return mat({map:tex})
 }
-for(let i=0;i<33;i++){let a=i*tau/33;block(16*sin(a),tz+16*cos(a),3.55,4,a)}
-for(let y of [2.6,5.9,9.4,11.86])Y(0,y,tz,18.024,.185,0xd2d2ce,cyl64)
+for(let i=0;i<33;i++){let a=i*tau/33;block(19.6*sin(a),tz+19.6*cos(a),4.2,4,a)}
+for(let y of [2.6,5.9,9.4,11.86])Y(0,y,tz,21.624,.185,0xd2d2ce,cyl64)
 
-for(let i=-38;i<=38;i++){let x=i*.42;B(x,15.47,tz,.044,.081,2*sqrt(16.21**2-x*x),0x91c7dd)}
+for(let i=-47;i<=47;i++){let x=i*.42;B(x,15.47,tz,.044,.081,2*sqrt(19.81**2-x*x),0x91c7dd)}
 for(let t of [-1,1])for(let i=0;i<5;i++){
- let a=t*(.61+i*.13);B(18*sin(a),6,tz+18*cos(a),.95,8.5,.22,0x283947,a,pane)
+ let a=t*(.61+i*.13);B(hallRadius*sin(a),6,tz+hallRadius*cos(a),.95,8.5,.22,0x283947,a,pane)
 }
-block(0,tz+18,13,3)
-for(let i=0;i<12;i++){let a=1+i*.393; if(a>5.4)break;if(a<1.25)continue;plant(19*sin(a),tz+19*cos(a),1.44,0x6a8d32)}
+block(0,tz+hallRadius,13,3)
+for(let i=0;i<12;i++){let a=1+i*.393; if(a>5.4)break;if(a<1.25)continue;plant(22.6*sin(a),tz+22.6*cos(a),1.44,0x6a8d32)}
 // A separate octagonal garden figure uses the same casting method but no inscribed name.
 function jxStoneFigure(x,y,z,a,scale,bronze,scholar){
  const c=cos(a),s=sin(a),origin=(u,v,w)=>[x+scale*(u*c+w*s),y+scale*v,z+scale*(w*c-u*s)]
@@ -971,7 +972,7 @@ function jxStoneFigure(x,y,z,a,scale,bronze,scholar){
 {
  area='礼堂 · 孔子像与刻墙'
  // Front centre of the auditorium, clear of the original entrance steps.
- let a=0,rv=(u,r)=>[u,tz+2.15+r]
+ let a=0,rv=(u,r)=>[u,tz+hallRadius-15.85+r]
  let pl=(u,v,r,w,h,d,color)=>{let [x,z]=rv(u,r);B(x,v,z,w,h,d,color,a)}
  let letter=(text,u,v,r,w,h,color)=>{let [x,z]=rv(u,r);sign(text,x,v,z,w,h,color,a)}
 
@@ -1010,7 +1011,7 @@ function jxStoneFigure(x,y,z,a,scale,bronze,scholar){
  for(let i=0;i<36;i++){
   let u=tau*i/36
   if(cos(u)>.88)continue
-  B(18.02*sin(u),11.46,tz+18.02*cos(u),.55,.36,.086,0x414549,u)
+  B(21.62*sin(u),11.46,tz+21.62*cos(u),.55,.36,.086,0x414549,u)
  }
 }
 
@@ -1560,6 +1561,26 @@ vec3 deepWater=outgoingLight*(.58+.08*(w1+w2))+vec3(.03,.12,.14);
 outgoingLight=mix(deepWater,skyRef,fres)+vec3(1.,.94,.8)*glint;`)
 ground(pondX,pondZ,12.55,12.55,0x287982,.21,pondSurface)
 block(pondX,pondZ,13,13)
+{
+ area='田径场旁 · 水池景石'
+ B(pondX,.29,pondZ,2.06,.32,1.85,0xad7660)
+ B(pondX,.48,pondZ,2.16,.1,1.95,0x854d40)
+ // Uneven limestone ribs around a tapered, open centre.
+ const rock=new T.TorusGeometry(1,.42,28,90),p=rock.attributes.position
+ for(let i=0;i<p.count;i++){
+  let x=p.getX(i),y=p.getY(i),z=p.getZ(i)
+  const r=1+.12*sin(13*x+9*y)+.065*cos(31*y-17*z)+.046*sin(49*x+27*z)
+  p.setXYZ(i,.54*x*r+.14*sin(3*y),1.52*y+.07*sin(17*x+13*z),z*r+.085*cos(4*y))
+ }
+ rock.computeVertexNormals()
+ put(rock,basic,0xa69f8b,pondX,2.32,pondZ,1,1,1,-.34)
+ for(let [x,y,w,h] of [[0,.78,.4,.39],[-.24,1.17,.38,.36],[-.65,1.65,.27,.34],[-.51,2.97,.29,.46],[.08,4.34,.28,.31]]){
+  const lump=new T.IcosahedronGeometry(1,2),v=lump.attributes.position
+  for(let i=0;i<v.count;i++){let a=V().fromBufferAttribute(v,i).multiplyScalar(1+.17*sin(v.getX(i)*19+v.getY(i)*13));v.setXYZ(i,a.x,a.y,a.z)}
+  lump.computeVertexNormals()
+  put(lump,basic,0x989280,pondX+x,y,pondZ,w,h,.38)
+ }
+}
 for(let s of [-1,1]){
  for(let j=0;j<12;j++){
  let a=-5.94+j*1.08
@@ -2141,27 +2162,31 @@ function outline(x,z,w,d,y=.086,c=white){for(let s of [-1,1]){ground(x+s*w/2,z,.
 
  area='田径场 · 裁判台'
  {
-  const x=fx+37.85,z=fz+19,y=deck+.06,n=14,d=.42,h=.25,L=n*d+.82
-  B(x,y,z+L/2,2.5,.12,L,white)
+  const start=fx-15,center=fz+58,y=deck+.035,n=16,d=.74,h=.284,L=n*d+1.45
+  westFront(start,center,()=>{
+  const x=0,z=0
+  B(x,y,z+L/2,6.2,.12,L,white)
   for(let i=0;i<n;i++){
-   const depth=i===n-1?d+.82:d,v=z+i*d+depth/2
-   B(x,y+(i+1)*h-.074,v,2.36,.148,depth,white)
-   B(x,y+(i+1)*h,z+i*d+.04,2.33,.018,.063,grey)
+   const depth=i===n-1?d+1.45:d,v=z+i*d+depth/2
+   B(x,y+(i+1)*h-.142,v,6.04,.284,depth,white)
+   B(x,y+(i+1)*h,z+i*d+.04,6.03,.018,.063,grey)
   }
   for(let t of [-1,1]){
-   const u=x+t*1.175
+   const u=x+t*3.03
    rod([u,y,z],[u,y+n*h-.12,z+n*d],.11,white)
    rod([u,y+.97,z],[u,y+n*h+.97,z+n*d],.028,white)
    rod([u,y+n*h+.97,z+n*d],[u,y+n*h+.97,z+L],.028,white)
    for(let i=0;i<=n;i+=2)Y(u,y+i*h+.47,z+i*d,.025,1.03,white)
    Y(u,y+(n*h+.97)/2,z+L,.054,n*h+.97,white)
-   rod([u,y,z+L],[u,y+2,z+3.6],.047,grey)
+   rod([u,y,z+L],[u,y+2.2,z+6],.047,grey)
    block(u,z+L/2,.085,L)
   }
-  B(x,y+n*h+.97,z+L,2.4,.05,.05,white)
-  block(x,z+L,2.4,.08)
+  B(x,y+n*h+.97,z+L,6.1,.05,.05,white)
+  block(x,z+L,6.1,.08)
+  })
   sportsFloors.push((X,Z)=>{
-   if(abs(X-x)<=1.18&&Z>=z&&Z<=z+L)return y+.01+h*min(n,1+Math.floor((Z-z)/d))
+   const u=start-X
+   if(abs(Z-center)<=3.04&&u>=0&&u<=L)return y+.01+h*min(n,1+Math.floor(u/d))
   })
  }
  // Three separate hoists on the east centreline. The centre flag and mast are larger.
