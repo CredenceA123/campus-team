@@ -440,12 +440,24 @@ function walkY(x,z){
   if(v>=8.93-(x>=-34.76&&x<=-27.12?doorInset:0)&&v<=13.42)return v<12.51?.499:v<12.965?.344:.189
  }
  if(isFieldGround(x,z)){
+ for(const surface of sportsFloors){
+  const h=surface(x,z)
+  if(h!=null)return h
+ }
  const dx=fx-46.62-x,side=abs(z-fz)
  if(side<=9.2&&dx>=0&&dx<4.79)return fieldBed+.044+stageRise
  if(abs(side-8.27)<.79&&dx<0&&dx>=-1.1)return fieldBed+.044+stageRise*(stageSteps-Math.ceil(-dx/stageTread))/stageSteps
  let r=Math.hypot(x-fx,max(0,abs(z-fz)-42.18))
  return fieldLevel(x,z)+(r<=36.5?.073:r<46.7?.065:.044)
  }
+ if(abs(abs(z+318)-18.6)<9.5&&x>=77.265&&x<=88)return .146+.137*min(6,Math.floor((x-77.265)/.42))
+ if(abs(x)<=5.95&&abs(z+62)<=6.5)return .219+.16*min(3,Math.floor(min((5.95-abs(x))/.32,(6.5-abs(z+62))/.34)))
+ const dist=Math.hypot(x-39,z+116.5)
+ if(dist<7.35)return dist<6.9?.404:.284
+ const libraryDepth=-(x-arcCenter)*cos(arcMin)-(z-tz)*sin(arcMin)
+ if(libraryDepth>=1.4&&libraryDepth<=3&&abs((x-arcCenter)*sin(arcMin)-(z-tz)*cos(arcMin)-48.65)<=2.1)return .324
+ const r=(x-arcCenter)*sin(.59)-(z-tz)*cos(.59)
+ if(r>=55.8&&r<=57.5&&abs((x-arcCenter)*cos(.59)+(z-tz)*sin(.59))<6.5)return .124+.12*min(3,Math.floor((57.5-r)/.2))
  if(abs(z+318)<5.3&&x>69.445&&x<92.85)return x>=77.7?2.38:.136+.132*clamp(Math.floor((x-69.445)/.48),0,17)
  if(abs(x-garageX)<4&&z<=-19&&z>=-54)return garageLevel(x,z)+.036
  if(x>=-118&&x<=55&&z>=-330&&z<=-270)return max(.043,pavilionStepY(x,z)+.004)
@@ -486,7 +498,13 @@ function move(dx,dz){
  let p=actor.position,ox=p.x,oz=p.z,n=max(1,Math.ceil(Math.hypot(x,z)/.105))
  function tryAdvance(a,b){
  if(hit(a,b))return
- let y=walkY(a,b);if(abs(y-p.y)>.28)return
+ const y=walkY(a,b),rise=y-p.y
+ if(riding?abs(rise)>.28:rise>max(.325,air*humanScale+.018))return
+ // Preserve absolute foot height when jumping onto a ledge or leaving it.
+ if(!riding&&(air>0||rise<-.325)){
+  air=max(0,air-rise/humanScale)
+  if(!air&&vy<0)vy=0
+ }
  p.set(a,y,b)
  }
  for(let i=0;i<n;i++){tryAdvance(p.x+x/n,p.z);tryAdvance(p.x,p.z+z/n)}
@@ -558,7 +576,7 @@ let ctx=atlas.getContext('2d');ctx.scale(2,2);ctx.translate(295,448)
 function draw(x,z,w,h,c){ctx.fillStyle=c;ctx.fillRect(x-w/2,z-h/2,w,h)}
 draw(-65,-208,460,480,'#dbe5cc')
 for(let [x,z,w,d] of [[-65,15,460,10],[-145,-205,252,8],[-39,-332,181,7],[-39,-378,181,6],[-37,-384,7,80],[95,-377,66,5.5]])draw(x,z,w,d,'#fff9e9')
-draw(119,-126,8,124,"#fff9e9");draw(128,-346,7,154,"#fff9e9");draw(-274,-215,9,430,'#fff9e9')
+draw(119,-126,8,124,"#fff9e9");draw(128,-346,7,154,"#fff9e9")
 for(let poly of forestPlots){
  ctx.beginPath();for(let [x,z] of poly)ctx.lineTo(x,z);ctx.closePath()
  ctx.fillStyle='#729e68';ctx.fill()
