@@ -385,6 +385,7 @@ function light(){
  let isDawn=ph===0,isDusk=ph===2,isNight=ph===3
  dusk.value=isDusk?1:isDawn?.55:0
  uNight.value=isNight?1:0
+ brickWalk.emissiveIntensity=isNight?.04:isDusk||isDawn?.35:1
  const sunVec=isNight?V(-240,180,190):isDusk?V(-360,92,212):isDawn?V(320,120,180):V(-325,401,212)
  uSunDir.value.copy(sunVec).normalize()
  sun.color.set(isNight?0x7aa2ff:isDusk?0xff9d52:isDawn?0xffd2a1:0xfff1dc)
@@ -716,6 +717,7 @@ function frame(now){
  if(document.hidden||$('dlg').open){last=now;fpsFrames=0;fpsLast=now;requestAnimationFrame(frame);return}
  if(now-last<15.5&&now>last){requestAnimationFrame(frame);return}
  uTime.value=now*.001
+ updateCourtDoors(actor.position)
  fpsFrames++
  if(now-fpsLast>=500){let fps=Math.round(fpsFrames*1000/(now-fpsLast));let ms=((now-fpsLast)/fpsFrames).toFixed(1);$('fps').textContent=fps+' FPS ('+ms+' ms)';window.__fps=fps;
  if(fps<26&&fpsFrames>1)slow++;else slow=0

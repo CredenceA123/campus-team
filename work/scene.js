@@ -121,10 +121,103 @@ function path(points,w,c,y=.033,m=paving){let p;for(let b of points){if(p){let d
 // 南门为原点。局部尺寸独立于分区平移，保留三处地面开口的连续高程。
 const garageX=119
 const holes=[[-259,-137,-424,-236],[garageX-4,garageX+4,-54,-19],[garageX-4,garageX+4,-168,-133]]
+// 实景树荫下的灰红旧砖，双砖交错铺设。贴图按场景坐标连续平铺。
+const brickPeriod=5.12
+const brickWalk=mat({side:T.DoubleSide,map:texture(2048,2048,(g,w,h)=>{
+ let seed=735
+ const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
+ g.fillStyle='#604f43';g.fillRect(0,0,w,h)
+ for(let i=0;i<32;i++)for(let j=0;j<32;j++){
+  g.save();g.translate(i*64+32,j*64+32)
+  if((i+j)%2)g.rotate(pi/2)
+  for(let k of [-16,16]){
+   const v=Math.round(32*rand()-16),r=Math.round(rand()*12)
+   g.save();g.translate(0,k);g.rotate((rand()-.5)*.036)
+   g.fillStyle='rgb('+(185+v+r)+','+(156+v)+','+(132+v)+')'
+   g.beginPath();g.roundRect(-31,-15,62,30,2+rand()*2);g.fill()
+   g.fillStyle='#ffe2b560';g.fillRect(-28,-14,56,1.6)
+   g.fillStyle='#37211e54';g.fillRect(-29,12,58,2)
+   for(let n=0;n<8;n++){g.fillStyle=rand()<.5?'#3c261a48':'#ffeacc40';g.fillRect(rand()*60-30,rand()*28-14,rand()*3,rand()*3)}
+   const damage=rand()
+   if(damage<.095){
+    g.scale(rand()<.5?-1:1,rand()<.5?-1:1)
+    g.fillStyle='#59473c';g.beginPath();g.moveTo(-32,-16)
+    for(let j=0;j<=7;j++)g.lineTo(-31+(1-j/7)*(10+rand()*12),-16+j*2.35)
+    g.fill()
+    if(damage<.039){
+     let x=rand()*30-15
+     g.beginPath();g.moveTo(x,-15)
+     for(let y=-13;y<=16;y+=3){x+=rand()*7-3.5;g.lineTo(x,y)}
+     g.strokeStyle='#e4bd92';g.lineWidth=3;g.stroke()
+     g.translate(1,0);g.strokeStyle='#493831';g.lineWidth=1.8;g.stroke()
+    }
+    for(let n=0;n<25;n++){g.fillStyle=rand()<.5?'#745241':'#c3a182';g.fillRect(rand()*15-30,rand()*13-14,2,2)}
+   }
+   g.restore()
+  }
+  g.restore()
+ }
+ const img=g.getImageData(0,0,w,h),d=img.data
+ for(let i=0;i<d.length;i+=4){
+  const v=(rand()+rand()-1)*58+(rand()<.018?-45:0)
+  for(let j=0;j<3;j++)d[i+j]+=v
+ }
+ g.putImageData(img,0,0)
+})})
+brickWalk.emissiveMap=brickWalk.map
+brickWalk.emissive.setRGB(.37,.35,.33)
+function brickUV(g,flat=false){
+ const p=g.attributes.position,uv=[]
+ for(let i=0;i<p.count;i++)uv.push(p.getX(i)/brickPeriod,(flat?p.getY(i):-p.getZ(i))/brickPeriod)
+ g.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
+ return g
+}
+function brickRect(x,z,w,d,y){
+ const g=new T.PlaneGeometry(w,d).translate(x,-z,0)
+ put(brickUV(g,true),brickWalk,0xffffff,0,y,0,1,1,1,0,-pi/2)
+}
+// 独立随机序列，避免改变树木和建筑的分布。
+let wearSeed=891232
+const wearRand=()=>((wearSeed=Math.imul(wearSeed,1664525)+1013904223>>>0)/4294967296)
+const wornRoad=mat({map:texture(2048,2048,(g,w,h)=>{
+ g.fillStyle='#eee';g.fillRect(0,0,w,h)
+ function fissure(x,y,a,n,width,branch){
+  g.beginPath();g.moveTo(x,y)
+  const forks=[]
+  for(let j=0;j<n;j++){
+   a+=(wearRand()-.5)*.77
+   const d=3+wearRand()*8
+   x+=cos(a)*d;y+=sin(a)*d
+   g.lineTo(x+wearRand()*4-2,y+wearRand()*4-2)
+   if(branch&&wearRand()<.085)forks.push([x,y,a+(wearRand()<.5?-1:1),4+wearRand()*14,width*.56,false])
+  }
+  g.strokeStyle='#97958f';g.lineWidth=width+1.2;g.stroke()
+  g.strokeStyle='#484544';g.lineWidth=width;g.stroke()
+  for(const f of forks)fissure(...f)
+ }
+ for(let i=0;i<50;i++)fissure(wearRand()*w,wearRand()*h,wearRand()*tau,6+wearRand()**2*65,.65+wearRand()*2.1,true)
+ const img=g.getImageData(0,0,w,h),data=img.data
+ for(let i=0;i<data.length;i+=4){
+  const shade=(wearRand()+wearRand()-1)*68
+  for(let j=0;j<3;j++)data[i+j]+=shade
+ }
+ g.putImageData(img,0,0)
+})})
+const dippedRoad=mat({map:wornRoad.map,vertexColors:true})
+function roadUV(g,flat=false){
+ const p=g.attributes.position,uv=[]
+ for(let i=0;i<p.count;i++)uv.push(p.getX(i)/19.7,(flat?p.getY(i):-p.getZ(i))/19.7)
+ g.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
+ return g
+}
+function wornRect(x,z,w,d,c,y){
+ const g=new T.PlaneGeometry(w,d).translate(x,-z,0)
+ put(roadUV(g,true),wornRoad,c,0,y,0,1,1,1,0,-pi/2)
+}
 function patchGround(x,z,w,d,c,y=.012,m=basic){
  function place(l,r,n,s,i){
   if(r-l<.001||s-n<.001)return
-  if(i===holes.length){ground((l+r)/2,(s+n)/2,r-l,s-n,c,y,m);return}
+  if(i===holes.length){if(m===wornRoad)return wornRect((l+r)/2,(n+s)/2,r-l,s-n,c,y);if(m===brickWalk)return brickRect((l+r)/2,(n+s)/2,r-l,s-n,y);ground((l+r)/2,(s+n)/2,r-l,s-n,c,y,m);return}
   let [a,b,u,v]=holes[i]
   if(r<=a||l>=b||s<=u||n>=v){place(l,r,n,s,i+1);return}
   let x0=max(l,a),x1=min(r,b)
@@ -140,21 +233,22 @@ function shiftZone(s,x,z){
 }
 patchGround(-65,-182,2100,1600,0x819575,-.22,grass)
 patchGround(-65,-219,440,438,0x859d50,0,grass)
-function road(x,z,w,d){patchGround(x,z,w+3.2,d+3.2,0xb69983,.014,paving);patchGround(x,z,w,d,0x858687,.022,grass)}
+function road(x,z,w,d){patchGround(x,z,w+3.2,d+3.2,0xffffff,.014,brickWalk);patchGround(x,z,w,d,0x676869,.022,wornRoad)}
 road(-65,19,820,24);road(119,-123,8,118);road(128,-313,7,220)
 // 转角两侧连续收边，避免斜路端点悬在草地上。
-for(const [margin,y,color] of [[1.6,.015,0xb69983],[0,.023,0x858687]]){
+for(const [margin,y,color] of [[1.6,.015,0xffffff],[0,.023,0x858687]]){
  const edge=[]
  for(let k=0;k<=24;k++){
   const u=k/24
   edge.push([119+9*u*u*(3-2*u),182+21*u,4+margin-u*.5])
  }
  const shape=new T.Shape([...edge.map(([x,z,r])=>new T.Vector2(x-r,z)),...edge.reverse().map(([x,z,r])=>new T.Vector2(x+r,z))])
- put(new T.ShapeGeometry(shape),margin?paving:grass,color,0,y,0,1,1,1,0,-pi/2)
+ const turn=new T.ShapeGeometry(shape)
+ put(margin?brickUV(turn,true):roadUV(turn,true),margin?brickWalk:wornRoad,color,0,y,0,1,1,1,0,-pi/2)
 }
 road(-143.5,-205,249,8);road(-197,-427,139,8);road(93,-427,87,8)
 // The western boundary has a narrow brick walk inside the balustrade.
-ground(-268.65,-218,1.72,429,0xb99674,.047,paving)
+brickRect(-268.65,-218,1.72,429,.047)
 
 // Model coordinates below remain in the original survey grid. World lengths are metres.
 const carriageWidth=9/1.25,roads9=[],roadRadius=carriageWidth*.5
@@ -180,15 +274,53 @@ function roadRibbon(nodes,link=false){
    pt.push(x+u*off(a),y+h0,z+v*off(a),x+u*off(b),y+h1,z+v*off(b))
    if(i){let j=i*2;idx.push(j-2,j,j-1,j-1,j,j+1)}
   })
+  // 只在有坑洼的断面局部加密路面，边界保持原标高。
+  if(material===wornRoad){
+   const pit=[],faces=[],shades=[]
+   let previous=-2
+   idx.length=0
+   for(let i=1;i<frames.length;i++){
+    const j=i*2
+    if(i===previous+1||i<4||i>frames.length-4||wearRand()>.052){idx.push(j-2,j,j-1,j-1,j,j+1);continue}
+    const center=.21+wearRand()*.58,radius=.13+wearRand()*.29,depth=.013+wearRand()*.044
+    previous=i
+    const start=pit.length/3,N=12
+    const sample=(u,v,k)=>(1-v)*((1-u)*pt[(j-2)*3+k]+u*pt[(j-1)*3+k])+v*((1-u)*pt[j*3+k]+u*pt[(j+1)*3+k])
+    const us=[0,...Array.from({length:N+1},(_,a)=>center+(2*a/N-1)*radius/7.2),1]
+    for(let row=0;row<=N;row++)for(let col=0;col<us.length;col++){
+     const u=us[col],v=row/N
+     const r=Math.hypot((u-center)*7.2/radius,(v-.5)*2.1)
+     const drop=depth*clamp((.91-r+sin(col*7+row*13)*.085)*4,0,1)*(.83+.17*wearRand())
+     pit.push(sample(u,v,0),y-drop,sample(u,v,2))
+     const shade=1-drop/depth*(.46+.37*wearRand())
+     shades.push(shade,shade,shade)
+     if(row&&col){const q=start+row*us.length+col,b=q-us.length;faces.push(b-1,q-1,b,b,q-1,q)}
+    }
+   }
+   if(pit.length){
+    const mesh=new T.BufferGeometry()
+    mesh.setAttribute('position',new T.Float32BufferAttribute(pit,3))
+    mesh.setAttribute('color',new T.Float32BufferAttribute(shades,3))
+    mesh.setIndex(faces);mesh.computeVertexNormals()
+    const saved=area
+    area='沥青局部沉陷'
+    put(roadUV(mesh),dippedRoad,colour,0,0,0,1,1,1)
+    area=saved
+   }
+  }
   const g=new T.BufferGeometry()
   g.setAttribute('position',new T.Float32BufferAttribute(pt,3));g.setIndex(idx);g.computeVertexNormals()
+  if(material===wornRoad)roadUV(g)
+  if(material===brickWalk)brickUV(g)
   put(g,material,colour,0,0,0,1,1,1)
  }
 
- strip(-roadRadius,roadRadius,0,0,0x54585a,asphalt)
+ strip(-roadRadius,roadRadius,0,0,0x54585a,wornRoad)
  for(let t of [-1,1]){
   let a=t*roadRadius,b=t*(roadRadius+.17)
-  strip(min(a,b),max(a,b),.099-y,.099-y,0xc9c5b6,basic)
+  const outer=b+t*2.18
+  strip(min(b,outer),max(b,outer),.094-y*.08-y,.094-y*.08-y,0xffffff,brickWalk)
+  strip(min(a,b),max(a,b),.099-y,.099-y,0x948375,basic)
   strip(min(b,b+t*.17),max(b,b+t*.17),t<0?-.12:.099-y,t<0?.099-y:-.12,0xaaa397,basic)
  }
 }
@@ -2421,6 +2553,75 @@ for(let t of [-1,1])for(let i=-60;i<=60;i+=5){
  if(abs(z+132)>5&&abs(z+84)>5)trees.push([-204+t*65,z,7.2,0])
  if(abs(i)>4&&!(i>6&&i<26))trees.push([-204+i,-99+t*83,8,0])
 }
+// 东侧偏北的门洞。上方固定网，门扇在各自的铰链轴上转动。
+const courtDoors=[],gateTie=new T.Group()
+{
+ const z=-131.8,x=-141,steel=0x142332,oldArea=area,oldBase=base
+ area='篮球场 · 北门横梁'
+ function tornEdge(i){
+  const a=tau*i/72,r=1+.044*sin(9*a)+.028*cos(17*a)+.035*sin(23*a)
+  return [.683+.171*cos(a)*r,.5+.438*sin(a)*r]
+ }
+ const mesh=(cols,rows,torn=false)=>mat({side:T.DoubleSide,alphaTest:.21,map:texture(cols*28,rows*28,(g,w,h)=>{
+  g.strokeStyle='#fff';g.lineWidth=1.52
+  for(let j=0;j<=rows;j++)for(let i=0;i<=cols;i++){
+   const a=i*28+2*sin(i*3+j*.85),b=j*28+1.75*sin(i*1.23+j*4)
+   g.beginPath();g.moveTo(a-14,b);g.lineTo(a-2,b-13);g.lineTo(a+2,b-13)
+   g.lineTo(a+14,b);g.lineTo(a+1,b+14);g.closePath();g.stroke()
+  }
+  if(torn){
+   g.globalCompositeOperation='destination-out';g.fillStyle='#fff';g.beginPath()
+   for(let i=0;i<72;i++){const [u,v]=tornEdge(i);g.lineTo(w*u,h*v)}
+   g.closePath();g.fill()
+  }
+ })})
+ for(const s of [-1,1])line([x,.05,z+s*2.15],[x,4.19,z+s*2.15],.053,steel)
+ for(const h of [2.24,4.16])line([x,h,z-2.16],[x,h,z+2.16],.038,steel)
+ panel(x,3.2,z,4.3,1.92,steel,-pi/2,mesh(36,17))
+ // 门前砖面与球场相接
+ brickRect(-138,z,6,4.35,.081)
+ oldBase.add(gateTie);base=gateTie;area='北门 · 绑绳'
+ for(let i=0;i<18;i++){
+  const p=t=>[x-.46+.046*cos(t),1.18+.023*sin(2*t),z+.21*sin(t)]
+  line(p(tau*i/18),p(tau*(i+1)/18),.012,0x544f35)
+ }
+ const intact=mesh(17,9)
+ for(const s of [-1,1]){
+  area='篮球场 · 北门'+s
+  const leaf=new T.Group()
+  oldBase.add(leaf);base=leaf
+  leaf.position.set(x,0,z+s*2.08)
+  const angle=s*pi/2
+  leaf.rotation.y=angle+s*.23
+  courtDoors.push({leaf,angle,s})
+  for(const y of [.14,1.13,2.12])B(.997,y,0,2.05,.059,.057,steel)
+  for(const u of [0,1.995])B(u,1.13,0,.062,2,.06,steel)
+  for(const y of [.38,1.86])line([0,y-.081,0],[0,y+.081,0],.047,0x35404b)
+  for(const h of [.635,1.625])panel(.997,h,0,1.95,.96,steel,0,s<0&&h<1?mesh(17,9,true):intact)
+  for(const h of [.38,1.86])B(-.045,h,0,.15,.054,.054,steel)
+  if(s<0){
+   // 断丝和镂空沿同一圈不规则椭圆生成。
+   for(let i=0;i<72;i++){
+    const [u,v]=tornEdge(i),a=tau*i/72
+    const p=[.022+1.95*u,1.115-.96*v,0]
+    if(i%5===0||i%7===1){
+     const l=.025+.046*abs(sin(i*13))
+     const q=[p[0]-l*cos(a),p[1]+l*sin(a),.023*sin(i)]
+     line(p,q,.0038,steel)
+     line(q,[q[0]+.015*sin(i),q[1]+.012*cos(i),q[2]+.012],.0032,steel)
+    }
+   }
+  }
+  for(const u of [.066,1.93])line([u,2.03,.034],[u,2.06,.034],.012,0x949895)
+ }
+ area=oldArea;base=oldBase
+}
+function updateCourtDoors(p){
+ const distance=Math.hypot(p.x+141,p.z+131.8)
+ const opening=clamp((4.2-distance)/2,0,1)
+ gateTie.visible=opening===0
+ for(const {leaf,angle,s} of courtDoors)leaf.rotation.y=angle+s*(.23+opening*1.22)
+}
 area='篮球场 · 运动群雕'
 const silver=new T.MeshPhongMaterial({specular:0xbac8da,shininess:68})
 silver.onBeforeCompile=shader=>{
@@ -3068,8 +3269,8 @@ for(const r of fieldExits)if(r.t>0)patchGround(r.x,r.z0+6.75,r.width,13.5,exitPa
   for(let side of [-1,1])B(x+side*w/2,.074,z,.12,.156,d,0xc6c0af)
  }
  // Keep the stadium wall visible beside a continuous brick footway.
- ground(-144.45,-330,3.85,168,0xc88f63,.072,paving)
- ground(-132,-330,5.8,168,0xc89369,.071,paving)
+ brickRect(-144.45,-330,3.85,168,.072)
+ brickRect(-132,-330,5.8,168,.071)
  for(let x of [-144.83,-133.77])for(let [lo,hi] of (x<-140?[[-413,-247]]:[[-413,-382.1],[-374.9,-335.6],[-328.4,-247]]))B(x,.098,(lo+hi)/2,.17,.163,hi-lo,0xc3b49c)
  for(let i=0;i<42;i++){
   let z=-411+i*3.96+.52*sin(i*6.92)
@@ -3363,8 +3564,20 @@ for(let side of [-1,1])for(let i=0;i<27;i++){
 }
 for(let [x,z] of [[-47,-161],[-60,-177],[-60,-185],[-89,-185],[-103,-185]])trees.push([x,z,15,0,true,4])
 for(let i=trees.length-1;i>=0;i--){const [x,z]=trees[i];if(z< -131&&z> -201&&abs(x-119-clamp((-182-z)/21,0,1)*9)<7.5)trees.splice(i,1)}
+for(let i=trees.length-1;i>=0;i--){
+ const [x,z]=trees[i]
+ if(x>-142&&x<-133&&abs(z+131.8)<2.55)trees.splice(i,1)
+}
 for(let tree of trees){
  let [x,z,h,t,inForest]=tree
+ // 行道树根部留出方形土面，四边窄石压边。
+ if(!inForest&&onRoad(x,z,2.16)&&!onRoad(x,z,.56)&&hill(x,z)<.02){
+  ground(x,z,1.02,1.02,0x604734,.096,grass)
+  for(const side of [-1,1]){
+   B(x+side*.52,.107,z,.075,.05,1.115,0xa08a73)
+   B(x,.107,z+side*.52,.965,.05,.075,0xa08a73)
+  }
+ }
  const plot=forestPlots.find(poly=>enclosed(x,z,poly))
  const wild=inForest||plot||hill(x,z)>.01||gardenGrove.some(([u,v])=>x===u&&z===v)
  if(plot&&!inForest){
