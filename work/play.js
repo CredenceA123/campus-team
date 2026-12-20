@@ -3,7 +3,7 @@ const paths=['M3 9l9-5 9 5-9 5-9-5M3 13l9 5 9-5M3 17l9 5 9-5','M12 7a2.5 2.5 0 1
 $('mapOpen').innerHTML=ico(paths[3])+'地图';$('home').innerHTML=ico(paths[4]);$('time').innerHTML=ico(paths[5])+'<span>晴日</span>'
 const outdoor=[
  ['校门',0,14,0,-.08],['心声广场',11,-45,.51,-.16],['介子楼',-18,-18,.63,-.35],['林宗楼',-30,-66,-.05,-.35],['彦博楼',-30,-116,-.05,-.35],['行政楼',17,-18,-.77,-.21],['实验楼',17,-115,-.53,-.21],['礼堂正门',-5,-163,-.11,-.19],['综合楼①',30,-165,-.65,-.21],['钟楼',-107,-187,1.02,-.25],
- ['篮球场',-204,-102,.64,.07],['田径场',-184,-304,1.14,.08],['时光路',-132,-227,0,.04],['小绵山 · 1区亭子',px+10,pz+.2,pi/2,-.176],['女生公寓1号',-125,-378.5,-pi/2,-.16],['银杏树下',-17,-43,.13,.25],['教学楼庭院',-57,-61,1.06,-.08],['女生公寓2号',-125,-378.5,-pi/2,-.16],['男生公寓1号',51,-378.5,pi/2,-.16],['男生公寓2号',51,-378.5,pi/2,-.16],
+ ['篮球场',-204,-102,0,.07],['田径场',-184,-304,1.14,.08],['时光路',-132,-227,0,.04],['小绵山 · 1区亭子',px+10,pz+.2,pi/2,-.176],['女生公寓1号',-125,-378.5,-pi/2,-.16],['银杏树下',-17,-43,.13,.25],['教学楼庭院',-57,-61,1.06,-.08],['女生公寓2号',-125,-378.5,-pi/2,-.16],['男生公寓1号',51,-378.5,pi/2,-.16],['男生公寓2号',51,-378.5,pi/2,-.16],
  ['知辛阁 · 旧食堂',60,-318,-pi/2,-.174],['允升堂',66,-227,-1.76,-.12],['澡堂',65,-378.5,-pi/2,-.14],['开水房',100,-378.5,-pi/2,-.14],['综合楼②',15,-68,-.58,-.19],['东校门',128,-277,-pi/2,-.135],
  ...fieldExits.slice(0,3).map(r=>[r.name,r.x,r.z0+r.t*6,r.t<0?pi:0,.09]),['南侧水池',-222,-197,1.02,.22],['主席台',fx-36,fz,pi/2,-.13],['升旗台',fx+37,fz,-pi/2,-.26],['地下车库',garageX,-14,0,.06],['电动车棚',shedX,-16,0,.01],['孔子像',0,-173.5,0,-.155],['球场群雕',-154,-98,-pi/2,-.21],['校训石',stoneX,stoneZ+5.4,0,.038],['光荣榜',64.15,-207,pi/2,0],['东看台',fx+38,fz+21,-pi/2,-.04],['庭院长椅',-77,-116.55,.2,.24],['西北口',-242,-430,pi,.09],['综合楼北门',38,-260,pi-.59,-.18],['操场东路',-139.3,-310,0,-.05],['彦博楼门廊',-31,-126,0,-.06]
 ]
@@ -22,6 +22,7 @@ actor.name='学生 · 春秋校服';body.name='骨盆';studentChest.name='躯干
 body.scale.setScalar(humanScale);actor.add(body);body.add(studentChest);studentChest.add(studentHead)
 studentHead.position.set(0,.546,-.013)
 function animateStudent(dt,run){
+ for(const {foot} of legs)foot.rotation.z=0
  if(flying){
   body.position.set(0,.72,.08).multiplyScalar(humanScale)
   body.rotation.set(0,0,0);studentChest.rotation.set(-.08,0,0);studentHead.rotation.set(.06,0,0)
@@ -43,7 +44,7 @@ function animateStudent(dt,run){
  const v=clamp(moving,0,1),sprint=run&&!inside?1:0,phase=steps*(inside?.97:1)
  const span=(inside?.304:sprint?.494:.399)*v
  const stride=span*Math.cos(phase)
- const pelvis=.901+v*((sprint?.034:.009)*sqStudent(sin(phase))-.020*sprint)-.64*stride*stride
+ const pelvis=.901-basketball.bend()+v*((sprint?.034:.009)*sqStudent(sin(phase))-.020*sprint)-.64*stride*stride
  const sway=.018*sin(phase)*v
  body.position.set(sway,pelvis+air,0).multiplyScalar(humanScale)
  body.rotation.y=-.105*v*cos(phase)
@@ -318,7 +319,7 @@ function park(step){
  }
  currentBike=null;scooter.visible=riding=false;speed=0;actor.rotation.x=0
 }
-function resetMotion(){park(false);if(window.heliReset)heliReset();air=vy=speed=0}
+function resetMotion(){basketball.stop();park(false);if(window.heliReset)heliReset();air=vy=speed=0}
 function actions(){
  $('actions').hidden=!mode;$('ride').hidden=inside||!mode||flying;$('jump').hidden=riding||flying
  $('ride').textContent=riding?'下车 · E':nearby()?'骑车 · E':'召车 · E'
@@ -328,7 +329,7 @@ function actions(){
  if(mode)$('help').textContent=flying?'W/S 前后飞行　·　A/D 转向　·　空格上升 / Shift 下降　·　F 降落　·　G 引爆跳机':riding?'W 前进　·　S 刹车 / 倒车　·　A D 转向　·　E 下车　·　F 直升机':'WASD 移动　·　空格跳跃'+(inside?'':'　·　E 电动车　·　F 直升机')+'　·　M 地图'
 }
 function mount(){
- if(inside||flying||air||vy)return
+ if(inside||flying||air||vy||basketball.busy)return
  if(!mode)switchMode(1)
  if(riding)park(true)
  else{
@@ -343,7 +344,7 @@ function mount(){
  stop();actions();dirty=true
 }
 function jump(){
- if(flying)return
+ if(flying||basketball.busy)return
  if(!mode)switchMode(1)
  if(!riding&&!air&&!vy){vy=4.55;dirty=true}
 }
@@ -583,6 +584,7 @@ joy.onpointermove=e=>{if(!joy.hasPointerCapture(e.pointerId))return;let r=joy.ge
 function stop(){speed=0;keys={};joyX=joyY=0;$('stick').style.transform=''}
 joy.onlostpointercapture=onblur=stop
 onkeydown=e=>{if(e.code==='KeyM'&&!e.repeat){if(document.pointerLockElement)document.exitPointerLock?.();showMap();return}if($('dlg').open)return;
+ if(e.code==='KeyB'||e.code==='KeyJ'){e.preventDefault();if(!e.repeat)(e.code==='KeyB'?basketball.toggle:basketball.dunk)();return}
  if(e.code==='KeyT'&&!e.repeat&&!inside){timePhase=(timePhase+1)%4;light();return}
  if(e.code==='KeyP'&&!e.repeat){$('perf').hidden=!$('perf').hidden;return}
  if(e.code==='KeyF'){e.preventDefault();if(!e.repeat&&window.heliToggle)heliToggle();return}
@@ -726,16 +728,19 @@ function frame(now){
  }
  if(flying)flyHeli(dt,dx,dz)
  else if(riding)drive(dt,dx,dz)
- else if(len>.05&&move(dx*spd,dz*spd)){steps+=dt*(run?12:8);moving=min(1,moving+dt*8)}
+ else if(!basketball.busy&&len>.05&&move(dx*spd,dz*spd)){steps+=dt*(run?12:8);moving=min(1,moving+dt*8)}
  else if(moving){moving=max(0,moving-dt*7);dirty=true}
  if(!riding&&!flying&&(keys.ArrowLeft||keys.ArrowRight)){yaw+=dt*((keys.ArrowLeft||0)-(keys.ArrowRight||0))*1.9;dirty=true}
  if(!mode&&(keys.ArrowUp||keys.ArrowDown)){if(mode)move(0,spd*((keys.ArrowDown||0)-(keys.ArrowUp||0)));else dist=clamp(dist*Math.exp(dt*((keys.ArrowDown||0)-(keys.ArrowUp||0))),10,1100);dirty=true}
  if(dirty){
  if(mode&&!inside&&!riding&&!flying){let label=nearby()?'骑车 · E':'召车 · E';if($('ride').textContent!==label)$('ride').textContent=label;if($('heliBtn')&&typeof heliNear==='function'){let hl=heliNear()?'登机 · F':'直升机 · F';if($('heliBtn').textContent!==hl)$('heliBtn').textContent=hl}}
- animateStudent(dt,run)
+ basketball.advance(dt,run)
+ animateStudent(dt,basketball.busy||run)
+ basketball.pose(dt)
  let back=V(sin(yaw)*cos(pitch),sin(pitch),cos(yaw)*cos(pitch))
  if(!mode){cam.position.copy(target).addScaledVector(back,dist);cam.position.y=max(2.1,cam.position.y);cam.lookAt(target)}
  else{let p=actor.position.clone();p.y+=humanScale*(air+(mode===2?1.63:1.36))+(riding?.17:flying?.28:0);let d=0
+ basketball.camera(p,back)
  body.visible=!(mode===2&&flying)
  if(mode===1&&!inside&&!flying&&Math.hypot(p.x-cx,p.z-cz)<13&&pitch<-.45){
    // Keep steep views of the dial clear of the student and the low hedge.

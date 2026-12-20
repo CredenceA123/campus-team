@@ -2241,7 +2241,7 @@ function outline(x,z,w,d,y=.086,c=white){for(let s of [-1,1]){ground(x+s*w/2,z,.
 
 
 area='篮球场 · 排球场'
-const hoops=[],courtRed=0xc6584f,netGreen=0x0b6344
+const hoops=[],rimOffset=12.54,rimHeight=3.05,courtRed=0xc6584f,netGreen=0x0b6344
 // Colour seams belong in the clearance strips, never inside a court.
 for(let [l,r,end] of [[-267,-192,-83.4],[-192,-141,-52.4]]){
  ground((l+r)/2,(end-178.5)/2,r-l,end+178.5,0x298b79,.05,grass)
@@ -2253,7 +2253,7 @@ for(let i=0;i<5;i++)for(let j=0;j<(i<3?3:4);j++){
  hoops.push([x,z])
  outline(x,z,15,28);ground(x,z,15,.092,white,.085);ring(x,z,1.8,.092,white,.09,0,tau,32)
  for(let s of [-1,1]){
- let u=z+s*14.61,v=z+s*12.54
+ let u=z+s*14.61,v=z+s*rimOffset
  ground(x,z+s*11.1,4.89,5.8,courtRed,.064)
  outline(x,z+s*11.1,4.9,5.8)
  ring(x,z+s*8.2,1.8,.084,white,.09,0,tau,28)
@@ -2263,7 +2263,7 @@ for(let i=0;i<5;i++)for(let j=0;j<(i<3?3:4);j++){
  line([x,1.94,u],[x,3.24,v+.5*s],.081,netGreen)
  B(x,3.48,v+.35*s,1.82,1.1,.073,white)
  for(let t of [-1,1]){B(x+.31*t,3.31,v+.301*s,.035,.49,.023,courtRed);B(x,3.31+t*.236,v+.301*s,.66,.039,.024,courtRed)}
- put(basketRim,basic,red,x,3.05,v,1,1,1,0,pi/2)
+ put(basketRim,basic,red,x,rimHeight,v,1,1,1,0,pi/2)
  for(let k=0;k<9;k++)line([x+.23*sin(k*tau/9),3.04,v+.23*cos(k*tau/9)],[x+.148*sin(k*tau/9+.4),2.74,v+.148*cos(k*tau/9+.4)],.009,white,basic,cube)
  }}
 for(let j=0;j<2;j++)for(let i=0;i<(j?5:9);i++){

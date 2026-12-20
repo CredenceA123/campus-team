@@ -6,6 +6,12 @@
 
 用 Edge 或 Chrome 打开 outputs/介休一中·校园漫游.html。Windows 也可以用 work/build.ps1 构建。
 
+## 篮球动作
+
+按 M 选择篮球场，用跟随视角观察全身。步行时按 B 开始或停止运球，移动和加速时会自动换手。球场内按 J 自动助跑、起跳扣篮，落地后继续运球。触屏可用右侧按钮。空格仍为普通跳跃。
+
+动作由 work/basketball.js 在网页中实时计算。运行 node work/basketball-check.cjs 检查篮球落点、换手、触控和各球场的扣篮。
+
 ## 三人协作
 
 建议每人认领一个任务，先在群里说好修改范围。场景建模和道路绿化都在 work/scene.js，尽量分区域修改。漫游控制在 work/play.js，界面在 work/page.html。生成的网页、模型和安装包不进 Git，交付时另行分享。references 中的参考图仅供项目组使用。

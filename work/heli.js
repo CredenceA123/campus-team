@@ -284,6 +284,7 @@ function heliNear(){
  return heliOut&&parkedHeli.visible&&parkedHeli.position.distanceTo(actor.position)<4.8
 }
 function heliToggle(){
+ if(basketball.busy)return
  if(inside){$('help').textContent='室内无法召唤直升机，请先到室外再按 F';return}
  initRotorAudio()
  if(!mode)switchMode(1)
