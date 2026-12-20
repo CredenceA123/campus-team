@@ -1874,7 +1874,7 @@ function outline(x,z,w,d,y=.086,c=white){for(let s of [-1,1]){ground(x+s*w/2,z,.
  })()
  // Five rows across the existing footprint. Keep the top aligned with the concourse.
  seatGeo.name='stadium-seat'
- const rows=5,tread=3.84/rows,firstRise=.59,terrace=0xaaa69e
+ const rows=5,tread=3.84/rows,firstRise=.627,terrace=0xaaa69e
  const tier=j=>j<0?0:firstRise+j*(-deck-firstRise)/(rows-1)
  const blueSeats=[0x95c7de,0xb1d4e5,0x80bbdb,0x9ecde5],ivorySeats=[0xf0e9d7,0xe7dfcc,0xe2dccd,0xebe6d9],roseSeats=[0xe2b7b0,0xe4bdbd,0xe9c0ba,0xe7beb5]
  function seat(x,y,z,a,i){
@@ -2069,15 +2069,15 @@ function outline(x,z,w,d,y=.086,c=white){for(let s of [-1,1]){ground(x+s*w/2,z,.
 
  // Three separate hoists on the east centreline. The centre flag and mast are larger.
  area='田径场 · 东侧旗台'
- B(fx+49.57,deck+.245,fz,3.86,.49,18,0xb58551)
- B(fx+49.57,deck+.54,fz,3.91,.10,18,0x83a9ba)
+ B(fx+49.57,deck+(firstRise-.10)/2,fz,3.86,firstRise-.10,18,0xb58551)
+ B(fx+49.57,deck+firstRise-.05,fz,3.91,.10,18,0x83a9ba)
  block(fx+49.57,fz,3.86,18)
  for(let i=-1;i<=1;i++){
   let x=fx+49.64,z=fz+i*4.5,top=deck+(i?11.4:12.77)
   let shaft=new T.CylinderGeometry(.064,.101,1,12)
-  Y(x,deck+.75,z,.349,.32,0x777e80)
-  Y(x,deck+.96,z,.236,.11,0xe2e5e5)
-  Y(x,(top+deck+1.04)*.5,z,1,top-deck-.86,post,shaft)
+  Y(x,deck+firstRise+.16,z,.349,.32,0x777e80)
+  Y(x,deck+firstRise+.37,z,.236,.11,0xe2e5e5)
+  Y(x,(top+deck+firstRise+.45)*.5,z,1,top-deck-firstRise-.27,post,shaft)
   Y(x,top+.15,z,1,.14,gold,new T.CylinderGeometry(.108,.069,1,16))
   rod([x-.081,top-.022,z+.057],[x-.098,deck+1.36,z+.065],.009,0xece5d4)
   clothFlag(x,top,z+.084,i?2.75:3.22,-pi/2,i!==0)
