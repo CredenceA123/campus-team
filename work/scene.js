@@ -142,8 +142,9 @@ patchGround(-65,-182,2100,1600,0x819575,-.22,grass)
 patchGround(-65,-219,440,438,0x859d50,0,grass)
 function road(x,z,w,d){patchGround(x,z,w+3.2,d+3.2,0xb69983,.014,paving);patchGround(x,z,w,d,0x858687,.022,grass)}
 road(-65,19,820,24);road(119,-126,8,124);road(128,-346,7,154);path([[119,-188],[128,-203]],7,0x858687)
-road(-145,-205,252,8);road(-197,-427,139,8);road(93,-427,87,8)
-road(-274,-219,7.5,410)
+road(-143.5,-205,249,8);road(-197,-427,139,8);road(93,-427,87,8)
+// The western boundary has a narrow brick walk inside the balustrade.
+ground(-268.65,-218,1.72,429,0xb99674,.047,paving)
 
 // Model coordinates below remain in the original survey grid. World lengths are metres.
 const carriageWidth=9/1.25,roads9=[],roadRadius=carriageWidth*.5
@@ -177,8 +178,8 @@ function roadRibbon(nodes,link=false){
  strip(-roadRadius,roadRadius,0,0,0x54585a,asphalt)
  for(let t of [-1,1]){
   let a=t*roadRadius,b=t*(roadRadius+.17)
-  strip(min(a,b),max(a,b),-.003,-.003,0xc9c5b6,basic)
-  strip(min(b,b+t*.17),max(b,b+t*.17),t<0?-.12:-.003,t<0?-.003:-.12,0xaaa397,basic)
+  strip(min(a,b),max(a,b),.099-y,.099-y,0xc9c5b6,basic)
+  strip(min(b,b+t*.17),max(b,b+t*.17),t<0?-.12:.099-y,t<0?.099-y:-.12,0xaaa397,basic)
  }
 }
 // Survey line at the clock, across the north wall, south along the dormitories and back around the library.
@@ -192,7 +193,7 @@ for(let i=0;i<=48;i++){
 
 arcRoad.push([43,-159.1],[38,-157.1],[32,-156.6],[25,-156.6],[20,-156.6])
 roadRibbon(arcRoad)
-roadRibbon([[62,-277],[82,-277],[114,-277],[146,-277]])
+roadRibbon([[60,-277],[82,-277],[114,-277],[146,-277]])
 roadRibbon([[-130,-170],[-130,-151],[-130,-94],[-130,-33],[-129.6,-19],[-125,-12.5],[-115,-10.5],[-93,-10.5],[-40,-10.5],[0,-10.5],[52,-10.5],[96,-10.5],[103,-13],[105,-20],[105,-49],[107,-57],[115,-61],[119,-65],[119,-69]])
 // Continuous asphalt between the avenue and plaza, clear of the tower circle.
 const forestLinks=[
@@ -316,9 +317,12 @@ for(let s of [-1,1]){
 B(0,6.43,0,20,1.43,3.6,con);B(0,7.91,0,14.3,3.12,4,white);B(0,7.12,2.12,14.6,2.19,.27,0x153438)
 sign('介休一中',0,7.18,2.29,11.04,2.05,'#ffd075');sign('知行合一　惟精惟一',0,7,-2.03,13.8,1.5,'#ffca61',pi,false,'#213336')
 for(let i=-3;i<=3;i++)flag(2.08*i-.54,9.41,0,1.38)
-for(let x of [23,28])B(x,1.45,-6,.16,2.9,.16,ink)
-B(25.5,2.61,-6,5.64,2.42,.22,ink)
-sign('介休一中',25.5,2.63,-6.13,4.53,.97,'#f79951',pi)
+{
+ const a=-3*pi/4,x=26.24,z=-4.45
+ for(let t of [-2,2])B(x+t*cos(a),1.45,z-t*sin(a),.16,2.9,.16,ink,a)
+ B(x,2.61,z,5.64,2.42,.22,ink,a)
+ sign('介休一中',x+.128*sin(a),2.63,z+.128*cos(a),4.53,.97,'#f79951',a)
+}
 
 area='银杏广场 · 心声'
 for(let z of [-34,-90,-123]){
@@ -396,7 +400,7 @@ function jxCasting(rings,color,sides=20,metal=basic,flute=0){
   ribbon([[244,x-25,x+15,z,29,2],[204,x-20,x+12,z,26,2],[h+24,x-9,x+12,z,21,1],[h+4,x-5,x+11,z,16,0],[h,x-4,x+8,z,14,0]],false,true)
  }
 
- block(0,sz,11.9,13)
+
  const basin=new T.CylinderGeometry(1,.54,1,24)
  for(let s of [-1,1])for(let t of [-1,1]){
   let x=s*3.43,z=sz+t*3.91
@@ -797,6 +801,27 @@ for(let z of [-67.5,-116.5]){
   }
  }
 }
+area='综合楼②至行政楼 · 连廊'
+{
+ const x=34.2,z=-67.1
+ ground(x,z,4.45,32.4,0xb5a38b,.086,paving)
+ B(x,3.52,z,4.68,.28,32.4,0xf2dfb7)
+ B(x,3.7,z,4.78,.085,32.5,0xa8a098)
+ for(let side of [-1,1]){
+  let u=x+side*1.94
+  B(u,3.28,z,.31,.29,32.4,0xe2c38b)
+  for(let k=-3;k<=3;k++){
+   const v=z+k*4.88
+   B(u,1.65,v,.27,3.3,.29,0xeccc92)
+   B(u,.31,v,.31,.62,.32,0x928b7b)
+   if(k!==-1&&k!==2&&k<3){
+    B(u,.52,v+2.44,.45,.097,4.45,0xada894)
+    for(let d of [.8,4])B(u,.28,v+d,.35,.47,.14,0x817e73)
+   }
+  }
+ }
+ for(let k=-3;k<3;k++)B(x,3.36,z+(k+.5)*4.88,.36,.045,1.3,0xffedc1,0,lit)
+}
 area='综合楼'
 const cyl64=new T.CylinderGeometry(1,1,1,80),tz=-205
 const arcCenter=1.95,arcMin=-.728,arcMax=2.214,arcN=44,da=(arcMax-arcMin)/arcN
@@ -861,8 +886,9 @@ area='综合楼北门'
 
 area='礼堂 · 剧场'
 Y(0,.046,tz,29,.046,0xd8c9b7,cyl64)
-for(let r of [19.5,21,26])ring(0,tz,r,.38,grey,.098,0,tau,160)
-Y(0,6.3,tz,18,12.6,0x898681,cyl64);Y(0,12.64,tz,18.39,.48,roof,cyl64);Y(0,14,tz,16,2.52,white,cyl64);Y(0,15.33,tz,16.24,.24,0x4f9bc8,cyl64)
+const hallRadius=21.6
+for(let r of [23.1,24.6,27.5])ring(0,tz,r,.38,grey,.098,0,tau,160)
+Y(0,6.3,tz,hallRadius,12.6,0x898681,cyl64);Y(0,12.64,tz,21.99,.48,roof,cyl64);Y(0,14,tz,19.6,2.52,white,cyl64);Y(0,15.33,tz,19.84,.24,0x4f9bc8,cyl64)
 
 const jxMaps=[]
 function jxPhoto(data){
@@ -874,15 +900,15 @@ function jxPhoto(data){
 
  return mat({map:tex})
 }
-for(let i=0;i<33;i++){let a=i*tau/33;block(16*sin(a),tz+16*cos(a),3.55,4,a)}
-for(let y of [2.6,5.9,9.4,11.86])Y(0,y,tz,18.024,.185,0xd2d2ce,cyl64)
+for(let i=0;i<33;i++){let a=i*tau/33;block(19.6*sin(a),tz+19.6*cos(a),4.2,4,a)}
+for(let y of [2.6,5.9,9.4,11.86])Y(0,y,tz,21.624,.185,0xd2d2ce,cyl64)
 
-for(let i=-38;i<=38;i++){let x=i*.42;B(x,15.47,tz,.044,.081,2*sqrt(16.21**2-x*x),0x91c7dd)}
+for(let i=-47;i<=47;i++){let x=i*.42;B(x,15.47,tz,.044,.081,2*sqrt(19.81**2-x*x),0x91c7dd)}
 for(let t of [-1,1])for(let i=0;i<5;i++){
- let a=t*(.61+i*.13);B(18*sin(a),6,tz+18*cos(a),.95,8.5,.22,0x283947,a,pane)
+ let a=t*(.61+i*.13);B(hallRadius*sin(a),6,tz+hallRadius*cos(a),.95,8.5,.22,0x283947,a,pane)
 }
-block(0,tz+18,13,3)
-for(let i=0;i<12;i++){let a=1+i*.393; if(a>5.4)break;if(a<1.25)continue;plant(19*sin(a),tz+19*cos(a),1.44,0x6a8d32)}
+block(0,tz+hallRadius,13,3)
+for(let i=0;i<12;i++){let a=1+i*.393; if(a>5.4)break;if(a<1.25)continue;plant(22.6*sin(a),tz+22.6*cos(a),1.44,0x6a8d32)}
 // A separate octagonal garden figure uses the same casting method but no inscribed name.
 function jxStoneFigure(x,y,z,a,scale,bronze,scholar){
  const c=cos(a),s=sin(a),origin=(u,v,w)=>[x+scale*(u*c+w*s),y+scale*v,z+scale*(w*c-u*s)]
@@ -946,7 +972,7 @@ function jxStoneFigure(x,y,z,a,scale,bronze,scholar){
 {
  area='礼堂 · 孔子像与刻墙'
  // Front centre of the auditorium, clear of the original entrance steps.
- let a=0,rv=(u,r)=>[u,tz+2.15+r]
+ let a=0,rv=(u,r)=>[u,tz+hallRadius-15.85+r]
  let pl=(u,v,r,w,h,d,color)=>{let [x,z]=rv(u,r);B(x,v,z,w,h,d,color,a)}
  let letter=(text,u,v,r,w,h,color)=>{let [x,z]=rv(u,r);sign(text,x,v,z,w,h,color,a)}
 
@@ -985,7 +1011,7 @@ function jxStoneFigure(x,y,z,a,scale,bronze,scholar){
  for(let i=0;i<36;i++){
   let u=tau*i/36
   if(cos(u)>.88)continue
-  B(18.02*sin(u),11.46,tz+18.02*cos(u),.55,.36,.086,0x414549,u)
+  B(21.62*sin(u),11.46,tz+21.62*cos(u),.55,.36,.086,0x414549,u)
  }
 }
 
@@ -1093,7 +1119,7 @@ westFront(101.6,-230,()=>{
  sign(s<0?'全 心 全 意':'服 务 师 生',xx,3.95,21.91,14,1.18,'#ffda76')
  for(let j of [-1,0,1])B(xx+8.6*j,1.99,20.54,.46,3.89,.46,white)
  for(let k=0;k<7;k++)B(xx,.069+k*.137,24.1-k*.42,19,.146,.47,con)
- B(xx,.48,14.33,19,.95,14.38,con);block(xx,20,19,7)
+ B(xx,.48,14.33,19,.95,14.38,con)
  }
  block(0,9.61,7.4,.27);grid(0,6.42,9.29,18.3,10.68,12,5,0,0x2e4e60)
  // Open grid on the leading edge and a coffered central roof with two actual openings.
@@ -1340,12 +1366,31 @@ shiftZone(northStart,0,-88)
 area='东校门'
 const gateStart=zoneStart()
 // East gate on axis with the cross street
-for(let [n,s] of [[-438,-283],[-271,0]]){
- for(let z=n;z<s;z+=12){
-  const length=min(12,s-z)
-  B(137,1,z+length/2,.35,2,length,grey)
-  B(137,2.03,z+length/2,.35,.06,length,white)
+{
+ const rail=new T.LatheGeometry([[.06,0],[.06,.08],[.087,.12],[.049,.34],[.072,.38],[.05,.43],[.05,.81],[.072,.85],[.053,.95],[.071,1.04],[.055,1.18],[.055,1.34],[.094,1.35],[.071,1.44],[0,1.44]].map(([r,h])=>new T.Vector2(r,h)),8)
+ area='校园围栏'
+ function fence(x,z,length,a){
+  const n=Math.ceil(length/4.6),span=length/n
+  const slab=(u,y,w,h,d,c)=>B(x+u*cos(a),y,z-u*sin(a),w,h,d,c,a)
+  slab(length/2,.234,length,.468,.35,0x879ba8)
+  for(let k=1;k<=4;k++)slab(length/2,k*.09,length,.008,.36,0x617785)
+  slab(length/2,.48,length,.065,.37,0x77736c)
+  slab(length/2,1.73,length,.124,.159,0x99958c)
+  for(let i=0;i<=n;i++){
+   let u=i*span
+   slab(u,1.27,.26,1.56,.31,0xaba79d)
+   slab(u,2.04,.29,.066,.34,0x918e88)
+   if(i<n)for(let j=1;j<14;j++){
+    const t=u+span*j/14
+    Y(x+t*cos(a),.51,z-t*sin(a),1,1,0xaaa79f,rail)
+   }
+  }
+  block(x+length*cos(a)/2,z-length*sin(a)/2,length,.35,a)
  }
+ fence(-270,0,435,pi/2);fence(-270,-435,407,0)
+ fence(-270,0,244,0);fence(26,0,111,0)
+ fence(137,0,271,pi/2);fence(137,-283,152,pi/2)
+ area='东校门'
 }
 ground(140,-263,8,16,0x73934c,.062,grass)
 B(141.53,.21,-263,1.7,.42,15.1,con)
@@ -1516,6 +1561,26 @@ vec3 deepWater=outgoingLight*(.58+.08*(w1+w2))+vec3(.03,.12,.14);
 outgoingLight=mix(deepWater,skyRef,fres)+vec3(1.,.94,.8)*glint;`)
 ground(pondX,pondZ,12.55,12.55,0x287982,.21,pondSurface)
 block(pondX,pondZ,13,13)
+{
+ area='田径场旁 · 水池景石'
+ B(pondX,.29,pondZ,2.06,.32,1.85,0xad7660)
+ B(pondX,.48,pondZ,2.16,.1,1.95,0x854d40)
+ // Uneven limestone ribs around a tapered, open centre.
+ const rock=new T.TorusGeometry(1,.42,28,90),p=rock.attributes.position
+ for(let i=0;i<p.count;i++){
+  let x=p.getX(i),y=p.getY(i),z=p.getZ(i)
+  const r=1+.12*sin(13*x+9*y)+.065*cos(31*y-17*z)+.046*sin(49*x+27*z)
+  p.setXYZ(i,.54*x*r+.14*sin(3*y),1.52*y+.07*sin(17*x+13*z),z*r+.085*cos(4*y))
+ }
+ rock.computeVertexNormals()
+ put(rock,basic,0xa69f8b,pondX,2.32,pondZ,1,1,1,-.34)
+ for(let [x,y,w,h] of [[0,.78,.4,.39],[-.24,1.17,.38,.36],[-.65,1.65,.27,.34],[-.51,2.97,.29,.46],[.08,4.34,.28,.31]]){
+  const lump=new T.IcosahedronGeometry(1,2),v=lump.attributes.position
+  for(let i=0;i<v.count;i++){let a=V().fromBufferAttribute(v,i).multiplyScalar(1+.17*sin(v.getX(i)*19+v.getY(i)*13));v.setXYZ(i,a.x,a.y,a.z)}
+  lump.computeVertexNormals()
+  put(lump,basic,0x989280,pondX+x,y,pondZ,w,h,.38)
+ }
+}
 for(let s of [-1,1]){
  for(let j=0;j<12;j++){
  let a=-5.94+j*1.08
@@ -1538,30 +1603,44 @@ area='钟楼 · 时光路'
 
 
 
-// Solid core supporting the corner curtain wall. Dial fronts all sit outside the cladding.
-B(cx,11.5,cz,4.4,22,4.4,0xe4dfd5)
-B(cx,1.36,cz,4.52,1.59,4.52,0xbcb6a8)
-grid(cx-.74,12.16,cz+2.24,2.92,19.9,2,11)
-grid(cx-2.24,12.16,cz,4.4,19.9,3,11,-pi/2)
-for(let x of [-2.23,.74]) B(cx+x,12.16,cz+2.27,.135,20.1,.24,0xb8bfc1)
-for(let y of [2.18,22.17])B(cx,y,cz,4.79,.19,4.79,0xc3bfb5)
-B(cx,25.05,cz,4.8,5.38,4.8,0xe2dfd6)
-for(let y of [22.38,27.73])B(cx,y,cz,5.07,.2,5.07,0x686e71)
-B(cx,27.94,cz,4.72,.24,4.72,0xa6a6a0)
-for(let k of [-1,1])Y(cx+k*.63,28.45,cz,.039,.9,roof)
+// Recess the stone shaft behind the two adjoining glass elevations.
+B(cx,11.47,cz,3.24,22.08,3.24,0xdedbd3)
+for(let side of [-1,1]){
+ B(cx+side*1.91,11.47,cz-1.94,.76,22.08,.72,0xe8e5dd)
+ B(cx+1.94,11.47,cz+side*1.91,.72,22.08,.76,0xe8e5dd)
+}
+grid(cx-.69,11.03,cz+2.27,3.18,20.98,2,11,0,0x24445b)
+grid(cx-2.27,11.03,cz+.69,3.18,20.98,2,11,-pi/2,0x24445b)
+for(let j=0;j<=11;j++){
+ const y=.54+j*1.907
+ B(cx-.69,y,cz+2.33,3.27,.084,.09,0xd5d7d4)
+ B(cx-2.33,y,cz+.69,.09,.084,3.27,0xd5d7d4)
+}
+for(let i=0;i<3;i++){
+ B(cx-2.33+i*1.61,11.03,cz+2.33,.095,21.08,.095,white)
+ if(i)B(cx-2.33,11.03,cz+2.33-i*1.61,.095,21.08,.095,white)
+}
+B(cx-.69,21.62,cz+.69,3.36,.17,3.36,0x918880)
+B(cx,25.23,cz,4.8,5.53,4.8,0xeeeae1)
+B(cx,28,cz,4.62,.12,4.62,roof)
+line([cx,28,cz],[cx+.51,30.53,cz-.41],.041,0x777c80)
 for(let i=0;i<4;i++){
- let a=i*pi/2
- const pt=(r,u=0,v=0)=>[cx+sin(a)*r+cos(a)*u,25.05+v,cz+cos(a)*r-sin(a)*u]
- for(let [r,w,col] of [[2.428,2.16,0x384550],[2.49,2.075,0xbea677],[2.536,2.02,0xfaf7ec],[2.68,.134,0x973933]])
-  put(cyl64,basic,col,...pt(r),w,.084,w,a,pi/2)
- for(let j=0;j<60;j++){
-  let t=j*pi/30,b=j%5===0
-  put(cube,basic,ink,...pt(2.59,1.81*sin(t),1.81*cos(t)),b?.124:.03,b?.325:.105,.03,a,0,-t)
+ const a=i*pi/2,pt=(r,u=0,v=0)=>[cx+sin(a)*r+cos(a)*u,25.23+v,cz+cos(a)*r-sin(a)*u]
+ B(...pt(2.33,0,2.8),4.8,.21,.15,con,a)
+ for(let k of [-1,1]){
+  put(new T.CylinderGeometry(.32,.13,.66,12),basic,0x7e8181,...pt(.96,k*.36,3.13),1,1,1,a,pi/2)
+  put(cyl64,basic,0x35373c,...pt(1.3,k*.36,3.13),.26,.04,.26,a,pi/2)
  }
- for(let [t,l,w,r,col] of [[3.26,1.045,.15,2.613,ink],[.52,1.54,.102,2.638,ink],[1.32,1.81,.041,2.662,red]])
-  put(cube,basic,col,...pt(r,l*.43*sin(t),l*.43*cos(t)),w,l*1.14,.025,a,0,-t)
+ for(let j=0;j<12;j++){
+  const t=j*pi/6
+  put(cube,basic,0x555459,...pt(2.45,1.67*sin(t),1.67*cos(t)),j%3?.122:.23,.53,.11,a,0,-t)
+ }
+ for(let [t,l,w,r,col] of [[2.68,1.14,.16,2.54,ink],[-.59,1.68,.107,2.59,ink],[1.08,1.8,.055,2.64,red]])
+  put(cube,basic,col,...pt(r,l*.39*sin(t),l*.39*cos(t)),w,l*1.22,.05,a,0,-t)
+ put(cyl64,basic,red,...pt(2.69),.12,.08,.12,a,pi/2)
 }
 area='田径场'
+const sportsFloors=[]
 const stageRise=1.56/siteScale, stageSteps=8, stageTread=1.1/(stageSteps-1)
 const fx=-198,fz=-330
 // All stadium geometry is relative to the track centre. Negative Z points north.
@@ -1876,6 +1955,10 @@ function outline(x,z,w,d,y=.086,c=white){for(let s of [-1,1]){ground(x+s*w/2,z,.
  seatGeo.name='stadium-seat'
  const rows=5,tread=3.84/rows,firstRise=.627,terrace=0xaaa69e
  const tier=j=>j<0?0:firstRise+j*(-deck-firstRise)/(rows-1)
+ function terraceY(u,aisle){
+  const j=min(rows-1,Math.floor(u/tread)),h=tier(j)
+  return deck+.004+(aisle&&u-j*tread<tread/2?(tier(j-1)+h)/2:h)
+ }
  const blueSeats=[0x95c7de,0xb1d4e5,0x80bbdb,0x9ecde5],ivorySeats=[0xf0e9d7,0xe7dfcc,0xe2dccd,0xebe6d9],roseSeats=[0xe2b7b0,0xe4bdbd,0xe9c0ba,0xe7beb5]
  function seat(x,y,z,a,i){
   const X=abs(x-fx),Z=abs(z-fz)
@@ -1897,13 +1980,12 @@ function outline(x,z,w,d,y=.086,c=white){for(let s of [-1,1]){ground(x+s*w/2,z,.
    for(let t of [-1,1])for(let v=0;v<2;v++)
     put(wedge(r0+v*tread/2,r0+(v+1)*tread/2,h-((h-tier(j-1))/2)*(1-v),-.007,.007,2),basic,0xe5e2dc,fx,deck,z,1,1,1,a+t*(half+.007))
   }
-  let n=Math.ceil(half*2*51.46/3)
-  for(let i=0;i<=n;i++){
-   let b=a+(half+.014)*(2*i/n-1),c=b+(half+.014)*2/n
-   if(i===n)break
-   let [x,,zz]=pt(49.56,(b+c)/2,0)
-   block(x,zz,49.56*(c-b)+.05,3.86,(b+c)/2)
-  }
+  sportsFloors.push((X,Z)=>{
+   let u=Math.hypot(X-fx,Z-z)-47.66
+   if(u<0||u>=3.84)return
+   let d=abs(atan2(X-fx,Z-z)-a);d=min(d,tau-d)
+   if(d<=half+.014)return terraceY(u,d>half)
+  })
  }
  // Finish the curve with a short fan of seats parallel to the gate return.
  for(const {s,t} of fieldExits){
@@ -1922,7 +2004,7 @@ function outline(x,z,w,d,y=.086,c=white){for(let s of [-1,1]){ground(x+s*w/2,z,.
     const f=(k+.5)/n
     seat(fx+s*(u+(U-u)*f),deck+h,fz+t*(v+(V-v)*f),a+(t<0?pi:0),k+j)
    }
-   block(fx+s*(u+U)/2,fz+t*(v+V)/2,len,.65,a)
+   sportsFloors.push((X,Z)=>enclosed(s*(X-fx),t*(Z-fz),poly)?deck+h+.004:undefined)
   }
 
  }
@@ -1946,7 +2028,10 @@ function outline(x,z,w,d,y=.086,c=white){for(let s of [-1,1]){ground(x+s*w/2,z,.
      B(x+s*(v-.5)*tread/2,deck+rise/2,z+edge*(length-.72)/2,tread/2,rise,.72,0xe3e0db)
     }
    }
-   block(fx+s*49.58,z,3.84,length)
+   sportsFloors.push((X,Z)=>{
+    const u=s*(X-fx)-47.66,v=abs(Z-z)
+    if(u>=0&&u<3.84&&v<=length/2)return terraceY(u,v>span/2)
+   })
   }
   section([[0,0],[s*3.84,0],[s*3.84,.49-deck],[0,firstRise]],.22,fx+s*47.66,deck,fz+t*straightEnd)
  }
@@ -1971,15 +2056,20 @@ function outline(x,z,w,d,y=.086,c=white){for(let s of [-1,1]){ground(x+s*w/2,z,.
    section([[0,0],[-6.52,0],[-6.52,2.83],[0,.34]],.22,fx-51.5,0,fz+t*end)
    rod([fx-51.5,.34,fz+t*end],[fx-58.02,2.83,fz+t*end],.045,post)
   }
-  block(fx-54.82,z,6.64,len+.22)
+  block(fx-58.02,z,.25,len+.22)
+  for(let end of [upperStart,upperEnd])block(fx-54.76,fz+t*end,6.52,.22)
+  sportsFloors.push((X,Z)=>{
+   const u=fx-X-51.5
+   if(u>=0&&u<6.4&&abs(Z-z)<=len/2)return .004+upperRise*(1+Math.floor(u/.64))
+  })
  }
 
  area='田径场 · 主席台'
  const stage=deck+stageRise,front=fx-46.62,rear=fx-51.4
- B(fx-54.74,deck+2.65,fz,6.68,5.30,18.4,0xe8e6df)
+ B(fx-54.74,deck+3.97,fz,6.68,7.94,18.4,0xe8e6df)
  B(fx-54.27,deck+3.46,fz,7.65,.34,18.98,white)
- grid(fx-50.60,deck+4.49,fz,18.38,1.7,12,1,pi/2,0x426074)
- for(let t of [-1,1])grid(fx-54.34,deck+4.49,fz+t*9.24,7.54,1.7,6,1,t>0?0:pi,0x426074)
+ grid(fx-50.60,deck+5.79,fz,18.38,4.27,12,1,pi/2,0x426074)
+ for(let t of [-1,1])grid(fx-54.34,deck+5.79,fz+t*9.24,7.54,4.27,6,1,t>0?0:pi,0x426074)
  const mid=(front+rear)/2
  // Single tiled finish above the plinth. Grout is painted into the texture.
  const tiles=texture(512,512,(c,w,h)=>{
@@ -1989,6 +2079,8 @@ function outline(x,z,w,d,y=.086,c=white){for(let s of [-1,1]){ground(x+s*w/2,z,.
  tiles.repeat.set(6,23)
  const plinth=stageRise-.045
  B(mid,deck+plinth/2,fz,front-rear,plinth,18.4,0xeee9e0)
+ B(front+.02,stage-.31,fz,.05,.53,14.91,0xb12026)
+ sign('十八岁遇上高考   是成长与奋斗的双向奔赴   亦是少年逐梦最美的征程',front+.052,stage-.3,fz,14.45,.34,'#ffcd72',pi/2)
  B(front+.018,deck+.11,fz,.08,.22,18.38,0xd4cec3)
  B(mid,stage-.023,fz,front-rear+.012,.046,18.42,white,0,mat({map:tiles}))
  for(let t of [-1,1]){
@@ -2033,22 +2125,23 @@ function outline(x,z,w,d,y=.086,c=white){for(let s of [-1,1]){ground(x+s*w/2,z,.
  }
  for(let i=-6;i<=6;i++)Y(rear+.51,deck+3.282,fz+i*1.36,.085,.02,0xffe8c8)
 
- B(fx-52.88,deck+5.615,fz,11.13,.451,42.5,white)
+ B(fx-52.88,deck+8.16,fz,11.13,.451,42.5,white)
  for(let j=-3;j<=3;j++)for(let t of [-1,1]){
   let x=fx-52.72+t*4.5,z=fz+j*6.07
-  if(abs(j)>1)B(x,deck+2.78,z,.39,5.56,.41,white)
-  B(x,deck+6.85,z,.21,2.06,.21,grey)
+  if(abs(j)>1){B(x,deck+4,z,.39,8,.41,white);block(x,z,.39,.41)}
+  B(x,deck+8.98,z,.21,1.25,.21,grey)
  }
  for(let i=-3;i<=4;i++){
   let z=fz+(i-.5)*6.07,x=fx-52.72
-  Y(x,deck+9.38,z,.063,5.19,grey)
-  for(let t of [-1,1])rod([x,deck+11.68,z],[x+t*6.54,deck+7.96,z],.031,grey)
-  if(i<4)rod([x,deck+11.68,z],[x,deck+11.68,z+6.07],.027,grey)
-  for(let k=0;k<10;k++)rod([x-6.54+k*1.308,deck+7.73-(k%2)*.75,z],[x-6.54+(k+1)*1.308,deck+7.73-(1-k%2)*.75,z],.045,grey)
+  Y(x,deck+11.85,z,.063,7.04,grey)
+  for(let t of [-1,1])rod([x,deck+15.26,z],[x+t*6.54,deck+9.79,z],.031,grey)
+  for(let t of [-1,1])if(abs(i-.5+t*.5)<=3)rod([x,deck+15.26,z],[x,deck+12.54,z+t*3.035],.022,grey)
+  if(i<4)rod([x,deck+15.26,z],[x,deck+15.26,z+6.07],.027,grey)
+  for(let k=0;k<10;k++)rod([x-6.54+k*1.308,deck+9.55-(k%2)*.75,z],[x-6.54+(k+1)*1.308,deck+9.55-(1-k%2)*.75,z],.045,grey)
  }
  const membrane=(()=>{
   const b=geoBuilder(),steps=8
-  let p=(x,z,t)=>[x*t,2.48*(1-t)**2+.23*t*(abs(x)/6.54)*(abs(z)/3.035),z*t]
+  let p=(x,z,t)=>[x*t,3.15*(1-t)**1.6+.23*t*(abs(x)/6.54)*(abs(z)/3.035),z*t]
   const corners=[[-6.54,-3.035],[-6.54,3.035],[6.54,3.035],[6.54,-3.035]]
   for(let k=0;k<4;k++){
    let a=corners[k],c=corners[(k+1)%4]
@@ -2063,15 +2156,45 @@ function outline(x,z,w,d,y=.086,c=white){for(let s of [-1,1]){ground(x+s*w/2,z,.
   return b.finish()
  })()
  const cloth=mat({side:T.DoubleSide})
- for(let i=-3;i<=3;i++)put(membrane,cloth,0xf4f4f0,fx-52.72,deck+7.94,fz+i*6.07,1,.75,1)
- for(let t of [-1,1])B(fx-52.72+t*6.54,deck+7.935,fz,.11,.185,42.49,white)
+ for(let i=-3;i<=3;i++)put(membrane,cloth,0xf4f4f0,fx-52.72,deck+9.57,fz+i*6.07,1,1,1)
+ for(let t of [-1,1])B(fx-52.72+t*6.54,deck+9.565,fz,.11,.185,42.49,white)
 
 
+ area='田径场 · 裁判台'
+ {
+  const start=fx-15,center=fz+58,y=deck+.035,n=16,d=.74,h=.284,L=n*d+1.45
+  westFront(start,center,()=>{
+  const x=0,z=0
+  B(x,y,z+L/2,6.2,.12,L,white)
+  for(let i=0;i<n;i++){
+   const depth=i===n-1?d+1.45:d,v=z+i*d+depth/2
+   B(x,y+(i+1)*h-.142,v,6.04,.284,depth,white)
+   B(x,y+(i+1)*h,z+i*d+.04,6.03,.018,.063,grey)
+  }
+  for(let t of [-1,1]){
+   const u=x+t*3.03
+   rod([u,y,z],[u,y+n*h-.12,z+n*d],.11,white)
+   rod([u,y+.97,z],[u,y+n*h+.97,z+n*d],.028,white)
+   rod([u,y+n*h+.97,z+n*d],[u,y+n*h+.97,z+L],.028,white)
+   for(let i=0;i<=n;i+=2)Y(u,y+i*h+.47,z+i*d,.025,1.03,white)
+   Y(u,y+(n*h+.97)/2,z+L,.054,n*h+.97,white)
+   rod([u,y,z+L],[u,y+2.2,z+6],.047,grey)
+   block(u,z+L/2,.085,L)
+  }
+  B(x,y+n*h+.97,z+L,6.1,.05,.05,white)
+  block(x,z+L,6.1,.08)
+  })
+  sportsFloors.push((X,Z)=>{
+   const u=start-X
+   if(abs(Z-center)<=3.04&&u>=0&&u<=L)return y+.01+h*min(n,1+Math.floor(u/d))
+  })
+ }
  // Three separate hoists on the east centreline. The centre flag and mast are larger.
  area='田径场 · 东侧旗台'
  B(fx+49.57,deck+(firstRise-.10)/2,fz,3.86,firstRise-.10,18,0xb58551)
  B(fx+49.57,deck+firstRise-.05,fz,3.91,.10,18,0x83a9ba)
- block(fx+49.57,fz,3.86,18)
+ sportsFloors.push((X,Z)=>abs(X-fx-49.57)<=1.93&&abs(Z-fz)<=9?deck+firstRise+.004:undefined)
+ for(let i=-1;i<=1;i++)block(fx+49.64,fz+i*4.5,.63,.63)
  for(let i=-1;i<=1;i++){
   let x=fx+49.64,z=fz+i*4.5,top=deck+(i?11.4:12.77)
   let shaft=new T.CylinderGeometry(.064,.101,1,12)
@@ -2638,8 +2761,6 @@ area='校道'
 for(let t of [-1,1])for(let z=-418;z<-14;z+=6.1){if((t>0||z>-232)&&abs(z+205)>24&&abs(z+247)>6&&abs(z+410)>6)trees.push([-132+t*5.5,z,R(8,12),0])}
 for(let i=0;i<46;i++){let x=-110+i*5;if(abs(x)>23)trees.push([x,-5,10.2,0]);if(abs(x)>28&&abs(x-48)>6){trees.push([x,-162,8,0]);trees.push([x,-177,9.2,i%4?0:1])}}
 for(let x of [-124,-136])for(let i=0;i<23;i++)if((x>-130||i<12)&&abs(i-10)>1&&i!==13&&i!==21){if(!onRoad(x,-22-i*18,.8))lamp(x,-22-i*18)}
-for(let s of [-1,1]){B(s*81,1,0,110,2,.4,grey);for(let i=0;i<22;i++)B(s*(27+i*5),1.36,0,.48,2.75,.54,con)}
-B(-207,1,0,142,2,.4,grey)
 B(-136,1.3,-126,.32,2.6,1.18,ink);sign('知行合一',-135.82,2.24,-126,.99,.49,'#ffffff',pi/2,false,'#e96721')
 for(let i=0;i<4;i++)sign(['篮球场','田径场','小绵山','时光路'][i],-135.81,1.7-i*.41,-126,1,.37,'#ffffff',pi/2,false,'#664f44')
 const ear=new T.CylinderGeometry(.018,1,1,10)
@@ -2891,6 +3012,13 @@ const bedRoadOutline=[];const timeBeds=[-92,-71.5,-50.4]
  seed=oldSeed
 }
 // ① Four independent green patches. The central beds ⑦ are outside them.
+const grovePathZ=x=>-178-(x+26)*14/83,links=[-42,-54,-67,-80,-96]
+path([[-26,-178],[-109,-164]],2.4,0xb87e60,.13,paving)
+for(let x of links)path([[x,grovePathZ(x)],[x,-189]],1.15,0xdaceb2,.13,paving)
+function onNewPath(x,z){
+ return (x>-111&&x<-24&&(abs(z-grovePathZ(x))<1.8||z<grovePathZ(x)&&z>-193&&links.some(u=>abs(x-u)<1.15)))||
+  (abs(x-34.2)<2.6&&z>-84&&z<-50)||abs(x+268.65)<1.15
+}
 const forestPlots=[
  [[-111,-187],[-78,-187.6],[-45,-188.4],[-35,-183],[-23.8,-164],[-26,-158.4],[-107,-158.8],[-112,-160.5]],
  [[-48,-222],[-44,-231],[-38,-238],[-30,-230],[-25,-220],[-29,-216.5],[-44,-218]],
@@ -2938,7 +3066,7 @@ for(let [index,poly] of forestPlots.entries()){
   if(forestOccupied.some(([u,v])=>(x-u)**2+(z-v)**2<.85))continue
   let c=pick([0x385531,0x62813f,0x516536,0x709043]),h=R(.22,.58)
   if((x>16&&x<75&&abs(z+155)<6.4)||(abs(x-70)<5.1&&z<-155))continue
-  if(index===0&&x< -84)continue;  E(x,h*.54,z,h*1.53,h*.87,h*1.41,c,ball,grass)
+  if(index===0&&(x< -84||onNewPath(x,z)))continue;  E(x,h*.54,z,h*1.53,h*.87,h*1.41,c,ball,grass)
  }
 }
 seed=oldSeed
@@ -3109,6 +3237,7 @@ for(let side of [-1,1])for(let i=0;i<27;i++){
  if(abs(x+37)<5||abs(x+124)<2.5||nearGardenWay(x,z,.65))continue
  trees.push([x,z,7.6+1.4*sin(i*5.1+side),0,0,3])
 }
+for(let [x,z] of [[-47,-161],[-60,-177],[-60,-185],[-89,-185],[-103,-185]])trees.push([x,z,15,0,true,4])
 for(let tree of trees){
  let [x,z,h,t,inForest]=tree
  const plot=forestPlots.find(poly=>enclosed(x,z,poly))
@@ -3144,6 +3273,8 @@ for(let tree of trees){
   h=tree[2]=min(h,4.85+.055*gap*gap)
   spread=min(spread,.88)
  }
+ if(Math.hypot(x-26.24,z+4.45)<3.5||onNewPath(x,z))continue
+ if(tree[5]===4)h=tree[2]=15
  // Maintain the approach sightlines without changing trunk positions.
  if(x>eastX-6&&x<eastX+5&&z>eastZ+3&&z<eastZ+19)h=tree[2]=min(h,3.7)
  if(x>50&&x<68&&z>-254&&z<-222)h=tree[2]=min(h,x<65?7:5.5)

@@ -17,6 +17,32 @@ try{
  }
  test(abs((136.825-garageX-4.4)*siteScale-.5)<1e-6&&garageX-shedX===14,'车库间距')
  go(30)
+ for(let x of links)test(travel(x,-189,0,.07,Math.ceil((189+grovePathZ(x))/.07))[2]>=grovePathZ(x)-.1,['花园支路',x])
+ test(travel(-26,-178,-.083,.014,1000)[0]<-108.9,'花园主路')
+ const lx=arcCenter+48.65*sin(arcMin),lz=tz-48.65*cos(arcMin)
+ const library=travel(lx-4*cos(arcMin),lz-4*sin(arcMin),.04*cos(arcMin),.04*sin(arcMin),28)
+ test(library[1]>.31,['图书馆入口',library])
+ for(let t of [-1,1]){
+  let a=arcEnd/3
+  const bend=travel(fx+47*sin(a),fz+t*(42.18+47*cos(a)),.05*sin(a),t*.05*cos(a),88)
+  test(bend[1]>=0&&bend[3]<.325,['弯道看台',t,bend])
+ }
+ const judge=travel(fx-14.75,fz+58,-.05,0,252)
+ test(!hit(fx+37.85,fz+22)&&judge[1]>2&&judge[3]<.325,['裁判台',judge])
+ for(const side of [-1,1]){
+  const aisle=travel(fx+side*47,fz+26.6,side*.05,0,88)
+  test(aisle[1]>=0&&aisle[3]<.325,['看台过道',side,aisle])
+  const wing=travel(76.8,-318+side*18.6+3,.05,0,75)
+  test(wing[1]>.9,['旧食堂侧梯',side,wing])
+ }
+ const heart=travel(0,-55,0,-.05,40)
+ test(heart[1]>.68,['心声台阶',heart])
+ const corridor=travel(34.2,-53,0,-.05,560)
+ test(corridor[2]<-80,['连廊',corridor])
+ air=4.55**2/26;vy=0
+ const jump=travel(fx+47.6,fz+16,.05,0,4)
+ test(jump[1]>fieldBed+.6&&air<.06,['跳上首排',jump,air])
+ air=vy=0
  test(stageRise*siteScale>1.4&&stageRise*siteScale<1.7,'台面高度')
  for(let z of [-231.5,-425.8])test(travel(-154,z,.1,0,233)[0]>-131,'操场接路 '+z)
  for(const t of [-1,1]){
@@ -239,7 +265,7 @@ for(let i of [4,5,6,8]){
  for(const z of [-212,-198])test(Array.from({length:149},(_,i)=>-107+i*.5).every(x=>enclosed(x,z,bedRoadOutline)&&!hit(x,z)), '花坛外侧通行 '+z)
  for(const x of [-81.7,-61,-105,-36])test(Array.from({length:29},(_,i)=>-212+i*.5).every(z=>enclosed(x,z,bedRoadOutline)&&!hit(x,z)), '花坛间通行 '+x)
 
- test(trees.filter(([x,z])=>x>-114&&x<-84&&z>-188&&z<-158).length===2,'教学楼前两树')
+ test(trees.filter(([x,z])=>x>-114&&x<-84&&z>-188&&z<-158).length===4&&trees.filter(t=>t[5]===4&&t[2]>=15).length===5,'教学楼前新增大树')
  test(Array.from({length:83},(_,i)=>!hit(-109,-182+.24*i)).every(Boolean),'教学楼小路')
  test(Array.from({length:117},(_,i)=>{let z=-256+.2*i;return !hit(74.6,z)&&abs(walkY(74.6,z)-walkY(74.6,z+.2))<.24}).every(Boolean),'允升堂上楼')
  test(gardenPaths[2][1].every(([x,z])=>walkY(x,z)>hill(x,z)&&!hit(x,z)),'小绵山西步道')
