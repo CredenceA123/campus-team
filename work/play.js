@@ -22,7 +22,9 @@ actor.name='学生 · 春秋校服';body.name='骨盆';studentChest.name='躯干
 body.scale.setScalar(humanScale);actor.add(body);body.add(studentChest);studentChest.add(studentHead)
 studentHead.position.set(0,.546,-.013)
 function animateStudent(dt,run){
- for(const {foot} of legs)foot.rotation.z=0
+ for(const {foot,wrist,fingers} of legs){
+  foot.rotation.set(0,0,0);wrist.rotation.set(0,0,0);fingers.rotation.set(0,0,0)
+ }
  if(flying){
   body.position.set(0,.72,.08).multiplyScalar(humanScale)
   body.rotation.set(0,0,0);studentChest.rotation.set(-.08,0,0);studentHead.rotation.set(.06,0,0)
@@ -188,10 +190,15 @@ function sqStudent(a){return a*a}
    const elbow=[[-.247,.048,.05],[-.231,.06,.061],[-.207,.055,.056],[-.18,.061,.06],[-.131,.062,.064],[-.078,.063,.068],[-.028,.065,.071],[.011,.065,.066],[.049,.05,.054]]
    shell(fore,scarlet,elbow);stripes(fore,elbow,t,.205)
    shell(fore,navy,[[-.286,.037,.042],[-.266,.047,.048],[-.239,.051,.053]])
-   oval(fore,skin,0,-.326,-.001,.032,.074,.042)
-   oval(fore,skin,-t*.018,-.321,-.036,.017,.036,.018,.27)
-   for(let j=0;j<4;j++)oval(fore,skin,-.004*t,-.379+abs(1.4-j)*.006,-.029+j*.018,.014,.034,.011,.1,0,-t*.18)
-   legs.push({t,thigh,shin,foot,arm,fore})
+   const wrist=pivot(fore,side+'手腕',0,-.274,0),fingers=pivot(wrist,side+'指节',0,-.076,0)
+   oval(wrist,skin,0,-.044,-.001,.029,.055,.046)
+   oval(wrist,skin,-t*.018,-.043,-.04,.016,.038,.018,.34)
+   for(let j=0;j<4;j++){
+    const len=[.061,.069,.064,.052][j],z=(j-1.5)*.021
+    oval(fingers,skin,-.004*t,-len*.32,z,.012,len*.39,.011,-z*5,0,-t*.12)
+    oval(fingers,skin,-.013*t,-len*.8,z*1.18,.01,len*.28,.01,-z*4,0,-t*.43)
+   }
+   legs.push({t,thigh,shin,foot,arm,fore,wrist,fingers})
  }
  for(const [joint,data] of parts){
     const g=new T.BufferGeometry();g.setIndex(data.index)
@@ -584,7 +591,8 @@ joy.onpointermove=e=>{if(!joy.hasPointerCapture(e.pointerId))return;let r=joy.ge
 function stop(){speed=0;keys={};joyX=joyY=0;$('stick').style.transform=''}
 joy.onlostpointercapture=onblur=stop
 onkeydown=e=>{if(e.code==='KeyM'&&!e.repeat){if(document.pointerLockElement)document.exitPointerLock?.();showMap();return}if($('dlg').open)return;
- if(e.code==='KeyB'||e.code==='KeyJ'){e.preventDefault();if(!e.repeat)(e.code==='KeyB'?basketball.toggle:basketball.dunk)();return}
+ const skill=basketball.keys[e.code]
+ if(skill){e.preventDefault();if(!e.repeat)skill();return}
  if(e.code==='KeyT'&&!e.repeat&&!inside){timePhase=(timePhase+1)%4;light();return}
  if(e.code==='KeyP'&&!e.repeat){$('perf').hidden=!$('perf').hidden;return}
  if(e.code==='KeyF'){e.preventDefault();if(!e.repeat&&window.heliToggle)heliToggle();return}

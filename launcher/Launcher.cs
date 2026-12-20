@@ -15,7 +15,7 @@ static class Launcher
             string htmlPath = Path.Combine(baseDir, "outputs", "介休一中·校园漫游.html");
             if (!File.Exists(htmlPath))
             {
-                string cache = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "JXYZ_CampusRoam_v31", "offline");
+                string cache = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "JXYZ_CampusRoam_v32", "offline");
                 Directory.CreateDirectory(cache);
                 htmlPath = Path.Combine(cache,"campus.html");
                 using (Stream data = typeof(Launcher).Assembly.GetManifestResourceStream("campus.html"))
@@ -29,7 +29,7 @@ static class Launcher
                 return;
             }
 
-            string profileDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "JXYZ_CampusRoam_v31");
+            string profileDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "JXYZ_CampusRoam_v32");
             Directory.CreateDirectory(profileDir);
 
             string fileUrl = new Uri(htmlPath).AbsoluteUri + (Array.IndexOf(argv,"--safe")>=0 ? "#safe" : "");

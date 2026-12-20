@@ -2247,6 +2247,8 @@ for(let [l,r,end] of [[-267,-192,-83.4],[-192,-141,-52.4]]){
  ground((l+r)/2,(end-178.5)/2,r-l,end+178.5,0x298b79,.05,grass)
  ground((l+r)/2,(end-17.5)/2,r-l,-17.5-end,0xbf5047,.05,grass)
 }
+const netCord=cube.clone(),netCount=12
+let netMesh
 const basketRim=new T.TorusGeometry(.24,.029,6,18)
 for(let i=0;i<5;i++)for(let j=0;j<(i<3?3:4);j++){
  let x=-253.6+i*24.8,z=-161.6+j*31.18
@@ -2264,7 +2266,10 @@ for(let i=0;i<5;i++)for(let j=0;j<(i<3?3:4);j++){
  B(x,3.48,v+.35*s,1.82,1.1,.073,white)
  for(let t of [-1,1]){B(x+.31*t,3.31,v+.301*s,.035,.49,.023,courtRed);B(x,3.31+t*.236,v+.301*s,.66,.039,.024,courtRed)}
  put(basketRim,basic,red,x,rimHeight,v,1,1,1,0,pi/2)
- for(let k=0;k<9;k++)line([x+.23*sin(k*tau/9),3.04,v+.23*cos(k*tau/9)],[x+.148*sin(k*tau/9+.4),2.74,v+.148*cos(k*tau/9+.4)],.009,white,basic,cube)
+ for(let k=0;k<netCount;k++)for(let sign of [-1,1]){
+  const a=k*tau/netCount,b=a+sign*tau/netCount
+  line([x+.23*sin(a),3.04,v+.23*cos(a)],[x+.148*sin(b),2.74,v+.148*cos(b)],.009,white,basic,netCord)
+ }
  }}
 for(let j=0;j<2;j++)for(let i=0;i<(j?5:9);i++){
  let x=-259+i*13.72,z=-35-j*31
@@ -3635,6 +3640,7 @@ function interiorHit(x,z,camera=false){
 base=land
 for(let {area,base,g,m,inst} of batches.values()){
  let mesh=new T.InstancedMesh(g,m,inst.length)
+ if(g===netCord)netMesh=mesh
  inst.forEach(([mat,c],i)=>{mesh.setMatrixAt(i,mat);mesh.setColorAt(i,c)})
  mesh.name=area;mesh.receiveShadow=m!==ao;mesh.castShadow=base!==world&&g!==plane&&m!==pane;mesh.frustumCulled=true
  if(area!=="棚内车辆")base.add(mesh)

@@ -15,6 +15,11 @@ h2{margin:0 0 14px;display:flex;align-items:center;justify-content:space-between
 @media(pointer:coarse){#joy{display:flex}#help{display:none}}
 @media(max-width:490px){#north,#time,#overview,#tour,#home,#mapOpen{padding:0 7px}#home{display:none}}@media(max-width:820px),(max-height:520px){header{top:12px;left:12px;padding:7px 9px}strong{font-size:18px;letter-spacing:1px}small{letter-spacing:1px;font-size:9px}#mark{height:33px;width:33px}#mark svg{width:27px;height:27px}nav{top:12px;right:12px;gap:1px!important}nav button,footer button{padding:0 10px;height:36px}nav span{display:none}#mini{right:14px;bottom:85px}#mini canvas{height:86px;width:86px}footer{bottom:16px}footer button{font-size:12px;padding:0 9px}#places button{font-size:12px;padding:0 3px;gap:4px}dialog{padding:12px}#help{display:none}}
 @media(min-width:650px){#places{grid-template-columns:repeat(4,1fr)}}@media(max-width:380px){#tour{display:none}#places button{font-size:11px;padding:0;gap:2px}}#places button:nth-child(n+38) b{background:#ae4529}#dlg{overflow:auto}#dlg h2{position:sticky;top:0;background:#f8f6ec;z-index:2}#map{width:min(100%,46dvh)}@media(min-width:960px){#dlg[open]{display:grid;width:min(96vw,1100px);grid-template-columns:min(44vw,68vh) 1fr;gap:12px}#dlg h2{grid-column:1/-1;margin:0}#map{width:100%;max-height:none;align-self:center}#places{grid-template-columns:repeat(3,1fr);margin:0}#places button{font-size:13px;padding:0 3px}}footer button{transition:none}#places button:hover{background:#e2e8dd}#places button:focus-visible{outline:2px solid #286253}#map{object-fit:contain}@media(max-width:440px){nav{top:65px;right:12px}#map{width:100%;max-height:none}#places{grid-template-columns:repeat(2,1fr)}}
+#skills{left:24px;top:130px;padding:4px;gap:2px}
+#skills[hidden],#skills button[hidden]{display:none}
+#skills button{height:36px;padding:0 12px;font-weight:600;border-radius:12px;color:#813311}
+#skills button:hover{background:#f6dfcc}
+@media(max-width:820px),(max-height:520px){#skills{left:12px;top:116px}#skills button{font-size:12px;height:32px;padding:0 8px}}
 #actions{right:25px;bottom:180px;flex-direction:column;align-items:stretch}
 #actions button{border-radius:15px;padding:11px 14px;font-weight:600;background:#fffdf5ef;box-shadow:0 2px 10px #16332925}
 #actions #dribble{color:#9a3b17}
@@ -36,6 +41,7 @@ body.locked #crosshair{display:block}
 <nav class="hud paper"><button id="time" title="切换晴天与晚霞"></button><button id="home" title="回到校门（H）"></button><button id="tour" title="自动导览"></button><button id="north" title="北区鸟瞰（N）"><svg viewBox="0 0 24 24"><path d="M12 2L3 21l9-4 9 4Z M12 2v15"/></svg><span>北区</span></button><button id="overview" title="全校鸟瞰"><svg viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5M9 9h6v6H9z"/></svg><span>全景</span></button><button id="mapOpen" title="校园地图（M）"></button></nav>
 <footer class="hud paper" id="modes"></footer><div id="help" class="hud"></div>
 <button class="hud paper" id="mini" title="展开地图"><canvas id="radar" width="256" height="256"></canvas></button>
+<div id="skills" class="hud paper" hidden><button id="handle" title="切换运球动作"></button><button id="finish" title="切换扣篮动作"></button></div>
 <div id="actions" class="hud" hidden><button id="dunk" hidden>扣篮 · J</button><button id="dribble" hidden>运球 · B</button><button id="jump">跳跃 · 空格</button><button id="ride">骑车 · E</button><button id="heliBtn">直升机 · F</button><button id="boomBtn" hidden>引爆 · G</button></div>
 <div id="joy"  class="hud"><div id="stick"></div></div>
 <dialog class="paper" id="dlg"><h2>校园地图<small>选一个地点，直接前往</small><button id="closeMap" aria-label="关闭">×</button></h2><canvas id="map" width="920" height="960"></canvas><div id="places"></div></dialog>
