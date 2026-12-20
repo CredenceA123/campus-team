@@ -77,9 +77,10 @@ try{
  test(travel(-136,-132,-.68,0,20)[0]<-146,'篮球场入口')
  test(travel(-221,-205,-.68,0,42)[0]>-228.5,'池壁')
  test(travel(px+5,pz,-.125,0,40)[1]>2.86,'亭台石阶')
- for(let id of [4,5,6]){
+ for(let id of [4,5,6,8])for(let descending of [false,true]){
   let route=gardenPaths[id][1].slice().reverse()
   if(id===4)route.push([px+3.8,pz],[px,pz])
+  if(descending)route.reverse()
   let [u,v]=route[0];actor.position.set(u,walkY(u,v),v);yaw=0
   let bad=null
   for(let [x,z] of route){
@@ -153,7 +154,7 @@ for(let r of roads9) {
  test(worst<.04,'沥青路中心通行')
 }
 result.movement=contactTests
-for(let i of [4,5,6]){
+for(let i of [4,5,6,8]){
  let maxDelta=0
  let pts=gardenPaths[i][1],last=0
  for(let j=1;j<pts.length;j++){
@@ -197,6 +198,10 @@ for(let i of [4,5,6]){
  test(Array.from({length:117},(_,i)=>{let z=-256+.2*i;return !hit(74.6,z)&&abs(walkY(74.6,z)-walkY(74.6,z+.2))<.24}).every(Boolean),'允升堂上楼')
  test(gardenPaths[2][1].every(([x,z])=>walkY(x,z)>hill(x,z)&&!hit(x,z)),'小绵山西步道')
  test(gardenPaths[0][1].slice(0,10).every(([x,z])=>!hit(x,z)),'西入口')
+ test(hit(sxGarden,szGarden)&&hit(eastX,eastZ),'两处石像')
+ test(travel(44,-257,.125,0,244)[0]>74,'北面接路')
+ test(travel(62,-218,.125,0,100)[0]>74,'南面接路')
+ test(travel(70,-257,0,.125,312)[2]>-219,'食堂外墙人行道')
  home();return stats
  })
  console.log(JSON.stringify(report))
