@@ -1,0 +1,15 @@
+node_modules/
+outputs/
+tests/*.log
+*.blend*
+*.glb
+*.exe
+*.zip
+*.log
+*.pyc
+__pycache__/
+.env*
+/*.jpg
+/positions.json
+/blendcheck.json
+.vscode/

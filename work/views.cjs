@@ -1,0 +1,20 @@
+const {chromium}=require('playwright'),fs=require('fs');
+(async()=>{
+const b=await chromium.launch({channel:process.env.BROWSER_CHANNEL||'msedge',args:['--enable-unsafe-swiftshader']})
+const page=await b.newPage({viewport:{width:800,height:500}})
+page.on('pageerror',e=>console.error(e.message))
+await page.goto(require('url').pathToFileURL(process.cwd()+'/outputs/介休一中·校园漫游.html').href)
+await page.waitForFunction(()=>window.ready,null,{timeout:90000})
+await page.evaluate(()=>{document.getElementById('mini').style.visibility='hidden';for(let e of document.body.children)if(e!==render.domElement&&!e.contains(render.domElement))e.style.display='none'})
+for(let [name,v] of Object.entries({path:[-106,2,-169,3.52,.64,38],stand:[-250,1,-325,.45,.25,36],corner:[-155,0,-248,1.57,1.45,64],garden:[-42,0,-317,0,1.43,140],bath:[84,2,-398,0,.88,72],stairs:[85,3,-242,-2.4,.5,54],beds:[-72,0,-205,0,1.54,92],join:[36,0,-157,3.14,1.39,48],grove:[-72,0,-178,3.14,1.51,94],ring:[30,0,-209,3.14,1.51,166],food:[82,6,-232,-1.57,.12,18],old:[98,6,-318,-1.57,.32,56],trees:[-139,2,-354,0,.16,20]})){
+ if(process.argv.length>2&&!process.argv.includes(name))continue
+ await page.evaluate(v=>{home();if(typeof v==='number')go(v);else{target.set(...v.slice(0,3));yaw=v[3];pitch=v[4];dist=v[5];dirty=true}},v)
+ await page.waitForFunction(()=>!dirty);await page.waitForTimeout(160);await page.screenshot({path:'outputs/'+name+'.jpg',quality:92})
+}
+await b.close()})().catch(e=>{console.error(e);process.exit(1)})
+
+
+
+
+
+

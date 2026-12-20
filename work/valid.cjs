@@ -1,0 +1,2 @@
+const fs=require('fs'), val=require('./validator.cjs');
+(async()=>{for(const f of fs.readdirSync('outputs').filter(x=>x.endsWith('.glb'))){let data=await val.validateBytes(new Uint8Array(fs.readFileSync('outputs/'+f)),{maxIssues:800});console.log(f,data.issues.numErrors,data.issues.numWarnings,data.info.totalTriangleCount, [...new Set(data.issues.messages.map(m=>m.code))],data.issues.messages.filter(m=>m.severity<2).slice(0,2));fs.writeFileSync(f+'.log',JSON.stringify(data))}})()

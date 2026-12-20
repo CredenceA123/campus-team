@@ -1,0 +1,217 @@
+const fs=require('fs'),path=require('path'),{chromium}=require('playwright'),assert=require('node:assert/strict')
+;(async()=>{
+const browser=await chromium.launch({channel:process.env.BROWSER_CHANNEL||'chrome',args:['--enable-unsafe-swiftshader']})
+try{
+ const p=await browser.newPage({viewport:{width:1100,height:750}}),errs=[]
+ p.on('pageerror',e=>{console.log(e.message);errs.push(e.message)});p.on('console',e=>{if(e.type()==='error')errs.push(e.text())})
+ await p.goto(require('url').pathToFileURL(path.resolve('outputs/介休一中·校园漫游.html')).href,{timeout:90000})
+ await p.waitForFunction(()=>window.ready,null,{timeout:90000})
+ const report=await p.evaluate(()=>{
+ let errors=[],stats={points:0,ramps:0,checks:0,errors}
+ function test(truth,what){stats.checks++;if(!truth)errors.push(what)}
+ function travel(x,z,dx,dz,count){
+   yaw=0;actor.position.set(x,walkY(x,z),z)
+   let maxStep=0
+   for(let i=0;i<count;i++){let y=actor.position.y;move(dx,dz);maxStep=max(maxStep,abs(y-actor.position.y))}
+   return [...actor.position.toArray(),maxStep]
+ }
+ test(abs((136.825-garageX-4.4)*siteScale-.5)<1e-6&&garageX-shedX===14,'车库间距')
+ go(30)
+ test(stageRise*siteScale>1.4&&stageRise*siteScale<1.7,'台面高度')
+ for(let z of [-231.5,-425.8])test(travel(-154,z,.1,0,233)[0]>-131,'操场接路 '+z)
+ for(const t of [-1,1]){
+  const z=fz+t*8.27
+  const [x,y,,step]=travel(fx-45,z,-.06,0,94)
+  test(x<fx-50.5&&abs(y+1.956-stageRise)<.01&&step<.12,'登台'+t)
+  const [,,end]=travel(fx-49,z,0,-.06*t,138)
+  test(abs(end-fz)<.08,'台面'+t)
+  const [exit]=travel(fx-49,z,.06,0,72)
+  test(exit>fx-45,'下台'+t)
+ }
+ for(let i=0;i<spots.length;i++){
+   go(i);let [name,x,z]=spots[i]
+   test(!hit(x,z)&&actor.position.distanceTo(V(x,walkY(x,z),z))<.01,name+' 初始位置')
+   let free=false
+   for(let k=0;k<12;k++){let [a,b,c]=travel(x,z,sin(k*pi/6)*.105,cos(k*pi/6)*.105,12);if(Math.hypot(a-x,c-z)>1.07)free=true}
+   test(free,name+' 离开落点');stats.points++
+ }
+ for(let i of [14,17,18,19]){
+  go(i);let entry=actor.position.clone()
+  for(let n=0;n<133&&!inside;n++)move(0,-.09)
+  test(inside&&roomName==='宿舍内景','入宿舍 '+i)
+  for(let n=0;n<14&&inside;n++)move(0,.085)
+  test(!inside&&abs(actor.position.z-entry.z)<.1&&abs(actor.position.x-entry.x)<10,'出宿舍 '+i)
+ }
+ go(20)
+ test(travel(60,-318,.1,0,292)[1]>1.74,'知辛阁正门')
+ for(let [x,z,dx,dz,n] of [[70,-318,0,.2,815],[70,-155,-.2,0,255],[128,-277,.2,0,82]]){
+   let [u,,v]=travel(x,z,dx,dz,n)
+   test(Math.hypot(u-x-dx*n,v-z-dz*n)<.05,['通道',x,z,u,v])
+ }
+ go(11)
+ for(let r of fieldRamps){
+   for(let lane of [-2.45,-1.9,0,1.9,2.45])for(let j of [-1,1]){
+   let path=[-5,0,bend,bend+leg,bend+leg+3].map(d=>rampAt(r,d,lane))
+   if(j>0)path.reverse()
+   for(let i=1;i<path.length;i++){
+    let [a,,b]=path[i-1],[c,,e]=path[i]
+    let [x,y,z,h]=travel(a,b,(c-a)/80,(e-b)/80,80)
+    test(Math.hypot(x-c,z-e)<.05&&h<.09,[r.name,lane,j,i,x,z,h])
+   }
+   stats.ramps++
+   }
+   for(let direction of [-1,1]){let [x,y,z]=travel(r.x,(r.z0+r.z1)/2,.68*direction,0,10);test(abs(x-r.x)<3,r.name+' 侧栏')}
+   for(let side of [-1,1]){
+    for(let dist of [0,3,9,13,16]){
+     const z=r.z0-dist*r.t
+     const [xx]=travel(r.x,z,.08*side,0,50)
+     test(abs(xx-r.x)>2.4&&abs(xx-r.x)<2.7,[r.name,'贴边',dist,side,xx])
+    }
+    const [xx]=travel(r.x,r.z0+1.1*r.t,.08*side,0,55)
+    if(r.s===1&&r.t===1&&side===-1){test(abs(xx-(-160.75+5.75/2+.36*humanScale))<.1,'校训石底座');test(travel(r.x,r.z0+2.5,-.08,0,55)[0]<r.x-4.3,'绕开校训石')}else test(abs(xx-r.x)>4.3,[r.name,'门外横穿',xx])
+   }
+   let [u]=travel(r.x,fz+62*r.t,-r.s*.2,0,30)
+   test(abs(u-fx-38*r.s)<.01,[r.name,'通往跑道',u])
+ }
+ test(travel(-136,-100,-.68,0,20)[0]>-141,'篮球场围网')
+ test(travel(-136,-132,-.68,0,20)[0]<-146,'篮球场入口')
+ test(travel(-221,-205,-.68,0,42)[0]>-228.5,'池壁')
+ test(travel(px+5,pz,-.125,0,40)[1]>2.86,'亭台石阶')
+ for(let id of [4,5,6]){
+  let route=gardenPaths[id][1].slice().reverse()
+  if(id===4)route.push([px+3.8,pz],[px,pz])
+  let [u,v]=route[0];actor.position.set(u,walkY(u,v),v);yaw=0
+  let bad=null
+  for(let [x,z] of route){
+   let dx=x-u,dz=z-v,n=Math.ceil(Math.hypot(dx,dz)/.075)
+   for(let j=0;j<n;j++)move(dx/n,dz/n)
+   if(Math.hypot(actor.position.x-x,actor.position.z-z)>.13){bad=[id,x,z,actor.position.toArray(),walkY(x,z),hit(x,z)];break}
+   u=x;v=z
+  }
+  test(!bad,bad)
+ }
+ test(travel(shedX,-16,0,-.5,66)[2]<-48.9,'车棚过道')
+ let ram=travel(garageX,-14,0,-.5,76)
+ test(ram[2]>-47.4&&ram[1]<-3.6,'车库底端')
+ test(travel(garageX,-46,0,.5,64)[2]>-14.05,'车库上坡')
+ test(travel(garageX,-35,.68,0,12)[0]<garageX+4,'车库挡墙')
+ test(travel(0,-13,0,-.68,36)[2]>-23,'绿化池')
+ test(travel(-10,-27,.68,0,36)[0]<-5.6,'池侧防穿越')
+ test(travel(-48,-28,0,-.68,33)[2]>-36,'楼身防穿越')
+ go(outdoor.length)
+ for(let s of [1,-1]){
+ let x=travel(3.59,s*3.45,.09,0,24)[0]
+ test(x>5.55,'教室门 '+s)
+ }
+ test(travel(5.875,-5,0,.1,100)[2]>4.96,'走廊')
+ test(travel(1.86,4.1,0,-.15,52)[2]<-3.61,'教室过道')
+ test(travel(1.86,1,.26,0,6)[0]<2.19,'书桌')
+ test(travel(28,3.3,0,-.2,35)[2]<-3.65,'宿舍过道')
+ test(travel(-34,8,0,-.3,48)[2]<-4.4,'礼堂过道')
+ go(13)
+const result={forestCounts,px,pz,scale:project.scale.x}
+let checkRoad=[]
+for(let [n,r] of roads9.entries()){
+ let bad=[],total=0
+ for(let offset of [-3.22,-2.35,-1.3,0,1.3,2.35,3.22]){
+  let prev=false
+  for(let [x,z,u,v] of r.frames){
+    let blocked=x+u*offset<=145.5 && hit(x+u*offset,z+v*offset)
+    if(blocked&&!prev)bad.push([offset,+x.toFixed(2),+z.toFixed(2)])
+    if(blocked)total++
+    prev=blocked
+  }
+ }
+ checkRoad.push({bad,total})
+}
+result.roads=checkRoad
+let high=[0,0]
+for(let x=-118;x<=55;x+=.25)for(let z=-330;z<=-270;z+=.25){
+ let id=x>=-53?1:0;high[id]=max(high[id],hill(x,z)*siteScale)
+}
+result.high=high
+result.pHeight=pavilionStepY(px,pz)*siteScale
+stats.extra=result
+test(forestCounts.length===4&&forestCounts.every(n=>n>0),'四个林区')
+test(Math.abs(high[0]-14.375)<.1&&Math.abs(high[1]-12.5)<.1,'山坡峰值')
+test(roads9.length===7&&abs(carriageWidth*siteScale-14.0625)<1e-5,'路宽 14.0625 m')
+test(project.scale.x===1.953125&&body.getWorldScale(V()).distanceTo(V(1.5625,1.5625,1.5625))<.00001&&project.scale.z===project.scale.x&&project.scale.y===project.scale.z,'模型比例')
+test(hill(-82,-255)===0,'④ 区未抬高')
+
+test(checkRoad.every(r=>!r.total),'② 校内路面无障碍')
+let contactTests=[]
+for(let r of roads9) {
+ let [x,z]=r.frames[0]
+ actor.position.set(x,walkY(x,z),z);yaw=0
+ let worst=0
+ for(let [u,v] of r.frames.slice(1)){
+  if(u>145.5)break
+  move(u-x,v-z);x=u;z=v
+  worst=max(worst,Math.hypot(actor.position.x-x,actor.position.z-z))
+ }
+ contactTests.push(worst)
+ test(worst<.04,'沥青路中心通行')
+}
+result.movement=contactTests
+for(let i of [4,5,6]){
+ let maxDelta=0
+ let pts=gardenPaths[i][1],last=0
+ for(let j=1;j<pts.length;j++){
+  let p=pts[j-1],q=pts[j]
+  let h=walkY((p[0]+q[0])/2,(p[1]+q[1])/2)
+  if(j>1)maxDelta=max(maxDelta,abs(last-h))
+  last=h
+ }
+ test(maxDelta<=.28,'③ 石阶起伏可行走')
+}
+
+ go(0);animateStudent(0,false);project.updateMatrixWorld(true)
+ const size=new T.Box3().setFromObject(body,true).getSize(V())
+ stats.student=size.toArray()
+ stats.bike=scooter.getWorldScale(V()).toArray()
+ stats.trees=trees.length
+ test(size.distanceTo(V(.9721077217658208,2.710309456689913,.5127751633797075))<.00001,"学生与接力版10同尺寸")
+ test(stats.bike.every(v=>Math.abs(v-1.953125)<.0001),"骑行车与环境同步")
+ for(let z of [-43,-92,-141]){
+    let [x,y,v]=travel(-30.94,z+16,0,-.08,145)
+    test(v<z+9.8-doorInset&&v>z+9.1-doorInset&&y>.48,['门廊台阶',x,y,v])
+ }
+ for(let side of [-1,1])for(let i=0;i<5;i++)test(!hit(side*(10.8+i*2.05),-23.91),'南门通道'+i)
+ for(let x of timeBeds)test(hit(x,-205),'花坛碰撞 '+x)
+ for(let x of [-81.7,-61])test(!hit(x,-205),'花坛间通道 '+x)
+ test(arcRoad.at(-1)[1]>-164,'综合楼环路南段')
+ test(trees.every(([x,z])=>!reserved21(x,z)),'树干与道路和建筑净距')
+ test(hit(92,-318)&&hit(85,-226)&&!hit(75,-232)&&walkY(75,-232)>3.78,'食堂入口碰撞')
+ for(let z of [-193,-192,-191])test(Array.from({length:153},(_,i)=>!hit(-110+i*.5,z)).every(Boolean),'时光路柏油路'+z)
+ for(let road of roads9.filter(r=>r.link)){
+  test(road.frames.every(([x,z,u,v])=>[-3.74,3.74].every(d=>!hit(x+u*d,z+v*d))),'弯道边缘通行')
+  test(road.frames.every((p,i,a)=>!i||p[2]*a[i-1][2]+p[3]*a[i-1][3]>.985),'转弯平滑')
+ }
+ test(roads9[4].frames.every(([x,z])=>Math.hypot(x-cx,z-cz)>23+roadRadius+.34),'纪念塔圆环净距')
+ test(roads9[1].frames.at(-1)[0]<=20&&roads9[5].frames.at(-1)[0]>=-21.45,'广场两侧接路')
+ for(const z of [-212,-198])test(Array.from({length:149},(_,i)=>-107+i*.5).every(x=>enclosed(x,z,bedRoadOutline)&&!hit(x,z)), '花坛外侧通行 '+z)
+ for(const x of [-81.7,-61,-105,-36])test(Array.from({length:29},(_,i)=>-212+i*.5).every(z=>enclosed(x,z,bedRoadOutline)&&!hit(x,z)), '花坛间通行 '+x)
+
+ test(trees.filter(([x,z])=>x>-114&&x<-84&&z>-188&&z<-158).length===2,'教学楼前两树')
+ test(Array.from({length:83},(_,i)=>!hit(-109,-182+.24*i)).every(Boolean),'教学楼小路')
+ test(Array.from({length:117},(_,i)=>{let z=-256+.2*i;return !hit(74.6,z)&&abs(walkY(74.6,z)-walkY(74.6,z+.2))<.24}).every(Boolean),'允升堂上楼')
+ test(gardenPaths[2][1].every(([x,z])=>walkY(x,z)>hill(x,z)&&!hit(x,z)),'小绵山西步道')
+ test(gardenPaths[0][1].slice(0,10).every(([x,z])=>!hit(x,z)),'西入口')
+ home();return stats
+ })
+ console.log(JSON.stringify(report))
+ fs.writeFileSync('positions.json',JSON.stringify(await p.evaluate(()=>({px,pz,sxGarden,szGarden,gardenPaths,blocks:blocks.filter(o=>o.w*o.d>2),trees,fx,fz}))))
+ await p.evaluate(()=>go(13));await p.waitForFunction(()=>!dirty);await p.screenshot({path:'look.jpg'})
+ await p.evaluate(()=>{north();pitch=1.38;dist=298;target.set(-5,1,-254);dirty=true});await p.waitForFunction(()=>!dirty);await p.screenshot({path:'north.jpg'})
+ await p.click('#mapOpen');await p.locator('#places button').nth(26).click()
+ await p.waitForFunction(()=>!dirty)
+ await p.keyboard.down('w');await p.waitForTimeout(620);await p.keyboard.up('w')
+ assert(await p.evaluate(()=>actor.position.z > -429.6 && mode===1))
+ await p.keyboard.press('3');await p.keyboard.press('KeyF');await p.click('#tour');await p.waitForTimeout(300);await p.click('#tour')
+ await p.setViewportSize({width:390,height:844});await p.click('#mapOpen');await p.locator('#places button').last().click()
+ await p.waitForFunction(()=>!dirty);assert(await p.evaluate(()=>inside&&roomName==='礼堂内景'))
+ console.log('browser errors',errs);assert.equal(errs.length,0);assert.equal(report.errors.length,0)
+}finally{await browser.close()}
+})().catch(e=>{console.log(e);process.exit(1)})
+
+

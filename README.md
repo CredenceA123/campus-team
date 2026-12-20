@@ -1,0 +1,30 @@
+# 介休一中校园漫游
+
+从接力版 25 建立。安装 Node.js 后在仓库根目录执行以下命令即可生成离线网页，无需安装依赖。
+
+    node work/build.cjs
+
+用 Edge 或 Chrome 打开 outputs/介休一中·校园漫游.html。Windows 也可以用 work/build.ps1 构建。
+
+## 三人协作
+
+建议每人认领一个任务，先在群里说好修改范围。场景建模和道路绿化都在 work/scene.js，尽量分区域修改。漫游控制在 work/play.js，界面在 work/page.html。生成的网页、模型和安装包不进 Git，交付时另行分享。references 中的参考图仅供项目组使用。
+
+每人在自己的电脑上配置提交姓名和邮箱。每个任务从最新的 main 开一个分支，示例中的分支名按任务替换。
+
+    git switch main
+    git pull --ff-only
+    git switch -c feat/garden
+
+修改后重新构建，打开页面检查。确认文件列表，只暂存本次修改。
+
+    git status
+    git add work/scene.js
+    git commit -m "调整花园步道"
+    git push -u origin feat/garden
+
+在远程仓库发起合并请求，请另一人检查后合入 main。遇到冲突时一起确认双方的改动，避免强制推送。
+
+## 测试和模型导出
+
+安装 Edge，运行 npm ci，再依次运行 node work/walk-check.cjs 和 node work/motion-check.cjs。用 node work/views.cjs 生成预览图。需要 Blender 工程时，先运行 node work/glb.cjs 和 node work/valid.cjs，再执行 blender -b --factory-startup -P work/blend.py。重新生成会覆盖输出目录中的同名模型，手工编辑前请另存副本。

@@ -1,0 +1,40 @@
+const {chromium}=require('playwright'),assert=require('node:assert/strict')
+;(async()=>{
+ const b=await chromium.launch({channel:process.env.BROWSER_CHANNEL||'msedge',args:['--enable-unsafe-swiftshader']})
+ try{
+ const p=await b.newPage({viewport:{width:1260,height:800}})
+ await p.goto(require('url').pathToFileURL(process.cwd()+'/outputs/介休一中·校园漫游.html').href)
+ await p.waitForFunction(()=>window.ready,null,{timeout:90000})
+ const ev=f=>p.evaluate(f)
+ const E=()=>p.keyboard.press('e')
+ await ev(()=>go(9))
+ await E()
+ assert(await ev(()=>!riding&&nearby()&&fleet.every(b=>b.visible)))
+ await p.waitForFunction(()=>!dirty);await p.screenshot({path:'outputs/pickup.jpg'})
+ await E();assert(await ev(()=>riding&&currentBike===fleet[0]))
+ await ev(()=>{for(let i=0;i<18;i++)drive(.05,0,-1);speed=0;dirty=true})
+ await p.waitForFunction(()=>!dirty);await p.screenshot({path:'outputs/ride.jpg'})
+ await E();assert(await ev(()=>!riding&&nearby()))
+ await p.waitForFunction(()=>!dirty);await p.screenshot({path:'outputs/parked.jpg'})
+ await E();assert(await ev(()=>riding))
+ await ev(()=>{go(outdoor.length);mount();if(riding)throw Error('indoor');go(33)})
+ await p.setViewportSize({width:390,height:844})
+ await p.click('#ride');assert(await ev(()=>!riding&&nearby()&&personal===fleet[0]))
+ await p.click('#ride');assert(await ev(()=>riding&&currentBike===fleet[0]))
+ await ev(()=>{home();go(9)})
+ await p.keyboard.press('Space');await p.waitForFunction(()=>air>.25);await p.waitForFunction(()=>!air)
+ console.log(await ev(()=>{
+  go(11);actor.position.set(fx,walkY(fx,fz+32),fz+32);yaw=0;mount();mount()
+  if(!riding)throw Error('mount')
+  for(let i=0;i<90;i++)drive(1/60,0,-1)
+  let top=speed,z=actor.position.z
+  if(top!==18||fz+32-z<15)throw Error('speed')
+  for(let i=0;i<26;i++)drive(1/60,0,1)
+  let braking=z-actor.position.z
+  if(speed>0||braking>4)throw Error('braking')
+  for(let i=0;i<40;i++)drive(1/60,0,1)
+  if(speed!==-3)throw Error('reverse')
+  return {top,braking,reverse:speed}
+ }))
+ }finally{await b.close()}
+})().catch(e=>{console.error(e);process.exit(1)})
