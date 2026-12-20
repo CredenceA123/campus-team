@@ -1534,34 +1534,29 @@ area='田径场'
 const stageRise=1.56/siteScale, stageSteps=8, stageTread=1.1/(stageSteps-1)
 const fx=-198,fz=-330
 // All stadium geometry is relative to the track centre. Negative Z points north.
-const bend=22.7,leg=5.6,dxTurn=Math.sqrt(.75)
-function rampAt(r,d,w=0){
- const k=d<=bend?d/bend:(d-bend)/leg
- const u=d<=bend?w:w*(1-.5*k)-r.s*dxTurn*(d-bend)
- const v=d<=bend?d+r.s*w*k/Math.sqrt(3):bend+(d-bend)*.5+r.s*w*((1-k)/Math.sqrt(3)+k*dxTurn)
- return [r.x+u,.04-(d<=bend?1.5*k:1.5+.5*k),r.z0-r.t*v]
-}
-function rampY(r,x,z){
- let u=(x-r.x)*r.s,v=(r.z0-z)*r.t
- if(v<0)return null
- if(v<=bend+u/Math.sqrt(3))return abs(u)<=3?-1.5*v/(bend+u/Math.sqrt(3)):null
- let w=.5*u+dxTurn*(v-bend),d=.5*(v-bend)-dxTurn*u
- return abs(w)<=3&&d<=leg?-1.5-.5*(d+w/Math.sqrt(3))/(leg+w/Math.sqrt(3)):null
-}
+// One real metre below the previous field. The campus stays at y=0.
+const fieldBed=-2-1/siteScale,backR=51.615,arcEnd=.76,straightEnd=68,upperEnd=25.88
+const rampStart=7,rampGate=15,rampFoot=21,gateZ=94-rampGate
+const rampLevel=d=>fieldBed*clamp((d-rampStart)/(rampFoot-rampStart),0,1)
+function rampAt(r,d,w=0){return [r.x+w,.04+rampLevel(d),r.z0-r.t*d]}
 const fieldRamps=[[1,-1,'东北坡'],[1,1,'东南坡'],[-1,1,'西南坡'],[-1,-1,'西北坡']].map(([s,t,name])=>({
- name,x:fx+s*44,z0:fz+t*94,z1:fz+t*71,width:6,s,t
+ name,x:fx+s*44,z0:fz+t*94,z1:fz+t*(94-rampFoot),width:6,s,t
 }))
 function isFieldGround(x,z){return abs(x-fx)<=61 && abs(z-fz)<=94}
 function fieldLevel(x,z){
  if(!isFieldGround(x,z))return 0
  const X=abs(x-fx),Z=abs(z-fz)
- if(X>=51.615||((X<=41||X>=47)&&Math.hypot(X,max(0,Z-42.18))>=51.615))return 0
- for(const r of fieldRamps){const h=rampY(r,x,z);if(h!==null)return h}
- return -2
+ if(X>=backR)return 0
+ if(X>=41&&X<=47)return rampLevel(94-Z)
+ if(X>47)return Z>=gateZ?0:fieldBed
+ const ax=backR*sin(arcEnd),az=42.18+backR*cos(arcEnd)
+ const edge=X<ax?42.18+sqrt(backR**2-X**2):az+(gateZ-az)*(X-ax)/(41-ax)
+ return Z>=edge?0:fieldBed
 }
+
 function outline(x,z,w,d,y=.086,c=white){for(let s of [-1,1]){ground(x+s*w/2,z,.109,d,c,y);ground(x,z+s*d/2,w,.109,c,y)}}
 {
- const bed=-2,deck=bed+.04,run=bed+.061,pitchLine=bed+.094
+ const bed=fieldBed,deck=bed+.04,run=bed+.061,pitchLine=bed+.094
  const rail=[0x398cc6,0xf2c53d,0xb6363c],post=0xf7f6ec,steel=0x737d83
  const rodGeo=new T.CylinderGeometry(1,1,1,6,1,true)
  const rod=(a,b,r,c=steel)=>line(a,b,r,c,basic,rodGeo)
@@ -1581,10 +1576,10 @@ function outline(x,z,w,d,y=.086,c=white){for(let s of [-1,1]){ground(x+s*w/2,z,.
   put(b.finish(),material,color,x,y,z,1,1,1)
  }
  // The only parapet is on the outer edge. Clear concrete and rail heights are one world metre each.
- const meter=1/siteScale,backR=51.615
+ const meter=1/siteScale
  function parapet(a,b,top=0){
   const [x,z]=a,[u,v]=b,L=Math.hypot(u-x,v-z),A=atan2(z-v,u-x),X=(u+x)/2,Z=(z+v)/2
-  B(X,top+meter*.5-1,Z,L+.026,2+meter,.235,0xdddcd5,A)
+  B(X,(deck+top+meter)/2,Z,L+.026,top+meter-deck,.235,0xdddcd5,A)
   B(X,top+meter-.033,Z,L+.027,.066,.284,0xf2eee4,A)
   block(X,Z,L+.024,.26,A)
   const n=Math.ceil(L/2.88)
@@ -1594,110 +1589,72 @@ function outline(x,z,w,d,y=.086,c=white){for(let s of [-1,1]){ground(x+s*w/2,z,.
  ground(fx,fz,122,188,0xcbbfb3,deck,paving)
  for(let side of [-1,1]){
    let x=fx+side*backR
-   if(side>0)parapet([x,fz-42.18],[x,fz+42.18])
-   else for(let t of [-1,1])parapet([x,fz+t*23.1],[x,fz+t*42.18])
-   B(fx+side*(61+backR)/2,-1,fz,61-backR,2,188,0xbcbab3)
+   if(side>0)parapet([x,fz-gateZ],[x,fz+gateZ])
+   else for(let t of [-1,1])parapet([x,fz+t*upperEnd],[x,fz+t*gateZ])
+   B(fx+side*(61+backR)/2,bed/2,fz,61-backR,-bed,188,0xbcbab3)
  }
- for(let end of [-1,1])for(let side of [-1,1]){
-  const cut=true
-  const p=a=>[fx+side*backR*sin(a),fz+end*(42.18+backR*cos(a))]
-  // Flat apron outside the arc follows the same edges as the retaining wall.
-  function piece(a,b){
-    let [x,z]=a,[u,v]=b
-    parapet(a,b)
-    let g=geoBuilder(),far=fz+end*94
-    const q=[[x,0,z],[u,0,v],[u,0,far],[x,0,far]]
-    if(end*side>0)q.reverse()
-    g.quad(...q)
-    put(g.finish(),grass,0x829f57,0,0,0,1,1,1)
-  }
-  for(let [l,r] of cut?[[0,Math.asin(41/backR)],[Math.asin(47/backR),pi/2]]:[[0,pi/2]]){
-    const n=Math.ceil((r-l)*24)
-    for(let i=0;i<n;i++)piece(p(l+(r-l)*i/n),p(l+(r-l)*(i+1)/n))
-  }
+ // A solid section in a vertical plane, used for sloping cheeks and ramp returns.
+ function section(profile,depth,x,y,z,yaw=0){
+  const shape=new T.Shape(profile.map(([u,h])=>new T.Vector2(u,h)))
+  const geom=new T.ExtrudeGeometry(shape,{depth,bevelEnabled:false}).translate(0,0,-depth/2)
+  put(geom,basic,0xf0eee8,x,y,z,1,1,1,yaw)
  }
  for(const r of fieldRamps){
-  const {x,z0,width,t}=r
-  const at=(d,w,h=0)=>{let p=rampAt(r,d,w);p[1]+=h;return p}
-  const g=geoBuilder()
-  for(let [a,b] of [[0,bend],[bend,bend+leg]]){
-   for(let i=0;i<16;i++){
-    let u=a+(b-a)*i/16,v=a+(b-a)*(i+1)/16
-    let q=[at(u,-3),at(u,3),at(v,3),at(v,-3)]
-    if(t<0)q.reverse()
-    g.quad(...q)
-   }
-   for(let s of [-1,1]){
-    let w=s*3,p=at(a,w),q=at(b,w)
-    let L=Math.hypot(q[0]-p[0],q[2]-p[2])
-    block((p[0]+q[0])/2,(p[2]+q[2])/2,L+.05,.2,atan2(p[2]-q[2],q[0]-p[0]))
-    for(let j=0;j<3;j++)rod(at(a,w,meter*(1.23+.329*j)),at(b,w,meter*(1.23+.329*j)),.028,rail[j])
-    line(at(a,w*.89,.012),at(b,w*.89,.012),.045,0xf4d281,basic,cube)
-    let n=Math.ceil(L/1.6)
-    for(let j=0;j<=n;j++){
-     let d=a+(b-a)*j/n
-     if(j<n||b>bend)Y(...at(d,w,meter*1.5),.037,meter,post)
-     if(j===n)break
-     let A=at(d,w,meter),D=at(d+(b-a)/n,w,meter)
-     let h=(A[1]+D[1])/2-deck
-     B((A[0]+D[0])/2,deck+h/2,(A[2]+D[2])/2,L/n+.012,h,.18,white,atan2(A[2]-D[2],D[0]-A[0]))
-    }
-   }
+  const {x,z0,s,t,width}=r
+  const P=(u,v)=>[fx+s*u,fz+t*v]
+  const arcPoint=a=>P(backR*sin(a),42.18+backR*cos(a))
+  const outer=geoBuilder()
+  function piece(a,b){
+   parapet(a,b)
+   const q=[[a[0],0,a[1]],[b[0],0,b[1]],[b[0],0,z0],[a[0],0,z0]]
+   if(s*t>0)q.reverse()
+   outer.quad(...q)
   }
-  put(g.finish(),paving,0xcebeac,0,0,0,1,1,1)
-  for(let d of [22.1,22.4,22.7,27.9,28.2])line(at(d,-2.62,.015),at(d,2.62,.015),.034,steel,basic,cube)
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-  for(const side of [-1,1]){
-   let rx=x+side*width/2
-   const join=fz+t*(42.18+sqrt(backR**2-(rx-fx)**2))
-   // Exterior wing ties the mouth into the last seating bay.
-   B(rx,1.74,z0,.354,3.48,.385,white)
-   B(rx,2.94,z0+.201*t,.287,.37,.046,0x19765a)
-   sign(t>0?'南':'北',rx,2.94,z0+.23*t,.244,.25,'white',t>0?0:pi)
-   block(rx,z0,.354,.385)
-   // Close the cut in the upper apron from the curved wall to the gate.
-   // Keep the bottom landing open on the field side of the lower rail.
-   parapet([rx+side*.135,join],[rx+side*.135,z0])
-   B(rx+side*.067,-.74,join,.34,2.48,.24,0xdddcd5)
-   B(rx+side*.067,.254,z0,.34,.51,.28,white)
-   // Concrete cheeks descend with the inclined surface and return into the outer wall.
-   for(let j=0;j<3;j++)rod([rx+side*.07,meter*(1.23+.329*j),z0],[rx+side*.07,2.22+.21*j,z0],.032,rail[j])
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
+  for(let i=0;i<21;i++)piece(arcPoint(arcEnd*i/21),arcPoint(arcEnd*(i+1)/21))
+  piece(arcPoint(arcEnd),P(41,gateZ))
+  piece(P(47,gateZ),P(backR,gateZ))
+  put(outer.finish(),grass,0x829f57,0,0,0,1,1,1)
+  ground(x,z0-t*rampStart/2,width,rampStart,0xbc907e,.04,paving)
+  const at=(d,w,h=0)=>{const p=rampAt(r,d,w);p[1]+=h;return p}
+  const g=geoBuilder(),q=[at(rampStart,-3),at(rampStart,3),at(rampFoot,3),at(rampFoot,-3)]
+  if(t<0)q.reverse()
+  g.quad(...q)
+  put(g.finish(),paving,0xb0a8a4,0,0,0,1,1,1)
+  for(let side of [-1,1]){
+   const w=side*3,rx=x+w
+   block(rx,z0-t*rampFoot/2,.18,rampFoot)
+   B(rx,.104,z0-t*rampStart/2,.18,.208,rampStart,white)
+   section([[rampStart,deck-.04],[rampFoot,deck-.04],[rampFoot,deck+.17],[rampStart,.21]],.18,rx,0,z0,t*pi/2)
+   // The upper embankment meets the gate at ground level.
+   B(rx,deck/2+.10,z0-t*(rampStart+rampGate)/2,.19,.20-deck,rampGate-rampStart,white)
+   const gz=z0-t*rampGate
+   B(rx,(deck+1.77)/2,gz,.38,1.77-deck,.425,white)
+   B(rx,1.78,gz,.407,.08,.455,post)
+   block(rx,gz,.38,.425)
+   for(let face of [-1,1]){
+    B(rx,.84,gz+.218*face,.31,.46,.022,0x276557)
+    sign(t>0?'南':'北',rx,.84,gz+.235*face,.24,.26,'white',face>0?0:pi)
+   }
+   for(let j=1;j<=4;j++)Y(...at(rampGate+(rampFoot-rampGate)*j/4,w,.425),.032,.53,post)
+   for(let h of [.42,.69])rod(at(rampGate,w,h),at(rampFoot,w,h),.027,steel)
   }
-
+  B(x,1.54,z0-t*rampGate,5.67,.15,.15,0xb6363c)
  }
+
  // Synthetic track with 84.36 m straights and eight continuous 1.22 m lanes.
  area='田径场 · 跑道与足球场'
  const arc=42.18,turfRadius=36.5,edge=turfRadius+8*1.22
+ // Red run-off follows the seats, with a rectangular cut-out for each gate landing.
+ for(const {s,t} of fieldRamps){
+  const points=[[0,0],[47.69,0],[47.69,straightEnd],[40.82,straightEnd],[40.82,gateZ-3.8]]
+  for(let j=24;j>=0;j--){
+   const a=arcEnd*j/24
+   points.push([47.7*sin(a),arc+47.7*cos(a)])
+  }
+  const apron=new T.Shape(points.map(([u,v])=>new T.Vector2(s*u,-t*v)))
+  put(new T.ShapeGeometry(apron).rotateX(-pi/2),grass,0x9e4744,fx,deck+.005,fz,1,1,1)
+ }
+
  ground(fx,fz,2*(edge+1.14),arc*2,0x658c83,deck+.009,grass)
  ground(fx,fz,2*(edge+.64),arc*2,0xa24743,run,grass)
  for(let s of [-1,1]){
@@ -1767,7 +1724,7 @@ function outline(x,z,w,d,y=.086,c=white){for(let s of [-1,1]){ground(x+s*w/2,z,.
    for(let t of [-1,1])B(fx+t*3.66,y,z+s*d*.5,.018,.019,d)
   }
   for(let t of [-1,1]){
-   let x=fx+52*t,z1=fz+s*66
+   let x=fx+49.45*t,z1=fz+s*(straightEnd+2.75)
    Y(x,deck+11,z1,.205,22,post);Y(x,deck+.405,z1,.475,.81,con)
    block(x,z1,.91,.91)
    // Forty individual luminaires. Two back rails per pole, five tilting fixtures per rail.
@@ -1811,16 +1768,19 @@ function outline(x,z,w,d,y=.086,c=white){for(let s of [-1,1]){ground(x+s*w/2,z,.
   }
   return b.finish()
  })()
- const blues=[0x92cee9,0x80c2e5,0x7ab7d8,0x78badd,0x96ceea,0x72abd5,0x568fc1,0x9cd1ec]
- const seat=(x,y,z,a,i)=>put(seatGeo,basic,blues[Math.abs(i)%8],x,y+.025,z,1,1,1,a)
- // Link both bends to the straights. Reserve breaks for the 3 grade-separated approaches.
- const terrace=0xbac2c6
+ const tierRise=-deck/6,terrace=0xbac2c6
+ const blueSeats=[0x95c7de,0xb1d4e5,0x80bbdb,0x9ecde5],ivorySeats=[0xf0e9d7,0xe7dfcc,0xe2dccd,0xebe6d9],roseSeats=[0xe2b7b0,0xe4bdbd,0xe9c0ba,0xe7beb5]
+ function seat(x,y,z,a,i){
+  const X=abs(x-fx),Z=abs(z-fz)
+  const colors=Z>straightEnd?(X<13?ivorySeats:blueSeats):Z>43.8?ivorySeats:x>fx&&Z>26.6?roseSeats:blueSeats
+  put(seatGeo,basic,colors[abs(i)%4],x,y+.025,z,1,1,1,a)
+ }
  function bank(end,side,l,r,id){
   let z=fz+end*arc,phase=end<0?pi:0,k=end*side
   let a=phase+k*(l+r)/2,half=(r-l)/2-.014
   const pt=(radius,angle,y)=>[fx+radius*sin(angle),y,z+radius*cos(angle)]
   for(let j=0;j<6;j++){
-   let r0=47.66+j*.64,h=(j+1)*.327
+   let r0=47.66+j*.64,h=(j+1)*tierRise
    put(wedge(r0,r0+.64,h,-half,half,12),basic,j%2?terrace:0xd3d4cc,fx,deck,z,1,1,1,a)
    let n=Math.floor((r0+.38)*half*2/.55)
    for(let i=0;i<n;i++){
@@ -1828,7 +1788,7 @@ function outline(x,z,w,d,y=.086,c=white){for(let s of [-1,1]){ground(x+s*w/2,z,.
     seat(...pt(r0+.32,b,deck+h),b,i+5*j+id)
    }
    for(let t of [-1,1])for(let v=0;v<2;v++)
-    put(wedge(r0+v*.32,r0+(v+1)*.32,h-.1635*(1-v),-.007,.007,2),basic,0xe5e2dc,fx,deck,z,1,1,1,a+t*(half+.007))
+    put(wedge(r0+v*.32,r0+(v+1)*.32,h-(tierRise/2)*(1-v),-.007,.007,2),basic,0xe5e2dc,fx,deck,z,1,1,1,a+t*(half+.007))
   }
   let n=Math.ceil(half*2*51.46/3)
   for(let i=0;i<=n;i++){
@@ -1838,77 +1798,69 @@ function outline(x,z,w,d,y=.086,c=white){for(let s of [-1,1]){ground(x+s*w/2,z,.
    block(x,zz,49.56*(c-b)+.05,3.86,(b+c)/2)
   }
  }
- for(let end of [-1,1])for(let side of [-1,1]){
-  let hasRamp=true
-  let limits=hasRamp?[[0,.264],[.264,.528],[.528,.792],[.792,.856],[1.26,pi/2-(side<0?.055:0)]]:
-    Array.from({length:5},(_,i)=>[i*.303,(i+1)*.303])
-  limits.forEach(([l,r],i)=>bank(end,side,l,r,i))
- }
- area='田径场 · 东看台'
- function eastBank(start,z0,z1){
-  let z=(z0+z1)/2,length=z1-z0,span=length-1.44
-  for(let j=0;j<6;j++){
-   let x=fx+start+.32+j*.64,h=(j+1)*.327
-   B(x,deck+h/2,z,.64,h,span,j%2?terrace:0xd3d4cc)
-   let n=Math.floor(span/.545)
-   for(let k=0;k<n;k++)seat(x,deck+h,z+span*((k+.5)/n-.5),pi/2,k+j*3)
-   for(let t of [-1,1])for(let v of [0,1]){
-    let rise=h-(1-v)*.1635
-    B(x+(v-.5)*.32,deck+rise/2,z+t*(length-.72)/2,.32,rise,.72,0xe3e0db)
-   }
-  }
-  block(fx+start+1.9,z,3.8,length)
-
- }
- for(let t of [-1,1])for(let i=0;i<2;i++){
-  let z=fz+t*(9+(i+.5)*(arc-9)/2)
-  eastBank(47.66,z-(arc-9)/4,z+(arc-9)/4)
- }
- // Centre landing shares the front edge of the adjoining stands.
- // West stand, split into four banks by pale double-step access aisles.
- area='田径场 · 西看台'
- for(let t of [-1,1]){
-  for(let i=0;i<6;i++){
-   let x=fx-47.98-i*.64,h=(i+1)*.327
-   for(let j=0;j<2;j++){
-    let z=fz+t*(18.45+16.9*j)
-    B(x,deck+h/2,z,.64,h,15.3,i%2?0xb9b9b4:0xbabbb6)
-    for(let k=0;k<28;k++)seat(x-.032,deck+h,z+(k-13.5)*.54,-pi/2,(i%3===0?5:1)+k+2*j+16*t)
-   }
-   for(let k=0;k<3;k++){
-    let z=fz+t*(10+16.9*k)
-    B(x+.16,deck+(h-.1635)*.5,z,.32,h-.1635,1.6,0xdbd5c9)
-    B(x-.16,deck+h*.5,z,.32,h,1.6,0xd6d3cd)
-   }
-  }
- }
- for(let t of [-1,1])block(fx-49.59,fz+t*26.925,3.88,35.45)
- block(fx-54.74,fz,6.68,18.48)
- // Additional rows flank the press box, stepping back under the roof.
- for(let t of [-1,1])for(let j=0;j<10;j++){
-  let x=fx-51.82-j*.64,h=.332+j*.327,len=13.5-j*.91
-  let z=fz+t*(9.57+len/2)
-  B(x,h/2,z,.64,h,len,j%2?terrace:0xd3d4cc)
-  for(let k=0;k<Math.floor(len/.55);k++)seat(x,h,fz+t*(9.87+.55*k),-pi/2,k+j)
-  block(x,z,.64,len)
-  B(x,h+.23,z+t*len/2,.64,.46,.14,white)
- }
- // End bays follow the two straight sides of each ramp. Keep the ramp clear.
+ // Finish the curve with a short fan of seats parallel to the gate return.
  for(const {s,t} of fieldRamps){
+  for(let j=0;j<3;j++)bank(t,s,j*arcEnd/3,(j+1)*arcEnd/3,j)
+  const start=r=>[r*sin(arcEnd),42.18+r*cos(arcEnd)]
+  const stop=r=>[40.85,gateZ+r-51.5]
   for(let j=0;j<6;j++){
-   let h=(j+1)*.327+.014
-   let x=fx+s*(47.98+j*.64),z=fz+t*74
-   B(x,h/2,z,.64,h,26,j%2?terrace:0xd3d4cc)
-   for(let k=0;k<47;k++)seat(x,h,z+(k-23)*.545,s*pi/2,k+j)
-   block(x,z,.64,26)
-   let offset=80.2+j*.64,span=40.65-Math.sqrt(51.7**2-(offset-42.5)**2)
-   x=fx+s*(40.65-span/2);z=fz+t*offset
-   B(x,h/2,z,span,h,.64,j%2?terrace:0xd3d4cc)
-   for(let k=0;k<Math.floor(span/.55);k++)seat(fx+s*(40.33-k*.55),h,z,t>0?0:pi,k+j)
-   block(x,z,span,.64)
-   B(fx+s*40.67,(h+.36)/2,z,.17,h+.36,.64,white)
+   const r=47.66+.64*j,h=tierRise*(j+1)
+   const poly=[start(r),stop(r),stop(r+.64),start(r+.64)]
+   const sh=new T.Shape(poly.map(([u,v])=>new T.Vector2(s*u,-t*v)))
+   const slab=new T.ExtrudeGeometry(sh,{depth:h,bevelEnabled:false}).rotateX(-pi/2)
+   put(slab,basic,j%2?terrace:0xd3d4cc,fx,deck,fz,1,1,1)
+   const [u,v]=start(r+.32),[U,V]=stop(r+.32),a=atan2(s*t*(v-V),U-u)
+   const len=Math.hypot(U-u,V-v),n=Math.floor((len-.46)/.55)
+   for(let k=0;k<n;k++){
+    const f=(k+.5)/n
+    seat(fx+s*(u+(U-u)*f),deck+h,fz+t*(v+(V-v)*f),a+(t<0?pi:0),k+j)
+   }
+   block(fx+s*(u+U)/2,fz+t*(v+V)/2,len,.65,a)
   }
-  B(fx+s*51.41,1.16,fz+t*74,.18,2.32,26,white)
+  section([[0,0],[3.84,0],[3.84,.49-deck],[0,.49]],.19,fx+s*40.84,deck,fz+t*(gateZ-3.84),-t*pi/2)
+ }
+ // The straight runs stop before the floodlights, leaving an open apron.
+ for(const {s,t} of fieldRamps){
+  area=s>0?'田径场 · 东看台':'田径场 · 西看台'
+  const ends=[s>0?9:9.2,26.6,43.8,straightEnd]
+  for(let i=0;i<3;i++){
+   const length=ends[i+1]-ends[i],span=length-1.44,z=fz+t*(ends[i]+length/2)
+   for(let j=0;j<6;j++){
+    const x=fx+s*(47.98+j*.64),h=tierRise*(j+1)
+    B(x,deck+h/2,z,.64,h,span,j%2?terrace:0xd3d4cc)
+    const n=Math.floor(span/.545)
+    for(let k=0;k<n;k++)seat(x,deck+h,z+span*((k+.5)/n-.5),s*pi/2,k+j*3)
+    for(let edge of [-1,1])for(let v of [0,1]){
+     const rise=h-(1-v)*tierRise/2
+     B(x+s*(v-.5)*.32,deck+rise/2,z+edge*(length-.72)/2,.32,rise,.72,0xe3e0db)
+    }
+   }
+   block(fx+s*49.58,z,3.84,length)
+  }
+  section([[0,0],[s*3.84,0],[s*3.84,.49-deck],[0,.49]],.22,fx+s*47.66,deck,fz+t*straightEnd)
+ }
+ area='田径场 · 西看台'
+ block(fx-54.74,fz,6.68,18.48)
+ // All ten upper rows reach the same aisle. A closed cheek follows their rake.
+ const upperStart=9.57,upperRise=.255
+ for(let t of [-1,1]){
+  const len=upperEnd-upperStart,z=fz+t*(upperStart+len/2)
+  for(let j=0;j<10;j++){
+   const x=fx-51.82-j*.64,h=(j+1)*upperRise
+   B(x,h/2,z,.64,h,len,j%2?terrace:0xd3d4cc)
+   for(let k=0;k<29;k++){
+    const offset=upperStart+len*(k+.5)/29
+    if(abs(x-(fx-57.22))<.49&&[12.14,18.21].some(p=>abs(p-offset)<.48))continue
+    seat(x,h,fz+t*offset,-pi/2,k+j)
+   }
+  }
+  B(fx-51.55,deck/2,z,.18,-deck,len,terrace)
+  B(fx-58.02,1.415,z,.25,2.83,len+.22,white)
+  for(const end of [upperStart,upperEnd]){
+   section([[0,0],[-6.52,0],[-6.52,2.83],[0,.34]],.22,fx-51.5,0,fz+t*end)
+   rod([fx-51.5,.34,fz+t*end],[fx-58.02,2.83,fz+t*end],.045,post)
+  }
+  block(fx-54.82,z,6.64,len+.22)
  }
 
  area='田径场 · 主席台'
@@ -1963,11 +1915,10 @@ function outline(x,z,w,d,y=.086,c=white){for(let s of [-1,1]){ground(x+s*w/2,z,.
  panel(rear+.029,(stage+deck+3.29)/2,fz,13.66,3.29-stageRise,0xffffff,pi/2,new T.MeshBasicMaterial({map:mural}))
  B(rear+.98,deck+3.46,fz,.18,.52,13.4,0x1d1f24)
  sign('破茧成蝶  一起向未来  ·  介休一中田径场',rear+1.09,deck+3.46,fz,12.6,.30,'#ff7548',pi/2)
- // 图3：看台前沿蓝黄矮墙装饰与上方红底标语
+ // Red banners are mounted on the back, clear of the track.
  for(let t of [-1,1]){
-  B(front+.06,deck+.52,fz+t*24,.18,1.04,28,0xd9c26a)
-  B(front+.09,deck+1.02,fz+t*24,.22,.16,28,0x4998c9)
-  B(fx-58.48,deck+5.1,fz+t*24,.12,.85,14,0xc21d24)
+  B(fx-58.17,2.19,fz+t*17.7,.07,.81,15.8,0xc21d24)
+  sign('顽强拼搏    奋勇争先',fx-58.215,2.19,fz+t*17.7,9.45,.51,'#ffe196',-pi/2)
  }
  for(let i=-6;i<=6;i++)Y(rear+.51,deck+3.282,fz+i*1.36,.085,.02,0xffe8c8)
 
@@ -2003,7 +1954,7 @@ function outline(x,z,w,d,y=.086,c=white){for(let s of [-1,1]){ground(x+s*w/2,z,.
  const cloth=mat({side:T.DoubleSide})
  for(let i=-3;i<=3;i++)put(membrane,cloth,0xf4f4f0,fx-52.72,deck+7.94,fz+i*6.07,1,.75,1)
  for(let t of [-1,1])B(fx-52.72+t*6.54,deck+7.935,fz,.11,.185,42.49,white)
- block(fx-58.51,fz,.26,49)
+
 
  // Three separate hoists on the east centreline. The centre flag and mast are larger.
  area='田径场 · 东侧旗台'

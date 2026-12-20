@@ -22,7 +22,7 @@ try{
  for(const t of [-1,1]){
   const z=fz+t*8.27
   const [x,y,,step]=travel(fx-45,z,-.06,0,94)
-  test(x<fx-50.5&&abs(y+1.956-stageRise)<.01&&step<.12,'登台'+t)
+  test(x<fx-50.5&&abs(y-fieldBed-.044-stageRise)<.01&&step<.12,'登台'+t)
   const [,,end]=travel(fx-49,z,0,-.06*t,138)
   test(abs(end-fz)<.08,'台面'+t)
   const [exit]=travel(fx-49,z,.06,0,72)
@@ -49,9 +49,15 @@ try{
    test(Math.hypot(u-x-dx*n,v-z-dz*n)<.05,['通道',x,z,u,v])
  }
  go(11)
+ test(abs((walkY(fx,fz)+2-.073)*siteScale+1)<1e-6,'草坪下降一米')
+ test(abs((walkY(fx+42,fz)+2-.065)*siteScale+1)<1e-6,'跑道下降一米')
+ for(const r of fieldRamps)for(let d=0;d<=rampFoot;d+=.25){
+  const [x,y,z]=rampAt(r,d)
+  test(abs(walkY(x,z)-y-.004)<.001,[r.name,'坡面高度',d])
+ }
  for(let r of fieldRamps){
    for(let lane of [-2.45,-1.9,0,1.9,2.45])for(let j of [-1,1]){
-   let path=[-5,0,bend,bend+leg,bend+leg+3].map(d=>rampAt(r,d,lane))
+   let path=[-5,0,rampStart,rampGate,rampFoot,rampFoot+3].map(d=>rampAt(r,d,lane))
    if(j>0)path.reverse()
    for(let i=1;i<path.length;i++){
     let [a,,b]=path[i-1],[c,,e]=path[i]

@@ -441,8 +441,8 @@ function walkY(x,z){
  }
  if(isFieldGround(x,z)){
  const dx=fx-46.62-x,side=abs(z-fz)
- if(side<=9.2&&dx>=0&&dx<4.79)return -1.956+stageRise
- if(abs(side-8.27)<.79&&dx<0&&dx>=-1.1)return -1.956+stageRise*(stageSteps-Math.ceil(-dx/stageTread))/stageSteps
+ if(side<=9.2&&dx>=0&&dx<4.79)return fieldBed+.044+stageRise
+ if(abs(side-8.27)<.79&&dx<0&&dx>=-1.1)return fieldBed+.044+stageRise*(stageSteps-Math.ceil(-dx/stageTread))/stageSteps
  let r=Math.hypot(x-fx,max(0,abs(z-fz)-42.18))
  return fieldLevel(x,z)+(r<=36.5?.073:r<46.7?.065:.044)
  }
@@ -595,7 +595,7 @@ ctx.closePath();ctx.fillStyle='#858b88';ctx.fill()
 for(let x of timeBeds)draw(x,-205,17.5,10,'#739356')
 for(let r of fieldRamps){
  ctx.beginPath();ctx.strokeStyle='#fff7d6';ctx.lineWidth=6
- for(let d of [0,bend,bend+leg]){let [x,,z]=rampAt(r,d);ctx.lineTo(x,z)}
+ for(let d of [0,rampStart,rampGate,rampFoot]){let [x,,z]=rampAt(r,d);ctx.lineTo(x,z)}
  ctx.stroke()
 }
 draw(-139.3,-330,10.8,162,'#858b88')
