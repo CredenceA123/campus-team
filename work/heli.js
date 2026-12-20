@@ -382,65 +382,209 @@ function flyHeli(dt,dx,dz){
  if(p.distanceTo(sun.target.position)>34)light()
  dirty=true
 }
+// 共享的体积烟雾与火焰光晕程序贴图（全局仅生成一次）
+const smokeCloudTex=(()=>{
+ const c=document.createElement('canvas');c.width=c.height=128
+ const g=c.getContext('2d')
+ const lobes=[[64,64,46,.95],[42,58,34,.75],[86,60,32,.72],[58,40,30,.68],[74,82,30,.66],[48,80,26,.55],[82,44,24,.5]]
+ for(const [x,y,r,a] of lobes){
+  const f=g.createRadialGradient(x,y,r*.12,x,y,r)
+  f.addColorStop(0,`rgba(255,255,255,${a})`)
+  f.addColorStop(.52,`rgba(255,255,255,${a*.55})`)
+  f.addColorStop(1,'rgba(255,255,255,0)')
+  g.fillStyle=f;g.fillRect(0,0,128,128)
+ }
+ const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;return t
+})()
+const flameGlowTex=(()=>{
+ const c=document.createElement('canvas');c.width=c.height=128
+ const g=c.getContext('2d')
+ const f=g.createRadialGradient(64,64,4,64,64,62)
+ f.addColorStop(0,'rgba(255,255,235,1)')
+ f.addColorStop(.26,'rgba(255,210,95,.95)')
+ f.addColorStop(.58,'rgba(255,98,20,.68)')
+ f.addColorStop(.84,'rgba(210,36,8,.22)')
+ f.addColorStop(1,'rgba(120,10,0,0)')
+ g.fillStyle=f;g.fillRect(0,0,128,128)
+ const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;return t
+})()
+const expRingGeo=new T.TorusGeometry(1,.14,8,32)
+const expSoftCurve=(()=>{
+ const n=1024,arr=new Float32Array(n)
+ for(let i=0;i<n;i++){const x=i*2/(n-1)-1;arr[i]=Math.tanh(x*2.4)}
+ return arr
+})()
+
 function playExplosionSound(){
  try{
   const ac=getHeliAC();if(!ac)return
-  const now=ac.currentTime
-  const osc=ac.createOscillator(),g1=ac.createGain()
-  osc.type='sawtooth';osc.frequency.setValueAtTime(118,now);osc.frequency.exponentialRampToValueAtTime(24,now+.55)
-  g1.gain.setValueAtTime(.22,now);g1.gain.exponentialRampToValueAtTime(.001,now+.72)
-  osc.connect(g1);g1.connect(ac.destination);osc.start(now);osc.stop(now+.75)
-  const buf=ac.createBuffer(1,Math.floor(ac.sampleRate*.75),ac.sampleRate),ch=buf.getChannelData(0)
-  for(let i=0;i<ch.length;i++)ch[i]=(Math.random()*2-1)*Math.exp(-i/(ac.sampleRate*.22))
-  const noise=ac.createBufferSource();noise.buffer=buf
-  const lp=ac.createBiquadFilter();lp.type='lowpass';lp.frequency.setValueAtTime(920,now)
-  const g2=ac.createGain();g2.gain.setValueAtTime(.28,now);g2.gain.exponentialRampToValueAtTime(.001,now+.75)
-  noise.connect(lp);lp.connect(g2);g2.connect(ac.destination);noise.start(now)
+  const sr=ac.sampleRate,now=ac.currentTime
+
+  // 主总线：软削波饱和器增强低频冲击力，避免数字破音
+  const shaper=ac.createWaveShaper();shaper.curve=expSoftCurve;shaper.oversample='2x'
+  const master=ac.createGain();master.gain.setValueAtTime(.88,now)
+  shaper.connect(master);master.connect(ac.destination)
+
+  // 1. 超音速爆轰脆响（0..0.09s）
+  const crackBuf=ac.createBuffer(1,Math.floor(sr*.12),sr),cc=crackBuf.getChannelData(0)
+  for(let i=0;i<cc.length;i++)cc[i]=(Math.random()*2-1)*Math.exp(-i/(sr*.022))
+  const crack=ac.createBufferSource();crack.buffer=crackBuf
+  const crackBp=ac.createBiquadFilter();crackBp.type='bandpass';crackBp.Q.value=.9
+  crackBp.frequency.setValueAtTime(1500,now);crackBp.frequency.exponentialRampToValueAtTime(340,now+.09)
+  const crackGain=ac.createGain();crackGain.gain.setValueAtTime(1.15,now);crackGain.gain.exponentialRampToValueAtTime(.001,now+.11)
+  crack.connect(crackBp);crackBp.connect(crackGain);crackGain.connect(shaper);crack.start(now)
+
+  const snap=ac.createOscillator(),snapGain=ac.createGain()
+  snap.type='sawtooth';snap.frequency.setValueAtTime(380,now);snap.frequency.exponentialRampToValueAtTime(48,now+.055)
+  snapGain.gain.setValueAtTime(.55,now);snapGain.gain.exponentialRampToValueAtTime(.001,now+.07)
+  snap.connect(snapGain);snapGain.connect(shaper);snap.start(now);snap.stop(now+.08)
+
+  // 2. 胸口共振级超低音冲击波（0..1.05s）
+  for(const [type,f0,f1,amp,dur] of [['sine',96,22,.95,1.05],['triangle',78,19,.55,.85]]){
+   const sub=ac.createOscillator(),sg=ac.createGain()
+   sub.type=type;sub.frequency.setValueAtTime(f0,now);sub.frequency.exponentialRampToValueAtTime(f1,now+dur*.82)
+   sg.gain.setValueAtTime(amp,now);sg.gain.exponentialRampToValueAtTime(.001,now+dur)
+   sub.connect(sg);sg.connect(shaper);sub.start(now);sub.stop(now+dur+.05)
+  }
+
+  // 3. 双阶段宽频爆炸 + 燃油二次轰燃咆哮（0..2.1s）
+  const roarLen=Math.floor(sr*2.2),roarBuf=ac.createBuffer(1,roarLen,sr),rc=roarBuf.getChannelData(0)
+  let b0=0,b1=0
+  for(let i=0;i<roarLen;i++){
+   const t=i/sr,w=Math.random()*2-1
+   b0=(b0+.08*w)/1.08;b1=(b1+.02*w)/1.02
+   const env=Math.exp(-t/.52)+.72*Math.exp(-Math.pow((t-.14)/.11,2))
+   rc[i]=(w*.32+b0*1.45+b1*2.4)*env
+  }
+  const roar=ac.createBufferSource();roar.buffer=roarBuf
+  const roarLp=ac.createBiquadFilter();roarLp.type='lowpass'
+  roarLp.frequency.setValueAtTime(3600,now)
+  roarLp.frequency.exponentialRampToValueAtTime(620,now+.42)
+  roarLp.frequency.exponentialRampToValueAtTime(140,now+2.1)
+  const roarGain=ac.createGain();roarGain.gain.setValueAtTime(.95,now);roarGain.gain.exponentialRampToValueAtTime(.001,now+2.15)
+  roar.connect(roarLp);roarLp.connect(roarGain);roarGain.connect(shaper);roar.start(now)
+
+  // 4. 燃爆碎屑噼啪声 + 室外建筑群回声尾音（0.1..2.6s）
+  const crLen=Math.floor(sr*2.3),crBuf=ac.createBuffer(1,crLen,sr),kc=crBuf.getChannelData(0)
+  for(let i=0;i<crLen;i++){
+   const t=i/sr
+   if(Math.random()<(.018*Math.exp(-t/1.15))){
+    const burst=(Math.random()>.5?1:-1)*(.4+Math.random()*.6)*Math.exp(-t/1.5)
+    for(let k=0;k<48&&i+k<crLen;k++)kc[i+k]+=burst*Math.exp(-k/11)
+   }
+  }
+  const crSrc=ac.createBufferSource();crSrc.buffer=crBuf
+  const crBp=ac.createBiquadFilter();crBp.type='bandpass';crBp.frequency.value=2200;crBp.Q.value=.7
+  const crGain=ac.createGain();crGain.gain.setValueAtTime(.42,now+.08);crGain.gain.exponentialRampToValueAtTime(.001,now+2.3)
+  crSrc.connect(crBp);crBp.connect(crGain);crGain.connect(master);crSrc.start(now+.08)
+
+  for(const [dTime,fb] of [[.18,.34],[.36,.2]]){
+   const delay=ac.createDelay(.6);delay.delayTime.value=dTime
+   const elp=ac.createBiquadFilter();elp.type='lowpass';elp.frequency.value=360
+   const eg=ac.createGain();eg.gain.value=fb
+   roarGain.connect(delay);delay.connect(elp);elp.connect(eg);eg.connect(master)
+  }
  }catch{}
 }
 function spawnExplosion(cx0,cy0,cz0){
  const group=new T.Group();group.position.set(cx0,cy0,cz0);land.add(group)
  const mats=[]
  const mkMat=(type,opts)=>{const m=new type(opts);mats.push(m);return m}
- // 1. 白炽闪光核 & 火球
- const coreMat=mkMat(T.MeshBasicMaterial,{color:0xfff6c2,transparent:true,opacity:1,depthWrite:false})
- const core=new T.Mesh(ball,coreMat);core.scale.setScalar(.7);group.add(core)
- const fireMat=mkMat(T.MeshBasicMaterial,{color:0xff6a1a,transparent:true,opacity:.95,depthWrite:false})
- const fire=new T.Mesh(ball,fireMat);fire.scale.setScalar(.9);group.add(fire)
- // 2. 冲击波火环
- const ringMat=mkMat(T.MeshBasicMaterial,{color:0xffc857,transparent:true,opacity:.9,depthWrite:false,side:T.DoubleSide})
- const ringMesh=new T.Mesh(new T.TorusGeometry(1,.14,8,28),ringMat)
- ringMesh.rotation.x=pi/2;group.add(ringMesh)
- // 3. 瞬态点光源闪光
- const flash=new T.PointLight(0xff8a2b,22,42)
- group.add(flash)
- // 4. 22 块飞溅碎片（机身、旋翼、火花）
- const debris=[],dColors=[0x2b3a4a,0xe04f2e,0xf2b632,0x1f252c,0xff7a1a]
- for(let i=0;i<22;i++){
-  const isEmber=i>15
-  const dm=mkMat(T.MeshBasicMaterial,{color:isEmber?0xff9d2e:dColors[i%4],transparent:true,opacity:1})
-  const mesh=new T.Mesh(isEmber?ball:cube,dm)
-  if(isEmber)mesh.scale.setScalar(.12+rand()*.14)
-  else mesh.scale.set(.18+rand()*.48,.08+rand()*.18,.22+rand()*.64)
-  const a=rand()*tau,spd=4+rand()*11,vy0=3+rand()*10
-  group.add(mesh)
-  debris.push({mesh,dm,vx:cos(a)*spd,vy:vy0,vz:sin(a)*spd,rx:(rand()-.5)*14,ry:(rand()-.5)*14,rz:(rand()-.5)*14})
+
+ // 1. 白炽闪光核 + 12 团翻滚的加法混合内部火球
+ const coreMat=mkMat(T.MeshBasicMaterial,{color:0xfff9d6,transparent:true,opacity:1,depthWrite:false,blending:T.AdditiveBlending})
+ const core=new T.Mesh(ball,coreMat);core.scale.setScalar(.75);group.add(core)
+ const fireballs=[]
+ for(let i=0;i<12;i++){
+  const fm=mkMat(T.SpriteMaterial,{map:flameGlowTex,color:i<4?0xfff1a8:i<8?0xff8c24:0xff4410,transparent:true,opacity:.95,depthWrite:false,blending:T.AdditiveBlending})
+  const sp=new T.Sprite(fm)
+  const a=rand()*tau,r=rand()*.9
+  sp.position.set(cos(a)*r,(rand()-.2)*.8,sin(a)*r)
+  const base=1.4+rand()*1.6;sp.scale.set(base,base,1)
+  fm.rotation=rand()*tau
+  group.add(sp)
+  fireballs.push({sp,fm,vx:cos(a)*(1.8+rand()*3.8),vy:1.2+rand()*3.2,vz:sin(a)*(1.8+rand()*3.8),base,spin:(rand()-.5)*4})
  }
- // 5. 16 团滚滚浓烟与火云
+
+ // 2. 双层冲击波环（炽热火环 + 水汽冷凝环）
+ const ringMat=mkMat(T.MeshBasicMaterial,{color:0xffcb5c,transparent:true,opacity:.92,depthWrite:false,side:T.DoubleSide,blending:T.AdditiveBlending})
+ const ringMesh=new T.Mesh(expRingGeo,ringMat);ringMesh.rotation.x=pi/2;group.add(ringMesh)
+ const vaporMat=mkMat(T.MeshBasicMaterial,{color:0xe8ecee,transparent:true,opacity:.48,depthWrite:false,side:T.DoubleSide})
+ const vaporRing=new T.Mesh(expRingGeo,vaporMat);vaporRing.rotation.x=pi/2;group.add(vaporRing)
+
+ // 3. 强光闪烁点光源
+ const flash=new T.PointLight(0xff7b22,32,65);group.add(flash)
+
+ // 4. 56 个四散飞溅碎片（30 块带活火苗的残骸 + 26 颗高速火星）
+ const debris=[],dColors=[0x263240,0xe04f2e,0xf2b632,0x1d2329]
+ for(let i=0;i<56;i++){
+  const isEmber=i>=30
+  if(isEmber){
+   const dm=mkMat(T.SpriteMaterial,{map:flameGlowTex,color:i%2?0xffe066:0xff7718,transparent:true,opacity:1,depthWrite:false,blending:T.AdditiveBlending})
+   const mesh=new T.Sprite(dm)
+   const sc=.24+rand()*.32;mesh.scale.set(sc,sc,1)
+   const a=rand()*tau,elev=(rand()-.18)*1.35,spd=12+rand()*16
+   const hSpd=cos(elev)*spd
+   group.add(mesh)
+   debris.push({mesh,dm,flame:null,flameMat:null,isEmber:true,vx:cos(a)*hSpd,vy:sin(elev)*spd+2.5,vz:sin(a)*hSpd,rx:0,ry:0,rz:0,trailCd:rand()*.04,burning:1,baseFlame:sc})
+  }else{
+   const dm=mkMat(T.MeshBasicMaterial,{color:dColors[i%4],transparent:true,opacity:1})
+   const mesh=new T.Mesh(cube,dm)
+   if(i<6)mesh.scale.set(.16,.04,1.1+rand()*.7) // 旋翼桨叶残片
+   else if(i<12)mesh.scale.set(.08,.08,.75+rand()*.55) // 滑橇/支架管
+   else mesh.scale.set(.22+rand()*.45,.08+rand()*.16,.24+rand()*.58) // 机身/蒙皮碎片
+   // 为每块飞溅残骸挂上实时燃烧跳动的火焰精灵
+   const flameMat=mkMat(T.SpriteMaterial,{map:flameGlowTex,color:i%3?0xff7b1c:0xffc13b,transparent:true,opacity:.95,depthWrite:false,blending:T.AdditiveBlending})
+   const flame=new T.Sprite(flameMat)
+   const baseFlame=.75+rand()*.65
+   flame.scale.set(baseFlame/mesh.scale.x,baseFlame/mesh.scale.y,1)
+   mesh.add(flame)
+   const a=rand()*tau,elev=(rand()-.12)*1.2,spd=6+rand()*15
+   const hSpd=cos(elev)*spd
+   group.add(mesh)
+   debris.push({mesh,dm,flame,flameMat,isEmber:false,vx:cos(a)*hSpd,vy:sin(elev)*spd+3.2,vz:sin(a)*hSpd,rx:(rand()-.5)*16,ry:(rand()-.5)*16,rz:(rand()-.5)*16,trailCd:rand()*.05,burning:1,baseFlame,sx:mesh.scale.x,sy:mesh.scale.y,phase:rand()*tau})
+  }
+ }
+
+ // 5. 40 团细化体积感烟云（热焰蘑菇云 + 黑色冲击烟环 + 灰白余烟）
  const smokes=[]
- for(let i=0;i<16;i++){
-  const hot=i<6
-  const sm=mkMat(T.MeshBasicMaterial,{color:hot?0xff5e1a:0x343436,transparent:true,opacity:hot?.85:.68,depthWrite:false})
-  const mesh=new T.Mesh(ball,sm)
-  const a=rand()*tau,rad=rand()*1.4
-  mesh.position.set(cos(a)*rad,rand()*.9,sin(a)*rad)
-  const baseScale=.55+rand()*.65;mesh.scale.setScalar(baseScale)
-  group.add(mesh)
-  smokes.push({mesh,sm,vx:cos(a)*(1.2+rand()*2.4),vy:2.2+rand()*3.8,vz:sin(a)*(1.2+rand()*2.4),baseScale,hot})
+ for(let i=0;i<40;i++){
+  const role=i<12?'hot':i<26?'ring':'ash'
+  const initCol=role==='hot'?0xff6b1a:role==='ring'?0x2a2726:0x5b5d61
+  const sm=mkMat(T.SpriteMaterial,{map:smokeCloudTex,color:initCol,transparent:true,opacity:role==='hot'?.88:role==='ring'?.82:.64,depthWrite:false})
+  const sp=new T.Sprite(sm)
+  const a=rand()*tau,rad=role==='ring'?(1+rand()*1.8):rand()*1.35
+  sp.position.set(cos(a)*rad,role==='hot'?(rand()*1.3):role==='ring'?(rand()-.3)*.8:rand()*1.6,sin(a)*rad)
+  const baseScale=role==='hot'?(1.3+rand()*1.2):role==='ring'?(1.5+rand()*1.4):(1.8+rand()*1.7)
+  sp.scale.set(baseScale,baseScale,1)
+  sm.rotation=rand()*tau
+  group.add(sp)
+  const hVel=role==='ring'?(4.2+rand()*4.8):role==='hot'?(1.1+rand()*2.4):(1.6+rand()*3.0)
+  const vVel=role==='hot'?(4.0+rand()*4.2):role==='ring'?(1.0+rand()*2.2):(2.4+rand()*3.6)
+  smokes.push({sp,sm,role,vx:cos(a)*hVel,vy:vVel,vz:sin(a)*hVel,baseScale,spin:(rand()-.5)*(role==='hot'?1.4:.75)})
  }
- activeExplosions.push({group,mats,core,coreMat,fire,fireMat,ringMesh,ringMat,flash,debris,smokes,age:0,life:2.35,cx:cx0,cy:cy0,cz:cz0})
- shakeTime=.58;shakeAmp=.72
+
+ // 6. 火焰与浓烟拖尾对象池（96 个精灵，随燃烧残骸飞溅不断吐出火烟带）
+ const trailPool=[]
+ for(let i=0;i<96;i++){
+  const tm=mkMat(T.SpriteMaterial,{map:smokeCloudTex,color:0xff7f24,transparent:true,opacity:0,depthWrite:false})
+  const sp=new T.Sprite(tm);sp.visible=false;group.add(sp)
+  trailPool.push({sp,tm,active:false,age:0,life:.65,vy:0,baseScale:.55,hot:true})
+ }
+
+ activeExplosions.push({group,mats,core,coreMat,fireballs,ringMesh,ringMat,vaporRing,vaporMat,flash,debris,smokes,trailPool,trailIdx:0,age:0,life:3.5,cx:cx0,cy:cy0,cz:cz0})
+ shakeTime=.78;shakeAmp=.92
  playExplosionSound()
+}
+function emitTrail(ex,x,y,z,hot,scale){
+ const tr=ex.trailPool[ex.trailIdx]
+ ex.trailIdx=(ex.trailIdx+1)%ex.trailPool.length
+ tr.active=true;tr.age=0;tr.life=hot?(.48+rand()*.28):(.55+rand()*.35)
+ tr.hot=hot;tr.vy=.9+rand()*1.4;tr.baseScale=scale
+ tr.sp.visible=true;tr.sp.position.set(x,y,z);tr.sp.scale.set(scale,scale,1)
+ tr.tm.rotation=rand()*tau
+ tr.tm.color.setHex(hot?0xff8c28:0x363434)
+ tr.tm.opacity=hot?.78:.52
 }
 function heliExplode(){
  if(!flying&&!heliOut){$('help').textContent='当前没有可引爆的直升机（先按 F 召唤）';return}
@@ -492,34 +636,93 @@ function heliTick(dt){
    for(const m of ex.mats)m.dispose?.()
    activeExplosions.splice(i,1);dirty=true;continue
   }
-  const f1=min(1,ex.age/.45)
-  ex.core.scale.setScalar(.7+f1*3.8)
-  ex.coreMat.opacity=max(0,1-ex.age/.36)
-  ex.fire.scale.setScalar(.9+min(1,ex.age/.65)*5.6)
-  ex.fireMat.opacity=max(0,.95-ex.age/.75)
-  ex.ringMesh.scale.setScalar(1+min(1,ex.age/.6)*8.2)
-  ex.ringMat.opacity=max(0,.9-ex.age/.62)
-  ex.flash.intensity=max(0,22*(1-ex.age/.42))
+  const f1=min(1,ex.age/.38)
+  ex.core.scale.setScalar(.75+f1*4.4)
+  ex.coreMat.opacity=max(0,1-ex.age/.32)
+  for(const fb of ex.fireballs){
+   fb.sp.position.x+=fb.vx*dt;fb.sp.position.y+=fb.vy*dt;fb.sp.position.z+=fb.vz*dt
+   fb.vx*=.93;fb.vy*=.95;fb.vz*=.93
+   fb.fm.rotation+=fb.spin*dt
+   const sc=fb.base*(1+min(1,ex.age/.65)*2.4)
+   fb.sp.scale.set(sc,sc,1)
+   fb.fm.opacity=max(0,.95-ex.age/.88)
+  }
+  ex.ringMesh.scale.setScalar(1+min(1,ex.age/.58)*10.5)
+  ex.ringMat.opacity=max(0,.92-ex.age/.6)
+  ex.vaporRing.scale.setScalar(1+min(1,ex.age/.72)*13.2)
+  ex.vaporMat.opacity=max(0,.48-ex.age/.74)
+  ex.flash.intensity=max(0,32*(1-ex.age/.48))
+
   for(const d of ex.debris){
    d.vy-=15*dt
    d.mesh.position.x+=d.vx*dt;d.mesh.position.y+=d.vy*dt;d.mesh.position.z+=d.vz*dt
    const gy=walkY(ex.cx+d.mesh.position.x,ex.cz+d.mesh.position.z)-ex.cy
-   if(d.mesh.position.y<gy+.08){d.mesh.position.y=gy+.08;d.vy=abs(d.vy)*.32;d.vx*=.68;d.vz*=.68}
-   d.mesh.rotation.x+=d.rx*dt;d.mesh.rotation.y+=d.ry*dt;d.mesh.rotation.z+=d.rz*dt
-   d.dm.opacity=max(0,1-max(0,(t-.65)/.35))
+   if(d.mesh.position.y<gy+.08){d.mesh.position.y=gy+.08;d.vy=abs(d.vy)*.32;d.vx*=.7;d.vz*=.7}
+   if(d.isEmber){
+    d.dm.opacity=max(0,1-max(0,(t-.35)/.45))
+   }else{
+    d.mesh.rotation.x+=d.rx*dt;d.mesh.rotation.y+=d.ry*dt;d.mesh.rotation.z+=d.rz*dt
+    d.dm.opacity=max(0,1-max(0,(t-.72)/.28))
+    // 活火焰剧烈闪烁并随时间衰减
+    const flick=.82+.34*sin(ex.age*26+d.phase)+.18*sin(ex.age*43+d.phase*2)
+    const burnFade=max(0,1-max(0,(t-.18)/.62))
+    const fs=d.baseFlame*flick*(.55+.45*burnFade)
+    d.flame.scale.set(fs/d.sx,fs/d.sy,1)
+    d.flameMat.opacity=burnFade*.95
+    d.flameMat.rotation+=dt*9
+   }
+   // 飞行中持续吐出火焰与浓烟拖尾
+   d.trailCd-=dt
+   if(d.trailCd<=0&&t<.78){
+    const spdSq=d.vx*d.vx+d.vy*d.vy+d.vz*d.vz
+    if(d.isEmber){
+     if(spdSq>12)emitTrail(ex,d.mesh.position.x,d.mesh.position.y,d.mesh.position.z,true,.34)
+     d.trailCd=.055+rand()*.045
+    }else if(t<.68){
+     emitTrail(ex,d.mesh.position.x,d.mesh.position.y,d.mesh.position.z,t<.42,.62+rand()*.32)
+     d.trailCd=.048+rand()*.035
+    }
+   }
+  }
+  for(const tr of ex.trailPool){
+   if(!tr.active)continue
+   tr.age+=dt;const u=tr.age/tr.life
+   if(u>=1){tr.active=false;tr.sp.visible=false;continue}
+   tr.sp.position.y+=tr.vy*dt
+   const sc=tr.baseScale*(1+u*2.1)
+   tr.sp.scale.set(sc,sc,1)
+   if(tr.hot){
+    tr.tm.color.setRGB(1-.78*min(1,u*1.7),max(.19,.56-.42*u*1.8),max(.18,.16+.04*u))
+    tr.tm.opacity=(1-u)*.76
+   }else{
+    tr.tm.opacity=(1-u)*.5
+   }
   }
   for(const s of ex.smokes){
-   s.mesh.position.x+=s.vx*dt;s.mesh.position.y+=s.vy*dt;s.mesh.position.z+=s.vz*dt
-   s.vx*=.98;s.vz*=.98
-   s.mesh.scale.setScalar(s.baseScale*(1+t*2.8))
-   s.sm.opacity=max(0,(s.hot?.85:.68)*(1-max(0,(t-(s.hot?.15:.25))/(s.hot?.55:.75))))
+   s.sp.position.x+=s.vx*dt;s.sp.position.y+=s.vy*dt;s.sp.position.z+=s.vz*dt
+   s.vx*=s.role==='ring'?.94:.97;s.vz*=s.role==='ring'?.94:.97;s.vy*=.985
+   s.sm.rotation+=s.spin*dt
+   const sc=s.baseScale*(1+t*(s.role==='ring'?2.8:s.role==='hot'?3.1:2.6))
+   s.sp.scale.set(sc,sc,1)
+   if(s.role==='hot'){
+    // 热烟从烈焰橙平滑过渡到焦黑浓烟再到深灰散去
+    const cMix=min(1,t*2.4)
+    s.sm.color.setRGB(1-.8*cMix,.42-.24*cMix,.1+.08*cMix)
+    s.sm.opacity=max(0,.88*(1-max(0,(t-.18)/.76)))
+   }else if(s.role==='ring'){
+    const gMix=min(1,t*1.2)
+    s.sm.color.setRGB(.16+.18*gMix,.15+.19*gMix,.15+.2*gMix)
+    s.sm.opacity=max(0,.82*(1-max(0,(t-.16)/.78)))
+   }else{
+    s.sm.opacity=max(0,.64*(1-max(0,(t-.24)/.76)))
+   }
   }
   dirty=true
  }
 }
 function heliCamShake(pos){
  if(shakeTime<=0)return
- const s=shakeAmp*(shakeTime/.58)
+ const s=shakeAmp*(shakeTime/.78)
  pos.x+=(rand()-.5)*s;pos.y+=(rand()-.5)*s;pos.z+=(rand()-.5)*s
 }
 $('heliBtn').onclick=e=>{e.currentTarget.blur();heliToggle()}
