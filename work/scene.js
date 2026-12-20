@@ -1875,7 +1875,7 @@ function outline(x,z,w,d,y=.086,c=white){for(let s of [-1,1]){ground(x+s*w/2,z,.
    block(x,z,span,.64)
    B(fx+s*40.67,(h+.36)/2,z,.17,h+.36,.64,white)
   }
-  B(fx+s*51.41,1.16,fz+t*74,.18,2.32,26,white)
+  B(fx+s*51.59,1.16,fz+t*74,.18,2.32,26,white)
  }
 
  area='田径场 · 主席台'
