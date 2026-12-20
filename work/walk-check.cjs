@@ -22,7 +22,7 @@ try{
  for(const t of [-1,1]){
   const z=fz+t*8.27
   const [x,y,,step]=travel(fx-45,z,-.06,0,94)
-  test(x<fx-50.5&&abs(y+1.956-stageRise)<.01&&step<.12,'登台'+t)
+  test(x<fx-50.5&&abs(y-fieldBed-.044-stageRise)<.01&&step<.12,'登台'+t)
   const [,,end]=travel(fx-49,z,0,-.06*t,138)
   test(abs(end-fz)<.08,'台面'+t)
   const [exit]=travel(fx-49,z,.06,0,72)
@@ -49,37 +49,53 @@ try{
    test(Math.hypot(u-x-dx*n,v-z-dz*n)<.05,['通道',x,z,u,v])
  }
  go(11)
- for(let r of fieldRamps){
-   for(let lane of [-2.45,-1.9,0,1.9,2.45])for(let j of [-1,1]){
-   let path=[-5,0,bend,bend+leg,bend+leg+3].map(d=>rampAt(r,d,lane))
+ test(abs((walkY(fx,fz)+2-.073)*siteScale+1)<1e-6,'草坪下降一米')
+ test(abs((walkY(fx+42,fz)+2-.065)*siteScale+1)<1e-6,'跑道下降一米')
+ for(let i=0;i<3;i++)test(abs((gateBarY(i)-(2.08+.235*i))*siteScale-4)<1e-6,'横杆上移四米 '+i)
+ for(const r of fieldExits){
+  const P=r.point
+  // Check every tread, both landings and the surface outside the gate.
+  const level=(x,z,k)=>test(abs(walkY(...P(x,z))-(fieldBed+.044+k*stepRise))<.001,[r.name,'台阶',k])
+  for(let i=0;i<lowerSteps;i++)level(stairFoot+(gateInner-stairFoot)*(i+.5)/lowerSteps,72,i+1)
+  level(gateCentre,72,lowerSteps)
+  for(let i=0;i<upperSteps;i++)level(gateCentre,turnZ+(gateZ-turnZ)*(i+.5)/upperSteps,lowerSteps+i+1)
+  level(gateCentre,gateZ+.5,lowerSteps+upperSteps)
+  for(const lane of [-2.45,-1.9,0,1.9,2.45])for(const j of [-1,1]){
+   const x=gateCentre+lane,z=72.78+lane*.8
+   const path=[P(44+lane,99),P(44+lane,92),P(x,gateZ+2),P(x,gateZ),P(x,turnZ),P(x,z),P(stairFoot,z),P(35,z)]
    if(j>0)path.reverse()
    for(let i=1;i<path.length;i++){
-    let [a,,b]=path[i-1],[c,,e]=path[i]
-    let [x,y,z,h]=travel(a,b,(c-a)/80,(e-b)/80,80)
-    test(Math.hypot(x-c,z-e)<.05&&h<.09,[r.name,lane,j,i,x,z,h])
+    const [a,b]=path[i-1],[c,e]=path[i],n=Math.ceil(Math.hypot(c-a,e-b)/.07)
+    const [u,y,v,h]=travel(a,b,(c-a)/n,(e-b)/n,n)
+    test(Math.hypot(u-c,v-e)<.05&&h<.09,[r.name,lane,j,i,u,v,h])
    }
    stats.ramps++
+  }
+  for(const side of [-1,1]){
+   for(const d of [turnZ+.65,gateZ-2,gateZ]){
+    const [xx]=travel(...P(gateCentre,d),r.s*side*.08,0,50)
+    test(abs(xx-fx-r.s*gateCentre)>2.4&&abs(xx-fx-r.s*gateCentre)<2.98,[r.name,'门柱及扶手',d,side,xx])
    }
-   for(let direction of [-1,1]){let [x,y,z]=travel(r.x,(r.z0+r.z1)/2,.68*direction,0,10);test(abs(x-r.x)<3,r.name+' 侧栏')}
-   for(let side of [-1,1]){
-    for(let dist of [0,3,9,13,16]){
-     const z=r.z0-dist*r.t
-     const [xx]=travel(r.x,z,.08*side,0,50)
-     test(abs(xx-r.x)>2.4&&abs(xx-r.x)<2.7,[r.name,'贴边',dist,side,xx])
-    }
-    const [xx]=travel(r.x,r.z0+1.1*r.t,.08*side,0,55)
-    if(r.s===1&&r.t===1&&side===-1){test(abs(xx-(-160.75+5.75/2+.36*humanScale))<.1,'校训石底座');test(travel(r.x,r.z0+2.5,-.08,0,55)[0]<r.x-4.3,'绕开校训石')}else test(abs(xx-r.x)>4.3,[r.name,'门外横穿',xx])
-   }
-   let [u]=travel(r.x,fz+62*r.t,-r.s*.2,0,30)
-   test(abs(u-fx-38*r.s)<.01,[r.name,'通往跑道',u])
+   const [xx]=travel(r.x,r.z0+1.1*r.t,.08*side,0,55)
+   test(abs(xx-r.x)>4.3,[r.name,'门外横穿',xx])
+   const [,,zz]=travel(...P(44,72),0,r.t*side*.08,65)
+   test(abs(zz-fz)>straightEnd&&abs(zz-fz)<turnZ,[r.name,'下段侧墙',zz])
+  }
+  const [u]=travel(r.x,fz+62*r.t,-r.s*.2,0,30)
+  test(abs(u-fx-38*r.s)<.01,[r.name,'通往跑道',u])
+  test(hit(...P(50.35,straightEnd+1.28)),r.name+' 灯杆')
  }
+ test(hit(stoneX,stoneZ)&&!hit(-160.75,-234.9),'校训石新旧底座')
+ test(travel(stoneX,stoneZ+3,0,-.08,60)[2]>stoneZ+.6,'校训石正面')
+ test(travel(stoneX,stoneZ+2,.08,0,70)[0]>stoneX+5.4,'绕开校训石')
  test(travel(-136,-100,-.68,0,20)[0]>-141,'篮球场围网')
  test(travel(-136,-132,-.68,0,20)[0]<-146,'篮球场入口')
  test(travel(-221,-205,-.68,0,42)[0]>-228.5,'池壁')
  test(travel(px+5,pz,-.125,0,40)[1]>2.86,'亭台石阶')
- for(let id of [4,5,6]){
+ for(let id of [4,5,6,8])for(let descending of [false,true]){
   let route=gardenPaths[id][1].slice().reverse()
   if(id===4)route.push([px+3.8,pz],[px,pz])
+  if(descending)route.reverse()
   let [u,v]=route[0];actor.position.set(u,walkY(u,v),v);yaw=0
   let bad=null
   for(let [x,z] of route){
@@ -153,7 +169,7 @@ for(let r of roads9) {
  test(worst<.04,'沥青路中心通行')
 }
 result.movement=contactTests
-for(let i of [4,5,6]){
+for(let i of [4,5,6,8]){
  let maxDelta=0
  let pts=gardenPaths[i][1],last=0
  for(let j=1;j<pts.length;j++){
@@ -197,6 +213,10 @@ for(let i of [4,5,6]){
  test(Array.from({length:117},(_,i)=>{let z=-256+.2*i;return !hit(74.6,z)&&abs(walkY(74.6,z)-walkY(74.6,z+.2))<.24}).every(Boolean),'允升堂上楼')
  test(gardenPaths[2][1].every(([x,z])=>walkY(x,z)>hill(x,z)&&!hit(x,z)),'小绵山西步道')
  test(gardenPaths[0][1].slice(0,10).every(([x,z])=>!hit(x,z)),'西入口')
+ test(hit(sxGarden,szGarden)&&hit(eastX,eastZ),'两处石像')
+ test(travel(44,-257,.125,0,244)[0]>74,'北面接路')
+ test(travel(62,-218,.125,0,100)[0]>74,'南面接路')
+ test(travel(70,-257,0,.125,312)[2]>-219,'食堂外墙人行道')
  home();return stats
  })
  console.log(JSON.stringify(report))
@@ -213,5 +233,3 @@ for(let i of [4,5,6]){
  console.log('browser errors',errs);assert.equal(errs.length,0);assert.equal(report.errors.length,0)
 }finally{await browser.close()}
 })().catch(e=>{console.log(e);process.exit(1)})
-
-
