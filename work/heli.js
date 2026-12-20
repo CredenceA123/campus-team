@@ -137,27 +137,64 @@ function buildHeli(label){
  return g
 }
 
+// 独立的真实 3D 障碍索引（不包含任何无限高 2D blocks，彻底消除建筑上方空气墙）
+const heliBuckets=new Map()
+let heliBucketsReady=false
+function initHeliBuckets(){
+ if(heliBucketsReady)return;heliBucketsReady=true
+ for(const {area,base,g,m,inst} of batches.values()){
+  if(base!==land||m===ao||m===leafMat||area==='棚内车辆')continue
+  if(g!==cube&&g!==cylinder&&g!==ball)continue
+  const hx=g===cube?.5:1,hy=g===ball?1:.5,hz=hx
+  for(const [mat] of inst){
+   const e=mat.elements,x=e[12],y=e[13],z=e[14]
+   const hh=abs(e[1])*hx+abs(e[5])*hy+abs(e[9])*hz
+   const bottom=y-hh,top=y+hh
+   if(top-bottom<.38||top<walkY(x,z)+.45)continue
+   if(g===ball&&max(Math.hypot(e[0],e[2]),Math.hypot(e[8],e[10]))>5)continue
+   let w,d,c=1,s=0,round=false
+   if(abs(e[1])>.15||abs(e[9])>.15){
+    w=abs(e[0])*hx+abs(e[4])*hy+abs(e[8])*hz
+    d=abs(e[2])*hx+abs(e[6])*hy+abs(e[10])*hz
+   }else{
+    const sx=Math.hypot(e[0],e[2]),sz=Math.hypot(e[8],e[10])
+    if(sx<.01||sz<.01)continue
+    w=sx*hx;d=sz*hz;c=e[0]/sx;s=-e[2]/sx;round=g!==cube
+   }
+   if(min(w,d)<.35&&max(w,d)<1.2)continue
+   const o={x,z,w,d,c,s,bottom,top,round}
+   const ax=abs(c)*w+abs(s)*d+.5,az=abs(s)*w+abs(c)*d+.5
+   for(let i=Math.floor((x-ax)/8);i<=Math.floor((x+ax)/8);i++)
+    for(let j=Math.floor((z-az)/8);j<=Math.floor((z+az)/8);j++){
+     const k=1024*i+j;if(!heliBuckets.has(k))heliBuckets.set(k,[]);heliBuckets.get(k).push(o)
+    }
+  }
+ }
+}
+initHeliBuckets()
+
 function heliGroundY(x,z){
  let y=walkY(x,z)
  if(x>=-118&&x<=55&&z>=-330&&z<=-270)y=max(y,hill(x,z)+.04)
  return y
 }
 function heliFloorY(x,z,curY){
+ initHeliBuckets()
  let f=heliGroundY(x,z)
- const list=buckets.get(cellKey(x,z))
+ const list=heliBuckets.get(cellKey(x,z))
  if(list)for(const o of list){
-  if(o.top==null)continue
   const dx=x-o.x,dz=z-o.z,u=abs(dx*o.c-dz*o.s),v=abs(dx*o.s+dz*o.c)
-  if(u<o.w+.95&&v<o.d+.95&&curY>=o.top-.25)f=max(f,o.top+.06)
+  if(u<o.w+.22&&v<o.d+.22&&curY>=o.top-.18)f=max(f,o.top+.05)
  }
  return f
 }
 function heliBlockedAt(x,z,y){
- const list=buckets.get(cellKey(x,z))
+ initHeliBuckets()
+ const list=heliBuckets.get(cellKey(x,z))
  if(!list)return false
- const rad=1.15
+ const rad=.32
  for(const o of list){
-  if(o.top!=null&&y>=o.top-.25)continue
+  if(y+.18>=o.top||y+1.15<=o.bottom)continue
   const dx=x-o.x,dz=z-o.z,u=abs(dx*o.c-dz*o.s),v=abs(dx*o.s+dz*o.c)
   if(u>o.w+rad||v>o.d+rad)continue
   if(o.round){if((u/(o.w+rad))**2+(v/(o.d+rad))**2<1)return true}
@@ -165,11 +202,90 @@ function heliBlockedAt(x,z,y){
  }
  return false
 }
+
+// 旋翼与涡轮引擎合成音效（WebAudio，无需外部音频文件）
+let heliAC=null,rotorAudio=null
+function getHeliAC(){
+ try{
+  const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return null
+  if(!heliAC)heliAC=new AC()
+  if(heliAC.state==='suspended')heliAC.resume?.().catch?.(()=>{})
+  return heliAC
+ }catch{return null}
+}
+function initRotorAudio(){
+ if(rotorAudio)return rotorAudio
+ const ac=getHeliAC();if(!ac)return null
+ try{
+  const masterGain=ac.createGain();masterGain.gain.value=0;masterGain.connect(ac.destination)
+  const chopGain=ac.createGain();chopGain.gain.value=.48;chopGain.connect(masterGain)
+
+  // 1. 气流拍打噪声
+  const buf=ac.createBuffer(1,ac.sampleRate*2,ac.sampleRate),ch=buf.getChannelData(0)
+  let lastOut=0
+  for(let i=0;i<ch.length;i++){
+   const white=Math.random()*2-1
+   lastOut=(lastOut+.06*white)/1.06
+   ch[i]=white*.45+lastOut*1.6
+  }
+  const noise=ac.createBufferSource();noise.buffer=buf;noise.loop=true
+  const bp=ac.createBiquadFilter();bp.type='bandpass';bp.frequency.value=180;bp.Q.value=1.3
+  const noiseGain=ac.createGain();noiseGain.gain.value=.9
+  noise.connect(bp);bp.connect(noiseGain);noiseGain.connect(chopGain);noise.start()
+
+  // 2. 低频旋翼重拍
+  const thump=ac.createOscillator();thump.type='triangle';thump.frequency.value=48
+  const lp=ac.createBiquadFilter();lp.type='lowpass';lp.frequency.value=145
+  const thumpGain=ac.createGain();thumpGain.gain.value=.42
+  thump.connect(lp);lp.connect(thumpGain);thumpGain.connect(chopGain);thump.start()
+
+  // 3. 桨叶通过调制（whop-whop-whop 节奏）
+  const lfo=ac.createOscillator();lfo.type='sine';lfo.frequency.value=6
+  const lfoGain=ac.createGain();lfoGain.gain.value=.45
+  lfo.connect(lfoGain);lfoGain.connect(chopGain.gain);lfo.start()
+
+  // 4. 涡轮引擎微鸣
+  const turb=ac.createOscillator();turb.type='sine';turb.frequency.value=220
+  const turbGain=ac.createGain();turbGain.gain.value=.018
+  turb.connect(turbGain);turbGain.connect(masterGain);turb.start()
+
+  rotorAudio={masterGain,bp,thump,lfo,turb}
+  return rotorAudio
+ }catch{return null}
+}
+function updateRotorAudio(){
+ if(!rotorAudio||!heliAC)return
+ try{
+  const now=heliAC.currentTime
+  const activeRPM=flying?heliRPM:(heliOut&&parkedHeli.visible?parkedRPM:0)
+  if(activeRPM<.15||inside||document.hidden){
+   rotorAudio.masterGain.gain.setTargetAtTime(0,now,.06);return
+  }
+  const frac=clamp(activeRPM/28,0,1)
+  let vol=.14+.16*frac
+  if(flying){
+   const load=clamp(abs(heliSpeed)/26+abs(heliVy)/11,0,1)
+   vol=.18+.18*frac+.06*load
+   rotorAudio.bp.frequency.setTargetAtTime(160+160*frac+55*load,now,.05)
+  }else{
+   const dist=parkedHeli.position.distanceTo(actor.position)
+   vol*=clamp(1-dist/42,0,1)*.72
+   rotorAudio.bp.frequency.setTargetAtTime(150+150*frac,now,.05)
+  }
+  rotorAudio.thump.frequency.setTargetAtTime(46+28*frac,now,.05)
+  rotorAudio.lfo.frequency.setTargetAtTime(4.5+11.5*frac,now,.05)
+  rotorAudio.turb.frequency.setTargetAtTime(210+230*frac,now,.05)
+  rotorAudio.masterGain.gain.setTargetAtTime(vol,now,.05)
+ }catch{}
+}
+window.addEventListener('pointerdown',()=>{if(flying||heliOut)getHeliAC()})
+window.addEventListener('keydown',()=>{if(flying||heliOut)getHeliAC()})
 function heliNear(){
  return heliOut&&parkedHeli.visible&&parkedHeli.position.distanceTo(actor.position)<4.8
 }
 function heliToggle(){
  if(inside){$('help').textContent='室内无法召唤直升机，请先到室外再按 F';return}
+ initRotorAudio()
  if(!mode)switchMode(1)
  const p=actor.position
  if(flying){
@@ -241,11 +357,10 @@ function flyHeli(dt,dx,dz){
  const nx=clamp(p.x+fx,-276,142),nz=clamp(p.z+fz,-429,23)
  const floorHere=heliFloorY(p.x,p.z,p.y)
  const ny=clamp(p.y+heliVy*dt,floorHere,110)
- if(!heliBlockedAt(nx,nz,ny)){
-  p.x=nx;p.z=nz
- }else{
-  heliSpeed=0
- }
+ const hitX=heliBlockedAt(nx,p.z,ny),hitZ=heliBlockedAt(p.x,nz,ny)
+ if(!hitX)p.x=nx
+ if(!hitZ)p.z=nz
+ if(hitX&&hitZ)heliSpeed*=.85
  const finalFloor=heliFloorY(p.x,p.z,ny)
  p.y=max(finalFloor,ny)
  if(p.y<=finalFloor+.001&&heliVy<0)heliVy=0
@@ -269,8 +384,8 @@ function flyHeli(dt,dx,dz){
 }
 function playExplosionSound(){
  try{
-  const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return
-  const ac=new AC(),now=ac.currentTime
+  const ac=getHeliAC();if(!ac)return
+  const now=ac.currentTime
   const osc=ac.createOscillator(),g1=ac.createGain()
   osc.type='sawtooth';osc.frequency.setValueAtTime(118,now);osc.frequency.exponentialRampToValueAtTime(24,now+.55)
   g1.gain.setValueAtTime(.22,now);g1.gain.exponentialRampToValueAtTime(.001,now+.72)
@@ -281,7 +396,6 @@ function playExplosionSound(){
   const lp=ac.createBiquadFilter();lp.type='lowpass';lp.frequency.setValueAtTime(920,now)
   const g2=ac.createGain();g2.gain.setValueAtTime(.28,now);g2.gain.exponentialRampToValueAtTime(.001,now+.75)
   noise.connect(lp);lp.connect(g2);g2.connect(ac.destination);noise.start(now)
-  setTimeout(()=>ac.close?.(),900)
  }catch{}
 }
 function spawnExplosion(cx0,cy0,cz0){
@@ -369,6 +483,7 @@ function heliTick(dt){
    dirty=true
   }
  }
+ updateRotorAudio()
  if(shakeTime>0){shakeTime=max(0,shakeTime-dt);dirty=true}
  for(let i=activeExplosions.length-1;i>=0;i--){
   const ex=activeExplosions[i];ex.age+=dt;const t=ex.age/ex.life
