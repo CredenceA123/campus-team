@@ -15,7 +15,7 @@ try{
    for(let i=0;i<count;i++){let y=actor.position.y;move(dx,dz);maxStep=max(maxStep,abs(y-actor.position.y))}
    return [...actor.position.toArray(),maxStep]
  }
- test(abs((136.825-garageX-4.4)*siteScale-.5)<1e-6&&garageX-shedX===14,'车库间距')
+ test(garageX===119&&shedX===99,'车库间距')
  go(30)
  for(let x of links)test(travel(x,-189,0,.07,Math.ceil((189+grovePathZ(x))/.07))[2]>=grovePathZ(x)-.1,['花园支路',x])
  test(travel(-26,-178,-.083,.014,1000)[0]<-108.9,'花园主路')
@@ -146,7 +146,10 @@ try{
   }
   test(!bad,bad)
  }
- test(travel(shedX,-16,0,-.5,66)[2]<-48.9,'车棚过道')
+ test(travel(shedX,-38,0,-.5,64)[2]<-69,'车棚过道')
+ test(travel(fx-56.7,fz-8,0,.25,64)[2]>fz+7.8,'主席台玻璃通道')
+ test(travel(53,-130,0,.25,106)[2]>-104,'报告厅院落')
+ test(!hit(-240,-53)&&!hit(-240,-20)&&hit(-240,-35),'球场围网出入口')
  let ram=travel(garageX,-14,0,-.5,76)
  test(ram[2]>-47.4&&ram[1]<-3.6,'车库底端')
  test(travel(garageX,-46,0,.5,64)[2]>-14.05,'车库上坡')

@@ -119,7 +119,7 @@ function grid(x,y,z,w,h,n,f,a=0,c=blue){
 }
 function path(points,w,c,y=.033,m=paving){let p;for(let b of points){if(p){let dx=b[0]-p[0],dz=b[1]-p[1];ground(b[0]-dx/2,b[1]-dz/2,w,Math.hypot(dx,dz)+.28,c,y,m,atan2(dx,dz))}p=b}}
 // 南门为原点。局部尺寸独立于分区平移，保留三处地面开口的连续高程。
-const garageX=137-.175-.5/siteScale-4.4
+const garageX=119
 const holes=[[-259,-137,-424,-236],[garageX-4,garageX+4,-54,-19]]
 function patchGround(x,z,w,d,c,y=.012,m=basic){
  function place(l,r,n,s,i){
@@ -141,7 +141,17 @@ function shiftZone(s,x,z){
 patchGround(-65,-182,2100,1600,0x819575,-.22,grass)
 patchGround(-65,-219,440,438,0x859d50,0,grass)
 function road(x,z,w,d){patchGround(x,z,w+3.2,d+3.2,0xb69983,.014,paving);patchGround(x,z,w,d,0x858687,.022,grass)}
-road(-65,19,820,24);road(119,-126,8,124);road(128,-346,7,154);path([[119,-188],[128,-203]],7,0x858687)
+road(-65,19,820,24);road(119,-123,8,118);road(128,-313,7,220)
+// 转角两侧连续收边，避免斜路端点悬在草地上。
+for(const [margin,y,color] of [[1.6,.015,0xb69983],[0,.023,0x858687]]){
+ const edge=[]
+ for(let k=0;k<=24;k++){
+  const u=k/24
+  edge.push([119+9*u*u*(3-2*u),182+21*u,4+margin-u*.5])
+ }
+ const shape=new T.Shape([...edge.map(([x,z,r])=>new T.Vector2(x-r,z)),...edge.reverse().map(([x,z,r])=>new T.Vector2(x+r,z))])
+ put(new T.ShapeGeometry(shape),margin?paving:grass,color,0,y,0,1,1,1,0,-pi/2)
+}
 road(-143.5,-205,249,8);road(-197,-427,139,8);road(93,-427,87,8)
 // The western boundary has a narrow brick walk inside the balustrade.
 ground(-268.65,-218,1.72,429,0xb99674,.047,paving)
@@ -194,7 +204,7 @@ for(let i=0;i<=48;i++){
 arcRoad.push([43,-159.1],[38,-157.1],[32,-156.6],[25,-156.6],[20,-156.6])
 roadRibbon(arcRoad)
 roadRibbon([[60,-277],[82,-277],[114,-277],[146,-277]])
-roadRibbon([[-130,-170],[-130,-151],[-130,-94],[-130,-33],[-129.6,-19],[-125,-12.5],[-115,-10.5],[-93,-10.5],[-40,-10.5],[0,-10.5],[52,-10.5],[96,-10.5],[103,-13],[105,-20],[105,-49],[107,-57],[115,-61],[119,-65],[119,-69]])
+roadRibbon([[-130,-170],[-130,-151],[-130,-94],[-130,-33],[-129.6,-19],[-125,-12.5],[-115,-10.5],[-93,-10.5],[-40,-10.5],[0,-10.5],[52,-10.5],[96,-10.5],[110,-10.5],[116,-12],[119,-16],[119,-19]])
 // Continuous asphalt between the avenue and plaza, clear of the tower circle.
 const forestLinks=[
  [[-130,-170],[-130,-180],[-119,-176],[-112,-183],[-105,-190],[-106,-192.1],[-96,-192.1],[-78,-192.1],[-60,-192.1],[-41,-192.1]],
@@ -475,12 +485,13 @@ for(let s of [-1,1]){
  tower(27,z,6,17,16.8,con)
  B(33,8,z+8.36,6,16,1,con);sign(name,33,10,z+8.91,2.4,9,'#ffca62',0,true)
  grid(48,1.7,z+8.3,8,3.33,7,2);B(48,3.68,z+9,10,.32,3.2)
- patchGround(67,-43,90,37,0xd5c1aa,.029,paving)
- patchGround(94,-43,30,34,0x858990,.034)
+ patchGround(63,-43,82,37,0xd5c1aa,.029,paving)
+ patchGround(91,-43,24,34,0x858990,.034)
  for(let t of [-1,1])for(let j=0;j<11;j++){
- let x=t<0?83:96,z=(t<0?-58:-49)+j*2.81
+ if(t>0&&j>8)continue
+ let x=t<0?83:93,z=(t<0?-58:-49)+j*2.81
  ground(x,z,6.3,.088,white,.043)
- if(j===10||j%3===2)continue
+ if(j===10||j%3===2||(t>0&&z< -39))continue
  B(x,.63,z+1.37,4.45,1.08,1.94,pick([white,ink,grey,white,0x536371]))
  B(x,1.24,z+1.37,2.9,.49,1.84,0x33424a,0,pane);B(x,1.53,z+1.37,2.52,.13,1.73,white)
  for(let u of [-1,1])for(let v of [-1,1])E(x+u*1.38,.36,z+1.37+v*.94,.35,.35,.13,ink)
@@ -498,11 +509,38 @@ for(let s of [-1,1]){
    Y(mx,.079,mz,.46,.012,0x858077,cyl32)
   }
   // 报告厅主体与弧形灰石正门（正门朝西 -X）
-  B(rx+22.5,3.1,mid,45,6.2,31,0xa8b8c4);block(rx+22.5,mid,45,31)
-  B(rx+22.5,6.3,mid,45,.32,31,0x5488ab)
+
+  patchGround(64.5,mid,51,34.8,0x908f89,.051,asphalt)
+  for(let side of [-1,1]){
+   B(39.5,2.6,mid+side*11.65,7,5.2,11.7,0xbac6cb)
+   block(39.5,mid+side*11.65,7,11.7)
+   B(39.5,5.27,mid+side*11.65,7.12,.15,11.7,0xd5d6ce)
+   for(let k=0;k<4;k++)grid(43.08,2.63,mid+side*(7.5+k*2.56),.57,2.43,1,2,pi/2)
+   const door=mid+side*17.4
+   grid(57,2.04,door-side*.22,2.34,3.12,2,1,side>0?pi:0)
+   for(let i=0;i<3;i++)B(57,.12+i*.075,door-side*(1.22-i*.39),3.9,.14+i*.15,.41,con)
+   B(57,3.79,door-side*.6,3.5,.16,1.28,white)
+  }
+  // 独立的低矮灰色板房，双坡压型屋顶。
+  const hut=76
+  B(hut,2.04,mid,24,4,15,0x87939b);block(hut,mid,24,15)
+  B(hut,.23,mid,24.12,.36,15.12,white)
+  for(let t of [-1,1]){
+   grid(63.91,2.1,mid+4*t,2.7,1.47,3,1,-pi/2)
+   grid(hut,1.46,mid+7.58*t,2.5,2.73,2,1,t>0?0:pi)
+   B(hut,2.96,mid+8.2*t,3.44,.11,1.6,0xc7cfd1)
+   put(cube,basic,0xbfc9cd,hut,4.46,mid+t*3.89,24.54,.16,7.83,0,t*.107)
+   for(let i=-40;i<=40;i++)line([hut+i*.3,4.97,mid],[hut+i*.3,4.13,mid+t*7.8],.036,0x96a4ac,basic,cube)
+   for(let i=0;i<15;i++)B(hut+t*12.01,4.03+i*.027,mid,.08,.054+i*.054,15-i,0x87939b)
+  }
+  B(hut,4.98,mid,24.6,.13,.21,white)
   Y(rx,2.35,mid,6.4,4.7,0xb3b0a8,cyl32);block(rx,mid,11.8,12.8)
   Y(rx,4.9,mid,6.55,.55,0xc2bfb7,cyl32)
   Y(rx,.14,mid,7.35,.28,con,cyl32);Y(rx,.28,mid,6.9,.24,0xcbc8c0,cyl32)
+  for(let k=-3;k<=3;k++){
+   const a=k*.31
+   B(rx+6.42*cos(a),2.4,mid+6.42*sin(a),.1,2.52,.49,0x233b46,-a,pane)
+  }
   for(let k=-2;k<=2;k++){
    let a=pi+k*.26
    B(rx+6.45*cos(a),2.35,mid+6.45*sin(a),.18,2.75,.55,0x223642,-a,pane)
@@ -1457,7 +1495,7 @@ B(140,.87,-273.15,.42,1.74,.39,red)
 
 area='东南 · 地下车库入口'
 const garageLevel=(x,z)=>abs(x-garageX)<=4&&z>=-54&&z<=-19?-min(3.8,(-19-z)*.135):0
-patchGround(123,-35,27.6,45,0x9c9e9a,.033,paving)
+patchGround(119,-37,9.4,54,0x9c9e9a,.019,paving)
 B(garageX+4.35,3.32,-34,.1,.18,29.12,0x455969)
 function gradeLine(x0,z0,x1,z1,r,c,dy=.05){
  line([x0,garageLevel(x0,z0)+dy,z0],[x1,garageLevel(x1,z1)+dy,z1],r,c,basic,cube)
@@ -1504,15 +1542,20 @@ function barrelCanopy(x,z,w,d,h,rise,n,tint){
 barrelCanopy(garageX,-34,8.63,29,3.36,1.18,7,0x94b7be)
 B(garageX,3.39,-19.48,5.14,.71,.095,0x194565);sign('P  地下车库',garageX,3.39,-19.42,4.55,.46,'#ffffff',0,false,'','Microsoft YaHei')
 area='东南 · 电动车棚'
-const shedX=garageX-14
-barrelCanopy(shedX,-36,10.4,28,3.08,1.38,7,0x5986a5)
-B(shedX,3.23,-21.99,5,.65,.15,0x1e5360);sign('电动车停放处',shedX,3.23,-21.9,4.28,.43,'#ffffff',0,false,'','Microsoft YaHei')
+const shedX=99
+patchGround(shedX,-55,11.6,29,0xaaa8a1,.045,paving)
+barrelCanopy(119,-153,9,16,3.52,1.44,5,0x5183a3)
+B(119,3.52,-144.94,5.1,.65,.12,0x194565)
+sign('P  地下车库',119,3.52,-144.86,4.5,.45,'#ffffff')
+
+barrelCanopy(shedX,-55,10.4,28,3.08,1.38,7,0x5986a5)
+B(shedX,3.23,-40.99,5,.65,.15,0x1e5360);sign('电动车停放处',shedX,3.23,-40.9,4.28,.43,'#ffffff',0,false,'','Microsoft YaHei')
 const racks=[];const tyre=new T.TorusGeometry(.245,.046,6,18)
 for(let s of [-1,1]){
  let x=shedX+s*3.12
- B(x+s*1.12,.5,-36,.06,.78,27,0x576c71)
+ B(x+s*1.12,.5,-55,.06,.78,27,0x576c71)
  for(let j=0;j<24;j++){
- let z=-23-j*1.12
+ let z=-42-j*1.12
  ground(x,z,2.43,.043,white,.055)
  if((j*3+s+5)%7<2)continue
  z-=.51
@@ -2043,7 +2086,7 @@ function outline(x,z,w,d,y=.086,c=white){for(let s of [-1,1]){ground(x+s*w/2,z,.
   section([[0,0],[s*3.84,0],[s*3.84,.49-deck],[0,firstRise]],.22,fx+s*47.66,deck,fz+t*straightEnd)
  }
  area='田径场 · 西看台'
- block(fx-54.74,fz,6.68,18.48)
+ block(fx-53.44,fz,4.08,18.48)
  // All ten upper rows reach the same aisle. A closed cheek follows their rake.
  const upperStart=9.57,upperRise=.255
  for(let t of [-1,1]){
@@ -2073,10 +2116,17 @@ function outline(x,z,w,d,y=.086,c=white){for(let s of [-1,1]){ground(x+s*w/2,z,.
 
  area='田径场 · 主席台'
  const stage=deck+stageRise,front=fx-46.62,rear=fx-51.4
- B(fx-54.74,deck+3.97,fz,6.68,7.94,18.4,0xe8e6df)
- B(fx-54.27,deck+3.46,fz,7.65,.34,18.98,white)
+ // 后侧保留地面高度的开放通道，内侧是玻璃观景面。
+ B(fx-54.74,deck/2,fz,6.68,-deck,18.4,0xe8e6df)
+ B(fx-53.44,.44,fz,4.08,.88,18.4,0xe8e6df)
+ B(fx-54.74,5.22,fz,6.68,.49,18.4,0xe8e6df)
+ grid(fx-55.5,2.52,fz,18.37,4.94,14,2,-pi/2,0x406885)
+ ground(fx-56.87,fz,2.56,18.8,0xbbb8ac,.052,paving)
+ for(let k=-4;k<=4;k++)B(fx-57.98,2.49,fz+k*2.27,.18,4.98,.18,white)
+ for(let t of [-1,1])ground(fx-59.2,fz+t*8,2.3,2.28,0xbbb8ac,.054,paving)
+ B(fx-53,deck+3.46,fz,5.11,.34,18.98,white)
  grid(fx-50.60,deck+5.79,fz,18.38,4.27,12,1,pi/2,0x426074)
- for(let t of [-1,1])grid(fx-54.34,deck+5.79,fz+t*9.24,7.54,4.27,6,1,t>0?0:pi,0x426074)
+ for(let t of [-1,1])grid(fx-53.05,deck+5.79,fz+t*9.24,4.96,4.27,6,1,t>0?0:pi,0x426074)
  const mid=(front+rear)/2
  // Single tiled finish above the plinth. Grout is painted into the texture.
  const tiles=texture(512,512,(c,w,h)=>{
@@ -2253,6 +2303,9 @@ const basketRim=new T.TorusGeometry(.24,.029,6,18)
 for(let i=0;i<5;i++)for(let j=0;j<(i<3?3:4);j++){
  let x=-253.6+i*24.8,z=-161.6+j*31.18
  hoops.push([x,z])
+}
+for(const [x,z] of [...hoops,[-252,-66],[-252,-35]]){
+ if(x===-252){hoops.push([x,z]);ground(x,z,17,29,0x2766a1,.058)}
  outline(x,z,15,28);ground(x,z,15,.092,white,.085);ring(x,z,1.8,.092,white,.09,0,tau,32)
  for(let s of [-1,1]){
  let u=z+s*14.61,v=z+s*rimOffset
@@ -2271,7 +2324,7 @@ for(let i=0;i<5;i++)for(let j=0;j<(i<3?3:4);j++){
   line([x+.23*sin(a),3.04,v+.23*cos(a)],[x+.148*sin(b),2.74,v+.148*cos(b)],.009,white,basic,netCord)
  }
  }}
-for(let j=0;j<2;j++)for(let i=0;i<(j?5:9);i++){
+for(let j=0;j<2;j++)for(let i=2;i<(j?5:9);i++){
  let x=-259+i*13.72,z=-35-j*31
  ground(x,z,11.25,21,0x346697,.07);outline(x,z,9,18);ground(x,z,9,.11,white,.09)
  for(let s of [-1,1])Y(x+s*5,1.26,z,.068,2.5,white)
@@ -2294,6 +2347,21 @@ function courtFence(x,z,n,dx,dz){
  }
  block(x+n*dx/2,z+n*dz/2,n*w,.126,a)
 }
+for(let z of [-83.4,-50.5])courtFence(-267,z,9,3,0)
+for(let [a,b] of [[-83.4,-56],[-50.5,-23]])courtFence(-240,a,9,0,(b-a)/9)
+area='小体育馆'
+B(-193,2.57,-11,27,5.14,10,0xbac7cd);block(-193,-11,27,10)
+B(-193,.36,-11,27.13,.71,10.12,con)
+for(let t of [-1,1]){
+ put(cube,basic,0x7592a4,-193,5.61,-11+t*2.65,27.62,.18,5.39,0,t*.18)
+ for(let k=-13;k<=13;k++)line([-193+k,6.2,-11],[-193+k,5.23,-11+5.3*t],.055,white,basic,cube)
+ for(let k=-3;k<=3;k++)grid(-193+k*3.7,3.43,-11+t*5.08,3.26,1.76,3,2,t>0?0:pi)
+ for(let k=0;k<18;k++)B(-193+t*13.5,5.13+.026*k,-11,.12,.06+.052*k,10-k*.55,0xbac7cd)
+ grid(-193+13.58*t,1.61,-11,3.2,3.1,4,2,t*pi/2)
+ B(-193+14.22*t,3.27,-11,1.62,.14,4,white)
+}
+sign('小体育馆',-179.39,4.25,-11,5,.82,'#274962',pi/2)
+area='篮球场 · 菱形围网'
 for(let x of [-267,-141])for(let [a,b] of [[-178.5,-134],[-129.6,-86],[-81.6,-17.5]]){
  let n=Math.round((b-a)/3);courtFence(x,a,n,0,(b-a)/n)
 }
@@ -2787,7 +2855,7 @@ function cat(x,z,c){
 cat(-17,-47,0xe7943d);cat(-18.22,-46.34,0xfac368)
 area='绿篱与路缘'
 for(let i=0;i<57;i++){let x=-270+i*7.4;trees.push([x,-431,R(7,11),0])}
-for(let i=0;i<11;i++)for(let j=0;j<3;j++){let x=68+R(-33,33),z=[-66,-116,-162][j];if(j===1&&x<80)continue;trees.push([x,z,R(5,8),i%3?0:1])}
+for(let i=0;i<11;i++)for(let j=0;j<3;j++){let x=68+R(-33,33),z=[-66,-116,-162][j];if(j===1&&x<92)continue;trees.push([x,z,R(5,8),i%3?0:1])}
 
 
 for(let s of [-1,1]){
@@ -3216,6 +3284,9 @@ for(let t of [-1,1])B(-128.9+t*1.38,.42,-395,.13,.83,14.87,0x476f87)
 
 // Reserve travel lanes, building footprints and canteen forecourts.
 function reserved21(x,z){
+ if(x>35&&x<91&&abs(z+116.5)<17.6||x>91&&x<106&&z>-71&&z<-38)return true
+ if(z< -138&&z> -196&&abs(x-119)<8||z>=-204&&z<=-187&&abs(x-119+(z+188)*.6)<5)return true
+ if(x>-215&&x<-178&&z>-17&&z<-4)return true
  if(abs(x+109)<2.5&&z>-188&&z<-161)return true
  if(x>67.4&&x<80&&z>-261&&z<-212)return true
  if((x>43&&x<69&&abs(z+257)<3.5)||(x>61&&x<70&&abs(z+218)<3.4))return true
@@ -3228,7 +3299,7 @@ function reserved21(x,z){
  if(onRoad(x,z,.64))return true
  if(x>-118&&x<-27&&abs(z+192)<4.66)return true
  if(x>68&&x<124.6&&z<-288&&z>-348||x>68&&x<116&&z<-198&&z>-256)return true
- if(abs(x-128)<4&&z<-269||abs(x-119)<4.55&&z<-64&&z>-188||abs(x+274)<4.28&&z<-14)return true
+ if(abs(x-128)<4.2&&z<=-203||abs(x-119)<4.55&&z<-64&&z>-188||abs(x+274)<4.28&&z<-14)return true
  if(abs(x-69.6)<2.6&&z>-318&&z<-233)return true
  if(abs(z+205)<4.58&&x<-145&&x>-272)return true
  return blocks.some(o=>o.w*o.d>6&&abs((x-o.x)*o.c-(z-o.z)*o.s)<o.w+.52&&abs((x-o.x)*o.s+(z-o.z)*o.c)<o.d+.52)
@@ -3243,6 +3314,7 @@ for(let side of [-1,1])for(let i=0;i<27;i++){
  trees.push([x,z,7.6+1.4*sin(i*5.1+side),0,0,3])
 }
 for(let [x,z] of [[-47,-161],[-60,-177],[-60,-185],[-89,-185],[-103,-185]])trees.push([x,z,15,0,true,4])
+for(let i=trees.length-1;i>=0;i--){const [x,z]=trees[i];if(z< -140&&z> -201&&abs(x-119-clamp((-182-z)/21,0,1)*9)<7.5)trees.splice(i,1)}
 for(let tree of trees){
  let [x,z,h,t,inForest]=tree
  const plot=forestPlots.find(poly=>enclosed(x,z,poly))
