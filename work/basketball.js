@@ -189,11 +189,11 @@ const basketball=(()=>{
   const mat=new T.Matrix4(),end=V(0,0,0)
   shot.net.forEach((rest,i)=>{
    mat.copy(rest)
-   end.set(0,-.5,0).applyMatrix4(rest).sub(shot.rim)
+   end.set(0,.5,0).applyMatrix4(rest).sub(shot.rim)
    end.set(end.x*.16*pull+wave*.09,-.115*pull+.06*wave,end.z*.16*pull+.06*wave)
    for(let k=0;k<3;k++){
     const offset=end.getComponent(k)
-    mat.elements[4+k]-=offset
+    mat.elements[4+k]+=offset
     mat.elements[12+k]+=offset*.5
    }
    netMesh.setMatrixAt(shot.netStart+i,mat)

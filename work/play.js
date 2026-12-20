@@ -744,6 +744,7 @@ function frame(now){
  else if(moving){moving=max(0,moving-dt*7);dirty=true}
  if(!riding&&!flying&&(keys.ArrowLeft||keys.ArrowRight)){yaw+=dt*((keys.ArrowLeft||0)-(keys.ArrowRight||0))*1.9;dirty=true}
  if(!mode&&(keys.ArrowUp||keys.ArrowDown)){if(mode)move(0,spd*((keys.ArrowDown||0)-(keys.ArrowUp||0)));else dist=clamp(dist*Math.exp(dt*((keys.ArrowDown||0)-(keys.ArrowUp||0))),10,1100);dirty=true}
+ if(!inside&&cam.position.x/siteScale< -135&&cam.position.z/siteScale> -184&&cam.position.y/siteScale<35)dirty=true
  if(dirty){
  if(mode&&!inside&&!riding&&!flying){let label=nearby()?'骑车 · E':'召车 · E';if($('ride').textContent!==label)$('ride').textContent=label;if($('heliBtn')&&typeof heliNear==='function'){let hl=heliNear()?'登机 · F':'直升机 · F';if($('heliBtn').textContent!==hl)$('heliBtn').textContent=hl}}
  basketball.advance(dt,run)

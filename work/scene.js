@@ -2433,7 +2433,22 @@ function outline(x,z,w,d,y=.086,c=white){for(let s of [-1,1]){ground(x+s*w/2,z,.
  B(fx-54.74,deck/2,fz,6.68,-deck,18.4,0xe8e6df)
  B(fx-53.44,.44,fz,4.08,.88,18.4,0xe8e6df)
  B(fx-54.74,5.22,fz,6.68,.49,18.4,0xe8e6df)
- grid(fx-55.5,3.77,fz,18.37,2.45,14,2,-pi/2,0x406885)
+ // 两面玻璃之间保持透视，留言从西侧通道正读。
+ const clearPane=new T.MeshPhongMaterial({transparent:true,opacity:.155,side:T.DoubleSide,depthWrite:false,specular:0xbcd8ea,shininess:76})
+ function viewingWindow(x,y,h,n,a){
+  panel(x,y,fz,18.37,h,0x88afbc,a,clearPane)
+  for(let i=0;i<=n;i++)B(x,y,fz+18.37*(i/n-.5),.065,h,i%3?.018:.052,0x8e9796)
+  for(let t of [-1,1])B(x,y+t*h/2,fz,.1,.072,18.42,0xa4a7a1)
+ }
+ viewingWindow(fx-55.5,3.77,2.45,12,-pi/2)
+ // 每扇玻璃独立使用实拍笔迹的透明纹理。
+ const windowInk=['INK_0','INK_1','INK_2','INK_3','INK_4','INK_5','INK_6','INK_7','INK_8']
+ for(const [i,src] of windowInk.entries()){
+  const decal=new T.TextureLoader().load('data:image/png;base64,'+src,()=>{dirty=true})
+  decal.colorSpace=T.SRGBColorSpace;decal.anisotropy=4
+  const inkMat=new T.MeshBasicMaterial({map:decal,side:T.DoubleSide,transparent:true,depthWrite:false,alphaTest:.025})
+  panel(fx-55.54,3.79,fz+(i-4.5)*1.531,1.45,2.16,0xffffff,-pi/2,inkMat)
+ }
  const topRow=upperRise*10
  B(fx-56.81,topRow/2,fz,2.67,topRow,2*upperStart,0xe8e6df)
  B(fx-58.02,2.69,fz,.25,.28,2*upperStart,white)
@@ -2444,7 +2459,7 @@ function outline(x,z,w,d,y=.086,c=white){for(let s of [-1,1]){ground(x+s*w/2,z,.
  for(const [y,color] of [[3.04,0x286799],[3.29,0xf2bc41],[3.54,0xb62231]])
   rod([fx-58.02,y,fz-upperEnd],[fx-58.02,y,fz+upperEnd],.046,color)
  B(fx-53,deck+3.46,fz,5.11,.34,18.98,white)
- grid(fx-50.60,deck+5.79,fz,18.38,4.27,12,1,pi/2,0x426074)
+ viewingWindow(fx-50.60,deck+5.79,4.27,12,pi/2)
  for(let t of [-1,1])grid(fx-53.05,deck+5.79,fz+t*9.24,4.96,4.27,6,1,t>0?0:pi,0x426074)
  const mid=(front+rear)/2
  // Single tiled finish above the plinth. Grout is painted into the texture.
@@ -2618,6 +2633,22 @@ for(let [l,r,end] of [[-267,-192,-83.4],[-192,-141,-52.4]]){
 }
 const netCord=cube.clone(),netCount=12
 let netMesh
+// 局部 +Y 是绳尾。按篮圈位置分配阵风相位，断绳的短端摆幅较小。
+const twine=mat()
+twine.onBeforeCompile=shader=>{
+ shader.uniforms.netTime=uTime
+ shader.vertexShader='uniform float netTime;\n'+shader.vertexShader.replace('#include <project_vertex>',[
+ 'vec4 mvPosition=instanceMatrix*vec4(transformed,1.);',
+ 'vec3 hook=instanceMatrix[3].xyz-.5*instanceMatrix[1].xyz;',
+ 'float phase=hook.x*.84+hook.z*.31;',
+ 'float tail=(position.y+.5)*length(instanceMatrix[1].xyz);',
+ 'float gust=sin(netTime*2.7+phase)+.36*sin(netTime*5.2+phase*2.);',
+ 'mvPosition.xz+=tail*vec2(.124*gust,.068*cos(netTime*3.7+phase));',
+ 'mvPosition.y+=tail*.012*gust*gust;',
+ 'mvPosition=modelViewMatrix*mvPosition;',
+ 'gl_Position=projectionMatrix*mvPosition;'
+ ].join('\n'))
+}
 const basketRim=new T.TorusGeometry(.24,.029,6,18)
 for(let i=0;i<5;i++)for(let j=0;j<(i<3?3:4);j++){
  let x=-253.6+i*24.8,z=-161.6+j*31.18
@@ -2640,7 +2671,11 @@ for(const [x,z] of [...hoops,[-252,-66]]){
  put(basketRim,basic,red,x,rimHeight,v,1,1,1,0,pi/2)
  for(let k=0;k<netCount;k++)for(let sign of [-1,1]){
   const a=k*tau/netCount,b=a+sign*tau/netCount
-  line([x+.23*sin(a),3.04,v+.23*cos(a)],[x+.148*sin(b),2.74,v+.148*cos(b)],.009,white,basic,netCord)
+  const phase=Math.floor(abs(x*4+v*7))%12,j=(k+phase+12)%12
+  const torn=j===0||j===1||j===2&&sign<0||j===9&&sign>0
+  const drop=torn?.066+.12*(.5+.5*sin(k*13+v+sign)):.32+.036*sin(3*b+phase)
+  const angle=torn?a+sign*.18:b,r=torn?.208:.148
+  line([x+.23*sin(a),3.04,v+.23*cos(a)],[x+r*sin(angle),3.04-drop,v+r*cos(angle)],.008,j%4?0xe7dfcb:0xbfb6a2,twine,netCord)
  }
  }}
 for(let j=0;j<2;j++)for(let i=2;i<(j?5:9);i++){
