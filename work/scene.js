@@ -224,11 +224,34 @@ function flagTexture(school){
  let map=texture(900,600,(g,w,h)=>{
  g.fillStyle=school?'#fffcf1':'#e40513';g.fillRect(0,0,w,h)
  if(school){
-  g.fillStyle='#ac2425';g.textAlign='center';g.font='bold 146px KaiTi,serif';g.fillText('介休一中',450,410)
-  g.lineWidth=9;g.strokeStyle='#ac2425';g.beginPath();g.arc(450,176,85,0,tau);g.stroke()
-  g.beginPath();g.moveTo(397,198);g.lineTo(450,133);g.lineTo(503,198);g.lineTo(450,179);g.closePath();g.fill()
-  g.fillRect(445,168,10,58);g.fillRect(410,216,80,6)
-  g.font='bold 29px Microsoft YaHei';g.fillText('知 行 合 一     惟 精 惟 一',450,493)
+  const red='#c70824',paper='#fff7e4',goldInk='#ffd86a'
+  g.fillStyle=paper;g.fillRect(0,0,w,h)
+  g.fillStyle=red;g.fillRect(0,0,w,88);g.fillRect(0,h-88,w,88)
+  g.save();g.translate(173,300)
+  function disc(r,c){g.fillStyle=c;g.beginPath();g.arc(0,0,r,0,tau);g.fill()}
+  disc(116,red);disc(111,goldInk);disc(109,red);disc(84,goldInk);disc(81,paper)
+  g.textAlign='center';g.fillStyle=goldInk
+  function arcText(str,step,size,lower){
+   g.font='bold '+size+'px KaiTi,serif'
+   Array.from(str).forEach((ch,i)=>{
+    g.save();g.rotate((i-(str.length-1)/2)*step*(lower?-1:1))
+    g.fillText(ch,0,lower?102:-88);g.restore()
+   })
+  }
+  arcText('介休市第一中学校',.322,21,false)
+  arcText('JIEXIU FIRST SECONDARY SCHOOL',.094,12,true)
+  g.fillStyle=red;g.strokeStyle=red
+  g.fill(new Path2D('M-15 -67 Q-11 -37 -31 -19 Q-46 -8 -30 -2 L-8 -6 L-5 26 L5 26 L8 -6 L31 -2 Q46 -8 29 -24 Q12 -39 9 -57 L6 -29 Z M-7 -26 L-19 -13 L-7 -15 Z M7 -26 L7 -15 L19 -13 Z'),'evenodd')
+  g.lineWidth=3
+  for(let y of [37,44,51])for(let d of [-1,1]){
+   g.beginPath();g.moveTo(0,y);g.quadraticCurveTo(18*d,y-14,46*d,y-7);g.stroke()
+  }
+  g.restore()
+  g.fillStyle=red;g.textAlign='center';g.font='bold 132px KaiTi,STKaiti,serif'
+  g.fillText('介休一中',586,328,538)
+  g.font='bold 42px "Times New Roman",serif'
+  g.fillText('Jiexiu First Secondary School',586,403,535)
+  g.fillStyle='#f2eee2';g.fillRect(0,0,13,h)
  }else{
   g.scale(30,30);g.fillStyle='#ffde00'
   for(let [x,y,r] of [[5,5,3],[10,2,1],[12,4,1],[12,7,1],[10,9,1]]){
@@ -238,7 +261,15 @@ function flagTexture(school){
   }
  }
  })
- return flagMats[+school]=mat({map,side:T.DoubleSide})
+ const fabric=mat({map,side:T.DoubleSide})
+ fabric.onBeforeCompile=shader=>{
+  shader.uniforms.uTime=uTime
+  shader.vertexShader='uniform float uTime;\n'+shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+   float fly=position.x;
+   transformed.z+=.048*fly*sin(11.*fly-3.2*uTime+2.*position.y);
+   transformed.y+=.018*fly*sin(7.*fly-2.4*uTime);`)
+ }
+ return flagMats[+school]=fabric
 }
 const cloth=new T.PlaneGeometry(1,2/3,24,7)
 for(let i=0;i<cloth.attributes.position.count;i++){
@@ -1841,7 +1872,10 @@ function outline(x,z,w,d,y=.086,c=white){for(let s of [-1,1]){ground(x+s*w/2,z,.
   }
   return b.finish()
  })()
- const tierRise=-deck/6,terrace=0xbac2c6
+ // Five rows across the existing footprint. Keep the top aligned with the concourse.
+ seatGeo.name='stadium-seat'
+ const rows=5,tread=3.84/rows,firstRise=.59,terrace=0xaaa69e
+ const tier=j=>j<0?0:firstRise+j*(-deck-firstRise)/(rows-1)
  const blueSeats=[0x95c7de,0xb1d4e5,0x80bbdb,0x9ecde5],ivorySeats=[0xf0e9d7,0xe7dfcc,0xe2dccd,0xebe6d9],roseSeats=[0xe2b7b0,0xe4bdbd,0xe9c0ba,0xe7beb5]
  function seat(x,y,z,a,i){
   const X=abs(x-fx),Z=abs(z-fz)
@@ -1852,16 +1886,16 @@ function outline(x,z,w,d,y=.086,c=white){for(let s of [-1,1]){ground(x+s*w/2,z,.
   let z=fz+end*arc,phase=end<0?pi:0,k=end*side
   let a=phase+k*(l+r)/2,half=(r-l)/2-.014
   const pt=(radius,angle,y)=>[fx+radius*sin(angle),y,z+radius*cos(angle)]
-  for(let j=0;j<6;j++){
-   let r0=47.66+j*.64,h=(j+1)*tierRise
-   put(wedge(r0,r0+.64,h,-half,half,12),basic,j%2?terrace:0xd3d4cc,fx,deck,z,1,1,1,a)
+  for(let j=0;j<rows;j++){
+   let r0=47.66+j*tread,h=tier(j)
+   put(wedge(r0,r0+tread,h,-half,half,12),basic,j%2?terrace:0xd3d4cc,fx,deck,z,1,1,1,a)
    let n=Math.floor((r0+.38)*half*2/.55)
    for(let i=0;i<n;i++){
     let b=a+half*((i+.5)*2/n-1)
-    seat(...pt(r0+.32,b,deck+h),b,i+5*j+id)
+    seat(...pt(r0+tread/2,b,deck+h),b,i+5*j+id)
    }
    for(let t of [-1,1])for(let v=0;v<2;v++)
-    put(wedge(r0+v*.32,r0+(v+1)*.32,h-(tierRise/2)*(1-v),-.007,.007,2),basic,0xe5e2dc,fx,deck,z,1,1,1,a+t*(half+.007))
+    put(wedge(r0+v*tread/2,r0+(v+1)*tread/2,h-((h-tier(j-1))/2)*(1-v),-.007,.007,2),basic,0xe5e2dc,fx,deck,z,1,1,1,a+t*(half+.007))
   }
   let n=Math.ceil(half*2*51.46/3)
   for(let i=0;i<=n;i++){
@@ -1876,13 +1910,13 @@ function outline(x,z,w,d,y=.086,c=white){for(let s of [-1,1]){ground(x+s*w/2,z,.
   for(let j=0;j<3;j++)bank(t,s,j*arcEnd/3,(j+1)*arcEnd/3,j)
   const start=r=>[r*sin(arcEnd),42.18+r*cos(arcEnd)]
   const stop=r=>[gateInner-.08,gateZ+r-51.5]
-  for(let j=0;j<6;j++){
-   const r=47.66+.64*j,h=tierRise*(j+1)
-   const poly=[start(r),stop(r),stop(r+.64),start(r+.64)]
+  for(let j=0;j<rows;j++){
+   const r=47.66+tread*j,h=tier(j)
+   const poly=[start(r),stop(r),stop(r+tread),start(r+tread)]
    const sh=new T.Shape(poly.map(([u,v])=>new T.Vector2(s*u,-t*v)))
    const slab=new T.ExtrudeGeometry(sh,{depth:h,bevelEnabled:false}).rotateX(-pi/2)
    put(slab,basic,j%2?terrace:0xd3d4cc,fx,deck,fz,1,1,1)
-   const [u,v]=start(r+.32),[U,V]=stop(r+.32),a=atan2(s*t*(v-V),U-u)
+   const [u,v]=start(r+tread/2),[U,V]=stop(r+tread/2),a=atan2(s*t*(v-V),U-u)
    const len=Math.hypot(U-u,V-v),n=Math.floor((len-.46)/.55)
    for(let k=0;k<n;k++){
     const f=(k+.5)/n
@@ -1898,19 +1932,23 @@ function outline(x,z,w,d,y=.086,c=white){for(let s of [-1,1]){ground(x+s*w/2,z,.
   const ends=[s>0?9:9.2,26.6,43.8,straightEnd]
   for(let i=0;i<3;i++){
    const length=ends[i+1]-ends[i],span=length-1.44,z=fz+t*(ends[i]+length/2)
-   for(let j=0;j<6;j++){
-    const x=fx+s*(47.98+j*.64),h=tierRise*(j+1)
-    B(x,deck+h/2,z,.64,h,span,j%2?terrace:0xd3d4cc)
+   for(let j=0;j<rows;j++){
+    const x=fx+s*(47.66+(j+.5)*tread),h=tier(j)
+    B(x,deck+h/2,z,tread,h,span,j%2?terrace:0xd3d4cc)
+    if(j===0){
+     B(fx+s*47.66,deck+.18,z,.036,.36,span,0xb58551)
+     B(fx+s*47.66,deck+.405,z,.056,.09,span,0x83a9ba)
+    }
     const n=Math.floor(span/.545)
     for(let k=0;k<n;k++)seat(x,deck+h,z+span*((k+.5)/n-.5),s*pi/2,k+j*3)
     for(let edge of [-1,1])for(let v of [0,1]){
-     const rise=h-(1-v)*tierRise/2
-     B(x+s*(v-.5)*.32,deck+rise/2,z+edge*(length-.72)/2,.32,rise,.72,0xe3e0db)
+     const rise=h-(1-v)*(h-tier(j-1))/2
+     B(x+s*(v-.5)*tread/2,deck+rise/2,z+edge*(length-.72)/2,tread/2,rise,.72,0xe3e0db)
     }
    }
    block(fx+s*49.58,z,3.84,length)
   }
-  section([[0,0],[s*3.84,0],[s*3.84,.49-deck],[0,.49]],.22,fx+s*47.66,deck,fz+t*straightEnd)
+  section([[0,0],[s*3.84,0],[s*3.84,.49-deck],[0,firstRise]],.22,fx+s*47.66,deck,fz+t*straightEnd)
  }
  area='田径场 · 西看台'
  block(fx-54.74,fz,6.68,18.48)
@@ -2031,15 +2069,16 @@ function outline(x,z,w,d,y=.086,c=white){for(let s of [-1,1]){ground(x+s*w/2,z,.
 
  // Three separate hoists on the east centreline. The centre flag and mast are larger.
  area='田径场 · 东侧旗台'
- for(let j=0;j<3;j++)B(fx+49.57+j*.155,deck+.093+j*.18,fz,3.86-j*.31,.186,18,j===2?0xd2d1c9:0xb1b4af)
+ B(fx+49.57,deck+.245,fz,3.86,.49,18,0xb58551)
+ B(fx+49.57,deck+.54,fz,3.91,.10,18,0x83a9ba)
  block(fx+49.57,fz,3.86,18)
  for(let i=-1;i<=1;i++){
   let x=fx+49.64,z=fz+i*4.5,top=deck+(i?11.4:12.77)
   let shaft=new T.CylinderGeometry(.064,.101,1,12)
-  Y(x,deck+.698,z,.349,.32,0x777e80)
-  Y(x,deck+.907,z,.236,.11,0xe2e5e5)
+  Y(x,deck+.75,z,.349,.32,0x777e80)
+  Y(x,deck+.96,z,.236,.11,0xe2e5e5)
   Y(x,(top+deck+1.04)*.5,z,1,top-deck-.86,post,shaft)
-  E(x,top+.15,z,.101,.101,.101,gold)
+  Y(x,top+.15,z,1,.14,gold,new T.CylinderGeometry(.108,.069,1,16))
   rod([x-.081,top-.022,z+.057],[x-.098,deck+1.36,z+.065],.009,0xece5d4)
   clothFlag(x,top,z+.084,i?2.75:3.22,-pi/2,i!==0)
  }
@@ -3098,6 +3137,12 @@ for(let tree of trees){
   h=avenue?(tree[5]===2?8.2:7.5)+age*7.6:h*(.71+.54*age);if(tree[5]===3)h=5.8+age*3
   spread=.79+.39*hash(2)
   tree[2]=h
+ }
+ // Crown clearance above the three hoists, including the south flag's free edge.
+ if(x>fx+51&&x<fx+65&&z>fz-21&&z<fz+24){
+  const gap=max(0,fz-5-z,z-fz-8)
+  h=tree[2]=min(h,4.85+.055*gap*gap)
+  spread=min(spread,.88)
  }
  // Maintain the approach sightlines without changing trunk positions.
  if(x>eastX-6&&x<eastX+5&&z>eastZ+3&&z<eastZ+19)h=tree[2]=min(h,3.7)
