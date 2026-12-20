@@ -27,8 +27,18 @@ try{
   const bend=travel(fx+47*sin(a),fz+t*(42.18+47*cos(a)),.05*sin(a),t*.05*cos(a),88)
   test(bend[1]>=0&&bend[3]<.325,['弯道看台',t,bend])
  }
- const judge=travel(fx-14.75,fz+58,-.05,0,252)
+ const judge=travel(fx-26.15,fz+58,.05,0,155)
  test(!hit(fx+37.85,fz+22)&&judge[1]>2&&judge[3]<.325,['裁判台',judge])
+ const down=travel(judge[0],judge[2],-.05,0,155)
+ test(down[0]<fx-26&&down[3]<.325&&abs(down[1]-fieldBed)<.1,['裁判台下行',down])
+ for(const z of [-67.5,-116.5]){
+  const passage=travel(-38,z-14,0,.05,560)
+  test(travel(-42,z,.05,0,160)[0]>-34.1,['庭院横穿',z])
+  test(passage[2]>z+13.9,['教学楼连廊',passage])
+ }
+ const bath=travel(45,-378.5,.05,0,500),arch=travel(100,-358,0,-.05,450)
+ test(bath[0]>69.9,['男生公寓至澡堂',bath])
+ test(arch[2]<-380,['开水房拱门',arch])
  for(const side of [-1,1]){
   const aisle=travel(fx+side*47,fz+26.6,side*.05,0,88)
   test(aisle[1]>=0&&aisle[3]<.325,['看台过道',side,aisle])
@@ -107,7 +117,7 @@ try{
    const [,,zz]=travel(...P(44,72),0,r.t*side*.08,65)
    test(abs(zz-fz)>straightEnd&&abs(zz-fz)<turnZ,[r.name,'下段侧墙',zz])
   }
-  const [u]=travel(r.x,fz+62*r.t,-r.s*.2,0,30)
+  const [u]=travel(...P(44,62),-r.s*.2,0,30)
   test(abs(u-fx-38*r.s)<.01,[r.name,'通往跑道',u])
   test(hit(...P(50.35,straightEnd+1.28)),r.name+' 灯杆')
  }
