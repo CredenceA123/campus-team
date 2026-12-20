@@ -1535,22 +1535,34 @@ const stageRise=1.56/siteScale, stageSteps=8, stageTread=1.1/(stageSteps-1)
 const fx=-198,fz=-330
 // All stadium geometry is relative to the track centre. Negative Z points north.
 // One real metre below the previous field. The campus stays at y=0.
+// Distances in a corner are measured outwards from the field centre.
+// From the track the first flight runs across the field, then turns 90° at the light.
 const fieldBed=-2-1/siteScale,backR=51.615,arcEnd=.76,straightEnd=68,upperEnd=25.88
-const rampStart=7,rampGate=15,rampFoot=21,gateZ=94-rampGate
-const rampLevel=d=>fieldBed*clamp((d-rampStart)/(rampFoot-rampStart),0,1)
-function rampAt(r,d,w=0){return [r.x+w,.04+rampLevel(d),r.z0-r.t*d]}
-const fieldRamps=[[1,-1,'东北坡'],[1,1,'东南坡'],[-1,1,'西南坡'],[-1,-1,'西北坡']].map(([s,t,name])=>({
- name,x:fx+s*44,z0:fz+t*94,z1:fz+t*(94-rampFoot),width:6,s,t
+const gateInner=45.35,gateOuter=51.45,gateCentre=(gateInner+gateOuter)/2,gateZ=79.5
+const turnZ=gateZ-3.84,stairFoot=gateInner-3,lowerSteps=14,upperSteps=16
+const stepRise=-fieldBed/(lowerSteps+upperSteps),landingLevel=fieldBed+lowerSteps*stepRise
+// Relative rise of the three overhead rails, in metres. Handrails stay at tread height.
+const gateLift=4/siteScale,gateBarY=i=>2.08+.235*i+gateLift
+const stoneX=fx+41.35,stoneZ=fz+gateZ+1.65
+const fieldExits=[[1,-1,'东北口'],[1,1,'东南口'],[-1,1,'西南口'],[-1,-1,'西北口']].map(([s,t,name])=>({
+ name,x:fx+s*44,z0:fz+t*94,width:6,s,t,
+ point:(u,v)=>[fx+s*u,fz+t*v]
 }))
 function isFieldGround(x,z){return abs(x-fx)<=61 && abs(z-fz)<=94}
 function fieldLevel(x,z){
  if(!isFieldGround(x,z))return 0
  const X=abs(x-fx),Z=abs(z-fz)
  if(X>=backR)return 0
- if(X>=41&&X<=47)return rampLevel(94-Z)
- if(X>47)return Z>=gateZ?0:fieldBed
+ if(X>=gateInner){
+  if(Z>=gateZ)return 0
+  if(Z>=turnZ)return landingLevel+stepRise*Math.ceil((Z-turnZ)*upperSteps/(gateZ-turnZ))
+  if(Z>=straightEnd)return landingLevel
+  return fieldBed
+ }
+ if(Z>=straightEnd&&Z<turnZ&&X>=stairFoot)
+  return fieldBed+stepRise*Math.ceil((X-stairFoot)*lowerSteps/(gateInner-stairFoot))
  const ax=backR*sin(arcEnd),az=42.18+backR*cos(arcEnd)
- const edge=X<ax?42.18+sqrt(backR**2-X**2):az+(gateZ-az)*(X-ax)/(41-ax)
+ const edge=X<ax?42.18+sqrt(backR**2-X**2):az+(gateZ-az)*(X-ax)/(gateInner-ax)
  return Z>=edge?0:fieldBed
 }
 
@@ -1577,14 +1589,14 @@ function outline(x,z,w,d,y=.086,c=white){for(let s of [-1,1]){ground(x+s*w/2,z,.
  }
  // The only parapet is on the outer edge. Clear concrete and rail heights are one world metre each.
  const meter=1/siteScale
- function parapet(a,b,top=0){
+ function parapet(a,b,top=0,trim=0){
   const [x,z]=a,[u,v]=b,L=Math.hypot(u-x,v-z),A=atan2(z-v,u-x),X=(u+x)/2,Z=(z+v)/2
   B(X,(deck+top+meter)/2,Z,L+.026,top+meter-deck,.235,0xdddcd5,A)
   B(X,top+meter-.033,Z,L+.027,.066,.284,0xf2eee4,A)
   block(X,Z,L+.024,.26,A)
-  const n=Math.ceil(L/2.88)
-  for(let i=0;i<=n;i++)B(x+(u-x)*i/n,top+meter*1.5,z+(v-z)*i/n,.063,meter,.063,post,A)
-  for(let j=0;j<3;j++){const y=top+meter*(1.23+.329*j);rod([x,y,z],[u,y,v],.028,rail[j])}
+  const n=Math.ceil((L-trim)/2.88),k=1-trim/L
+  for(let i=0;i<=n;i++)B(x+(u-x)*k*i/n,top+meter*1.5,z+(v-z)*k*i/n,.063,meter,.063,post,A)
+  for(let j=0;j<3;j++){const y=top+meter*(1.23+.329*j);rod([x,y,z],[x+(u-x)*k,y,z+(v-z)*k],.041,rail[j])}
  }
  ground(fx,fz,122,188,0xcbbfb3,deck,paving)
  for(let side of [-1,1]){
@@ -1599,54 +1611,115 @@ function outline(x,z,w,d,y=.086,c=white){for(let s of [-1,1]){ground(x+s*w/2,z,.
   const geom=new T.ExtrudeGeometry(shape,{depth,bevelEnabled:false}).translate(0,0,-depth/2)
   put(geom,basic,0xf0eee8,x,y,z,1,1,1,yaw)
  }
- for(const r of fieldRamps){
-  const {x,z0,s,t,width}=r
-  const P=(u,v)=>[fx+s*u,fz+t*v]
+ // Tubes bend up from the rail behind the last seats and pass through the piers.
+ function bentRail(points,color,radius=.064){
+  const path=new T.CurvePath(),v=points.map(p=>V(...p))
+  let p=v[0]
+  for(let i=1;i<v.length-1;i++){
+   const c=v[i],a=c.clone().lerp(v[i-1],min(.42,.16/c.distanceTo(v[i-1])))
+   const b=c.clone().lerp(v[i+1],min(.42,.16/c.distanceTo(v[i+1])))
+   path.add(new T.LineCurve3(p,a))
+   path.add(new T.QuadraticBezierCurve3(a,c,b));p=b
+  }
+  path.add(new T.LineCurve3(p,v[v.length-1]))
+  put(new T.TubeGeometry(path,144,radius,10,false),basic,color,0,0,0,1,1,1)
+ }
+ function gateBadge(x,z,t,number){
+  const paint=texture(256,256,(c,w,h)=>{
+   c.fillStyle='#f7f5ec';c.fillRect(0,0,w,h)
+   c.fillStyle='#006950';c.fillRect(0,128,w,128)
+   for(const [r,color] of [[124,'#00553d'],[117,'#f7f5ec'],[111,'#006950']]){
+    c.beginPath();c.arc(128,128,r,0,tau);c.strokeStyle=color;c.lineWidth=5;c.stroke()
+   }
+   c.textAlign='center';c.textBaseline='middle'
+   c.fillStyle='#006950';c.font='bold 94px Microsoft YaHei,sans-serif';c.fillText(t>0?'南':'北',128,82)
+   c.fillStyle='#fffdf2';c.font='bold 104px Georgia,serif';c.fillText(number,128,181)
+  })
+  const disk=new T.CircleGeometry(.435,48),badge=mat({map:paint})
+  for(const face of [-1,1]){
+   put(cyl64,basic,0x165443,x,3.28+gateLift,z+face*.28,.452,.096,.452,0,pi/2)
+   put(disk,badge,white,x,3.28+gateLift,z+face*.331,1,1,1,face<0?pi:0)
+  }
+ }
+ for(const r of fieldExits){
+  const {s,t,point:P}=r
+  const pos=(u,y,v)=>[fx+s*u,y,fz+t*v]
   const arcPoint=a=>P(backR*sin(a),42.18+backR*cos(a))
   const outer=geoBuilder()
-  function piece(a,b){
-   parapet(a,b)
-   const q=[[a[0],0,a[1]],[b[0],0,b[1]],[b[0],0,z0],[a[0],0,z0]]
+  function piece(a,b,trim=0){
+   parapet(a,b,0,trim)
+   const q=[[a[0],0,a[1]],[b[0],0,b[1]],[b[0],0,r.z0],[a[0],0,r.z0]]
    if(s*t>0)q.reverse()
    outer.quad(...q)
   }
   for(let i=0;i<21;i++)piece(arcPoint(arcEnd*i/21),arcPoint(arcEnd*(i+1)/21))
-  piece(arcPoint(arcEnd),P(41,gateZ))
-  piece(P(47,gateZ),P(backR,gateZ))
+  piece(arcPoint(arcEnd),P(gateInner,gateZ),1.95)
   put(outer.finish(),grass,0x829f57,0,0,0,1,1,1)
-  ground(x,z0-t*rampStart/2,width,rampStart,0xbc907e,.04,paving)
-  const at=(d,w,h=0)=>{const p=rampAt(r,d,w);p[1]+=h;return p}
-  const g=geoBuilder(),q=[at(rampStart,-3),at(rampStart,3),at(rampFoot,3),at(rampFoot,-3)]
-  if(t<0)q.reverse()
-  g.quad(...q)
-  put(g.finish(),paving,0xb0a8a4,0,0,0,1,1,1)
-  for(let side of [-1,1]){
-   const w=side*3,rx=x+w
-   block(rx,z0-t*rampFoot/2,.18,rampFoot)
-   B(rx,.104,z0-t*rampStart/2,.18,.208,rampStart,white)
-   section([[rampStart,deck-.04],[rampFoot,deck-.04],[rampFoot,deck+.17],[rampStart,.21]],.18,rx,0,z0,t*pi/2)
-   // The upper embankment meets the gate at ground level.
-   B(rx,deck/2+.10,z0-t*(rampStart+rampGate)/2,.19,.20-deck,rampGate-rampStart,white)
-   const gz=z0-t*rampGate
-   B(rx,(deck+1.77)/2,gz,.38,1.77-deck,.425,white)
-   B(rx,1.78,gz,.407,.08,.455,post)
-   block(rx,gz,.38,.425)
-   for(let face of [-1,1]){
-    B(rx,.84,gz+.218*face,.31,.46,.022,0x276557)
-    sign(t>0?'南':'北',rx,.84,gz+.235*face,.24,.26,'white',face>0?0:pi)
-   }
-   for(let j=1;j<=4;j++)Y(...at(rampGate+(rampFoot-rampGate)*j/4,w,.425),.032,.53,post)
-   for(let h of [.42,.69])rod(at(rampGate,w,h),at(rampFoot,w,h),.027,steel)
+  ground(...P((gateInner+backR)/2,(gateZ+94)/2),backR-gateInner,94-gateZ,0x829f57,0,grass)
+  // Keep the old paths at the campus road. A splayed brick walk meets the new opening.
+  const walk=geoBuilder()
+  for(const [u0,v0,u1,v1] of [[gateCentre,gateZ,gateCentre,gateZ+2],[gateCentre,gateZ+2,44,92],[44,92,44,94]]){
+   const q=[pos(u0-3,.04,v0),pos(u0+3,.04,v0),pos(u1+3,.04,v1),pos(u1-3,.04,v1)]
+   if(s*t>0)q.reverse()
+   walk.quad(...q)
   }
-  B(x,1.54,z0-t*rampGate,5.67,.15,.15,0xb6363c)
+  put(walk.finish(),paving,0xbc907e,0,0,0,1,1,1)
+  const midZ=(straightEnd+turnZ)/2,midX=(gateInner+backR)/2
+  function step(u,v,w,d,k){
+   const h=stepRise*k
+   B(...pos(u,deck+h/2,v),w,h,d,0xc5bcb0)
+   B(...pos(u,deck+h-.017,v),w,.034,d,0xeee8dd)
+  }
+  const tread=(gateInner-stairFoot)/lowerSteps,depth=(gateZ-turnZ)/upperSteps
+  for(let j=0;j<lowerSteps;j++)step(stairFoot+tread*(j+.5),midZ,tread,turnZ-straightEnd,j+1)
+  step(midX,midZ,backR-gateInner,turnZ-straightEnd,lowerSteps)
+  for(let j=0;j<upperSteps;j++)step(midX,turnZ+depth*(j+.5),backR-gateInner,depth,lowerSteps+j+1)
+  // Close the end of the straight stand and the return under the blue seats.
+  for(const edge of [straightEnd,turnZ]){
+   const limit=edge===straightEnd?47.68:gateInner
+   section([[0,0],[s*(limit-stairFoot),0],[s*(limit-stairFoot),.15+stepRise*lowerSteps],
+    ...(limit>gateInner?[[s*(gateInner-stairFoot),.15+stepRise*lowerSteps]]:[]),[0,.15]],.15,fx+s*stairFoot,deck,fz+t*edge)
+   block(...P((stairFoot+limit)/2,edge),limit-stairFoot,.15)
+  }
+  const lift=landingLevel+.04
+  section([[0,0],[gateZ-turnZ,0],[gateZ-turnZ,.15-deck],[0,lift+.15-deck]],.18,fx+s*gateInner,deck,fz+t*turnZ,-t*pi/2)
+  block(...P(gateInner,(turnZ+gateZ)/2),.18,gateZ-turnZ)
+  // Paired white sign piers, single outer pier, and three nested returns.
+  for(const u of [gateInner-.62,gateInner,gateOuter]){
+   B(...pos(u,2.08+gateLift/2,gateZ),.39,4.24+gateLift,.46,0xf6f3e9)
+   block(...P(u,gateZ),.39,.46)
+  }
+  gateBadge(...P(gateInner-.31,gateZ),t,s>0?2:1)
+  const bendX=backR*sin(arcEnd),bendZ=42.18+backR*cos(arcEnd)
+  for(let j=0;j<3;j++){
+   const y=meter*(1.23+.329*j),high=gateBarY(j),u=gateInner-1.17-.24*j
+   const z=v=>gateZ+(bendZ-gateZ)*(gateInner-v)/(gateInner-bendX)
+   bentRail([pos(gateInner-1.99,y,z(gateInner-1.99)),pos(u,y,z(u)),pos(u,high,gateZ),pos(gateOuter+.64,high,gateZ)],rail[j])
+   bentRail([pos(gateInner,y,gateZ),pos(gateInner,y,gateZ-.36),pos(gateInner,lift+y,turnZ+.14),pos(gateInner,lift+y,turnZ-.14)],rail[j],.044)
+  }
+  // Round over the end of the three-colour stair rail.
+  const endY=lift+meter*1.559
+  for(const j of [0,2]){
+   const dy=(j-1)*meter*.329
+   bentRail([pos(gateInner,endY+dy,turnZ-.14),pos(gateInner,endY+dy,turnZ-.31),pos(gateInner,endY,turnZ-.31)],rail[j],.044)
+  }
+  rod(pos(gateInner,endY,turnZ-.14),pos(gateInner,endY,turnZ-.31),.044,rail[1])
+  for(const v of [turnZ+.13,(turnZ+gateZ)/2,gateZ-.42]){
+   const base=lift+(v-turnZ)/(gateZ-turnZ)*(-landingLevel)
+   for(let offset of [-.05,.05])Y(...pos(gateInner,base+.49,v+offset),.028,.99,post)
+  }
+  for(let h of [1.29,1.47])rod(pos(gateInner-.62,h,gateZ-.235),pos(gateInner-1.83,h,gateZ-.235),.031,white)
+  B(...pos(gateOuter-.27,1.81+gateLift,gateZ-.26),.41,.094,.21,white)
+  Y(...pos(gateOuter-.42,1.68+gateLift,gateZ-.26),.11,.18,white)
+  E(...pos(gateOuter-.42,1.59+gateLift,gateZ-.26),.095,.09,.095,0x343a42)
  }
 
  // Synthetic track with 84.36 m straights and eight continuous 1.22 m lanes.
  area='田径场 · 跑道与足球场'
  const arc=42.18,turfRadius=36.5,edge=turfRadius+8*1.22
  // Red run-off follows the seats, with a rectangular cut-out for each gate landing.
- for(const {s,t} of fieldRamps){
-  const points=[[0,0],[47.69,0],[47.69,straightEnd],[40.82,straightEnd],[40.82,gateZ-3.8]]
+ for(const {s,t} of fieldExits){
+  const points=[[0,0],[47.69,0],[47.69,straightEnd],[stairFoot+.02,straightEnd],[stairFoot+.02,turnZ+.02],[gateInner,turnZ+.02]]
   for(let j=24;j>=0;j--){
    const a=arcEnd*j/24
    points.push([47.7*sin(a),arc+47.7*cos(a)])
@@ -1724,12 +1797,12 @@ function outline(x,z,w,d,y=.086,c=white){for(let s of [-1,1]){ground(x+s*w/2,z,.
    for(let t of [-1,1])B(fx+t*3.66,y,z+s*d*.5,.018,.019,d)
   }
   for(let t of [-1,1]){
-   let x=fx+49.45*t,z1=fz+s*(straightEnd+2.75)
-   Y(x,deck+11,z1,.205,22,post);Y(x,deck+.405,z1,.475,.81,con)
+   const x=fx+50.35*t,z1=fz+s*(straightEnd+1.28),baseY=landingLevel+.04
+   Y(x,baseY+11,z1,.205,22,post);Y(x,baseY+.405,z1,.475,.81,con)
    block(x,z1,.91,.91)
    // Forty individual luminaires. Two back rails per pole, five tilting fixtures per rail.
    for(let j=0;j<2;j++){
-    let y=deck+19.9+j*1.33
+    let y=baseY+19.9+j*1.33
     B(x,y,z1,.32,.17,5.18,steel)
     for(let k=-2;k<=2;k++){
      let zz=z1+k*1.004
@@ -1799,10 +1872,10 @@ function outline(x,z,w,d,y=.086,c=white){for(let s of [-1,1]){ground(x+s*w/2,z,.
   }
  }
  // Finish the curve with a short fan of seats parallel to the gate return.
- for(const {s,t} of fieldRamps){
+ for(const {s,t} of fieldExits){
   for(let j=0;j<3;j++)bank(t,s,j*arcEnd/3,(j+1)*arcEnd/3,j)
   const start=r=>[r*sin(arcEnd),42.18+r*cos(arcEnd)]
-  const stop=r=>[40.85,gateZ+r-51.5]
+  const stop=r=>[gateInner-.08,gateZ+r-51.5]
   for(let j=0;j<6;j++){
    const r=47.66+.64*j,h=tierRise*(j+1)
    const poly=[start(r),stop(r),stop(r+.64),start(r+.64)]
@@ -1817,10 +1890,10 @@ function outline(x,z,w,d,y=.086,c=white){for(let s of [-1,1]){ground(x+s*w/2,z,.
    }
    block(fx+s*(u+U)/2,fz+t*(v+V)/2,len,.65,a)
   }
-  section([[0,0],[3.84,0],[3.84,.49-deck],[0,.49]],.19,fx+s*40.84,deck,fz+t*(gateZ-3.84),-t*pi/2)
+
  }
- // The straight runs stop before the floodlights, leaving an open apron.
- for(const {s,t} of fieldRamps){
+ // The straight runs stop before the floodlights, beside the lower steps.
+ for(const {s,t} of fieldExits){
   area=s>0?'田径场 · 东看台':'田径场 · 西看台'
   const ends=[s>0?9:9.2,26.6,43.8,straightEnd]
   for(let i=0;i<3;i++){
@@ -1971,12 +2044,11 @@ function outline(x,z,w,d,y=.086,c=white){for(let s of [-1,1]){ground(x+s*w/2,z,.
   clothFlag(x,top,z+.084,i?2.75:3.22,-pi/2,i!==0)
  }
  
- // Southeast corner at upper grade, west of the open ramp. Front points south.
+ // Southeast corner at upper grade, west of the upper flight. Front points south.
  area='田径场 · 校训石'
  {
-  const x=-160.75,z=-234.9
-  ground(x-.76,z+3.3,8.06,8.44,0xb58a78,.042,paving)
-  for(let side of [-1,1])ground(x-.76+side*4,z+3.3,.115,8.44,0xa59a8d,.044)
+  const x=stoneX,z=stoneZ
+  ground(x,z,6.18,1.68,0xc2b7a3,.025,paving)
   B(x,.204,z,5.75,.408,1.25,0x1b1b23)
   B(x,.415,z,5.77,.04,1.26,0x39363c)
   const rock=new T.Shape()
@@ -2694,9 +2766,9 @@ base=land
 for(let i=trees.length-1;i>=0;i--){
  let [x,z]=trees[i]
  if(abs(x+18.8)<.2&&[-43,-92,-141].some(c=>z-c>3&&z-c<29)){trees.splice(i,1);continue}
- if((z< -125&&z> -312&&abs(x-71)<4.35)||((abs(z+355)<4.5||abs(z+402)<4.5)&&(abs(x-46)<6||abs(x+121)<7))||onRoad(x,z,1.12)||(z<-196&&z>-264&&x>42&&x<62)||(x>-127&&x<59&&z<-212&&z>-329&&nearGardenWay(x,z,1.34))||(x>=84&&x<=135&&z>=-60&&z<=-14)||isFieldGround(x,z)||fieldRamps.some(r=>abs(r.z0-z)<16&&abs(r.x-x)<4.35)||abs(x-pondX)<7&&abs(z+205)<7||abs(x-cx)<23&&abs(z-cz)<3)trees.splice(i,1)
+ if((z< -125&&z> -312&&abs(x-71)<4.35)||((abs(z+355)<4.5||abs(z+402)<4.5)&&(abs(x-46)<6||abs(x+121)<7))||onRoad(x,z,1.12)||(z<-196&&z>-264&&x>42&&x<62)||(x>-127&&x<59&&z<-212&&z>-329&&nearGardenWay(x,z,1.34))||(x>=84&&x<=135&&z>=-60&&z<=-14)||isFieldGround(x,z)||fieldExits.some(r=>abs(r.z0-z)<16&&abs(r.x-x)<4.35)||abs(x-pondX)<7&&abs(z+205)<7||abs(x-cx)<23&&abs(z-cz)<3)trees.splice(i,1)
 }
-for(let r of fieldRamps)patchGround(r.x,r.z0+r.t*6,r.width,12,0xd1bb9f,.039,paving)
+for(let r of fieldExits)patchGround(r.x,r.z0+r.t*6,r.width,12,0xd1bb9f,.039,paving)
 // East edge: paired rows inside a continuous planted verge against the bleachers.
 {
  const oldArea=area, oldSeed=seed
@@ -2730,7 +2802,7 @@ for(let r of fieldRamps)patchGround(r.x,r.z0+r.t*6,r.width,12,0xd1bb9f,.039,pavi
 
  // Keep planted corners outside the six-unit entrance lane.
  for(let side of [-1,1]){
-  greenBed(-148.5,-330+side*91,4.2,4.4)
+  greenBed(-148.05,-330+side*91,3.2,4.4)
 
 
 
@@ -3391,5 +3463,3 @@ for(let {area,base,g,m,inst} of batches.values()){
  mesh.name=area;mesh.receiveShadow=m!==ao;mesh.castShadow=base!==world&&g!==plane&&m!==pane;mesh.frustumCulled=true
  if(area!=="棚内车辆")base.add(mesh)
 }
-
-
