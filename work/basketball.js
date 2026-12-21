@@ -23,8 +23,9 @@ const basketball=(()=>{
  let priorReady,priorCourt
  let active=false,zoom=0,phase=0,shot=null
  const flight=1.06,release=.54,impact=1.12,recover=1.65
- const ready=()=>mode&&!inside&&!riding&&!flying
+ const ready=()=>mode&&!riding&&!flying
  function court(){
+  if(inside)return
   const p=actor.position
   return hoops.find(([x,z])=>abs(x-p.x)<=7.6&&abs(z-p.z)<=14.05)
  }

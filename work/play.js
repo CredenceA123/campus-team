@@ -506,7 +506,7 @@ function actions(){
  const hb=$('heliBtn'),bb=$('boomBtn')
  if(hb){hb.hidden=inside||!mode;hb.textContent=flying?'降落 · F':(typeof heliNear==='function'&&heliNear())?'登机 · F':'直升机 · F'}
  if(bb){bb.hidden=inside||!mode||!(flying||(typeof heliOut!=='undefined'&&heliOut))}
- if(mode)$('help').textContent=flying?'W/S 前后飞行　·　A/D 转向　·　空格上升 / Shift 下降　·　F 降落　·　G 引爆跳机':riding?(rideType===1?'Q 响铃　·　':'')+'W 前进　·　S 刹车 / 倒车　·　A D 转向　·　E 下车　·　F 直升机':'WASD 移动　·　P 切换步速　·　空格跳跃'+(inside?'':'　·　V 切换车型　·　E 上下车　·　F 直升机')+'　·　M 地图'
+ if(mode)$('help').textContent=flying?'W/S 前后飞行　·　A/D 转向　·　空格上升 / Shift 下降　·　F 降落　·　G 引爆跳机':riding?(rideType===1?'Q 响铃　·　':'')+'W 前进　·　S 刹车 / 倒车　·　A D 转向　·　E 下车　·　F 直升机':'WASD 移动　·　P 切换步速　·　空格跳跃'+(inside?(abs(actor.position.x)<10?'　·　O 开关门':''):'　·　V 切换车型　·　E 上下车　·　F 直升机')+'　·　M 地图'
 }
 function mount(){
  if(inside||flying||air||vy||basketball.busy)return
@@ -546,7 +546,7 @@ function drive(dt,dx,dz){
   if(!rideClear(x,z,yaw)||abs(walkY(x,z)-p.y)>.27){speed=0;break}
   p.set(x,walkY(x,z),z);for(let wheel of wheelSets[rideType])wheel.rotation.x-=ds/[.266,.315,.311][rideType]
  }
- if(p.distanceTo(sun.target.position)>34)light()
+ if(!inside&&p.distanceTo(sun.target.position)>34)light()
  const wheelY=r=>walkY(p.x+r*sin(yaw),p.z+r*cos(yaw))
  actor.rotation.order='YXZ'
  actor.rotation.x=Math.atan2(wheelY(-.568)-wheelY(.568),1.136)
@@ -651,7 +651,7 @@ for(let {area,base,g,m,inst} of batches.values()){
  }
 }
 function walkY(x,z){
- if(inside)return .012
+ if(inside)return classroomFloor(x,z)
  const west=westSteps.edge-x
  if(west>=0&&west<westSteps.tread*westSteps.count){
   const tier=Math.floor(west/westSteps.tread)
@@ -717,7 +717,7 @@ function walkY(x,z){
  return .036
 }
 function hit(x,z,camera=false,eyeY=null,skip=null){
- if(inside)return interiorHit(x,z,camera)
+ if(inside)return interiorHit(x,z,camera,eyeY)
  if(!camera&&bikeHit(x,z,skip))return true
  if(x< -280||x>(abs(z+277)<6?146:abs(z+269)<16?140.5:136.4)||z< -433||z>27)return true
  const list=buckets.get(cellKey(x,z));if(!list)return false
@@ -737,7 +737,7 @@ function safePoint(x,z){
  let a=j*tau/24,X=x+i*.26*cos(a),Z=z+i*.26*sin(a)
  if(!hit(X,Z))return [X,Z]
  }
- return inside?[1.36,4.68]:[0,14]
+ return inside?[1.36,4.68+extra647]:[0,14]
 }
 let dormReturn=null
 function move(dx,dz){
@@ -767,7 +767,7 @@ function move(dx,dz){
  }else if(dormReturn&&p.x>15&&abs(p.x-28)<1.18&&p.z>3.77&&z>0){
   let [xx,zz,a]=dormReturn;dormReturn=null;home();p.set(xx,walkY(xx,zz),zz);yaw=a;pitch=0;switchMode(2,false);return true
  }
- if(p.distanceTo(sun.target.position)>34)light()
+ if(!inside&&p.distanceTo(sun.target.position)>34)light()
  let a=atan2(-x,-z)-actor.rotation.y;actor.rotation.y+=atan2(sin(a),cos(a))*.34
  if(Math.hypot(p.x-ox,p.z-oz)<.00001){dirty=true;return false}
  }
@@ -827,7 +827,24 @@ joy.onpointerdown=e=>{if(capture(joy,e))joy.onpointermove(e)}
 joy.onpointermove=e=>{if(!joy.hasPointerCapture(e.pointerId))return;let r=joy.getBoundingClientRect(),x=e.clientX-r.x-56,y=e.clientY-r.y-56,d=max(41,Math.hypot(x,y));joyX=x/d;joyY=y/d;$('stick').style.transform='translate('+41*joyX+'px,'+41*joyY+'px)'}
 function stop(){speed=0;keys={};joyX=joyY=0;$('stick').style.transform=''}
 joy.onlostpointercapture=onblur=stop
+function cycleClassDoor(){
+ const {x,z}=actor.position
+ const d=classroomDoors.find(d=>Math.hypot(x-4.01,z-d.z-d.s*(-.633))<2.35)
+ if(!d)return
+ d.step=(d.step+1)%4
+ d.target=-d.s*[0,pi/4,pi/2,pi/4][d.step]
+}
+function advanceClassDoors(dt){
+ const {x,z}=actor.position
+ for(const d of classroomDoors){
+  const a=d.pivot.rotation.y
+  if(a===d.target)continue
+  const next=a+clamp(d.target-a,-dt*2.15,dt*2.15)
+  if(!doorHit(d,x,z,.306*humanScale,next))d.pivot.rotation.y=next
+ }
+}
 onkeydown=e=>{if(e.code==='KeyM'&&!e.repeat){if(document.pointerLockElement)document.exitPointerLock?.();showMap();return}if($('dlg').open)return;
+ if(e.code==='KeyO'&&inside&&mode){if(!e.repeat)cycleClassDoor();return}
  if(e.code==='KeyP'&&mode&&!riding&&!flying){if(!e.repeat)setPace(pace+1);return}
  if(e.code==='KeyQ'&&riding&&rideType===1){if(!e.repeat)ringBell();return}
  if(e.code==='KeyV'){if(!e.repeat)chooseVehicle();return}
@@ -1289,6 +1306,10 @@ function frame(now){
  if(document.hidden||$('dlg').open){last=now;fpsFrames=0;fpsLast=now;requestAnimationFrame(frame);return}
  if(now-last<15.5&&now>last){requestAnimationFrame(frame);return}
  uTime.value=now*.001
+ if(room.visible&&abs(actor.position.x)<9){
+  for(const {rotor,axis,speed} of roomFans)rotor.rotation[axis]=speed*uTime.value
+  dirty=true
+ }
  updateCourtDoors(actor.position)
  fpsFrames++
  if(now-fpsLast>=500){let fps=Math.round(fpsFrames*1000/(now-fpsLast));let ms=((now-fpsLast)/fpsFrames).toFixed(1);$('fps').textContent=fps+' FPS ('+ms+' ms)';window.__fps=fps;
@@ -1299,6 +1320,7 @@ function frame(now){
  if(touring){let t=(now-touring)/55000;fly(clamp(t,0,1));if(t>=1)cancelTour()}
  let dt=min(.085,(now-last)/1000);last=now;let dx=(keys.KeyD||0)-(keys.KeyA||0)+joyX,dz=(keys.KeyS||0)-(keys.KeyW||0)+(mode?((keys.ArrowDown||0)-(keys.ArrowUp||0)):0)+joyY,len=Math.hypot(dx,dz),run=keys.ShiftLeft||keys.ShiftRight||Math.hypot(joyX,joyY)>.86
  leafClock.value+=dt*leafSpeed.value/100
+ if(inside)advanceClassDoors(dt)
  const walking=mode&&!riding&&!flying
  paceButton.hidden=!walking
  if(walking&&mode===2){
@@ -1306,7 +1328,7 @@ function frame(now){
   easeLook(dt)
  }else lookX=lookY=0
  const gait=paces[walking&&!run?pace:0]
- let spd=gait[1]*(mode?humanScale*(inside?2:run?8:3.5):max(14,dist*.48)*(run?2:1))*dt/max(1,len)
+ let spd=gait[1]*(mode?humanScale*(inside?(run?3.65:2.5):run?8:3.5):max(14,dist*.48)*(run?2:1))*dt/max(1,len)
  if(window.heliTick)heliTick(dt)
  if(!flying&&(vy||air)){
   air+=vy*dt-6.5*dt*dt;vy=max(-38,vy-13*dt)
@@ -1377,6 +1399,6 @@ function frame(now){
  scene.fog.density=inside?.013:mode?.0023:clamp(.245/dist,.00034,.00212)
  scene.fog.density/=siteScale;if(!inside)for(const part of staticParts)part.o.visible=!mode||flying||part.center.distanceToSquared(cam.position)<part.limit*part.limit
  for(const tile of meadowTiles)tile.o.visible=!inside&&!snowy&&tile.center.distanceToSquared(cam.position)<max(tile.limit,grassRadius.value+16)**2
- fillGrass(cam.position);fillDistantGrass(cam.position);drift(cam.position);blowLeaves(cam.position,dt);cam.position.multiplyScalar(siteScale);winterFrame(dt);updateDriveAudio();render.render(scene,cam);renderedWinterFrames++;dirty=false}
+ fillGrass(cam.position);fillDistantGrass(cam.position);drift(cam.position);blowLeaves(cam.position,dt);cam.position.multiplyScalar(siteScale);winterFrame(dt);updateDriveAudio();captureClassroom();render.render(scene,cam);renderedWinterFrames++;dirty=false}
  requestAnimationFrame(frame)}
 Promise.all(jxMaps).then(()=>{home();actor.position.set(0,walkY(0,14),14);yaw=0;pitch=.08;switchMode(1,false);last=fpsLast=performance.now();frame(last);$('load').style.display='none';window.ready=true})
