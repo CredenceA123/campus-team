@@ -38,15 +38,25 @@ body.locked #crosshair{display:block}
 @media(max-width:490px){#modes button{padding:0 6px;font-size:12px;gap:3px}#modes svg{width:16px}}
 @media(max-width:360px){#modes button{padding:0 4px;font-size:11px}#modes svg{display:none}}
 #leaves[aria-pressed=true]{background:#fff0be;color:#68440b} @media(max-width:600px){#gpu{display:none!important}#perf{left:12px!important;top:68px!important;font-size:10px!important;padding:5px!important}#leaves{position:absolute;right:0;top:calc(100% + 8px);background:#fff;border-radius:14px;padding:8px}#modes button{padding:6px}}
+#leafPanel{margin:0;inset:84px 18px auto auto;background:#fffcf5f7;color:#21473b;padding:18px 22px;border:0;border-radius:17px;box-shadow:0 8px 36px #152a3133;font:15px system-ui;max-height:65vh}
+#leafPanel label{display:block}#leafPanel label+label{margin-top:16px}#leafPanel output{float:right;font-variant-numeric:tabular-nums}
+#leafPanel input{accent-color:#224d42}#leafPanel input[type=range]{display:block;width:205px;margin:9px 0 0}
 </style>
 <header class="hud paper"><div id="mark"><svg viewBox="0 0 32 32"><path d="M3 26h26M5 23V13l7-1v11m9 0V13l6 1v9M13 23V5h6v18m-3-10v10M3 10l9-2m8 0 9 2"/><circle cx="16" cy="8.5" r="1.7"/></svg></div><div><strong>介休一中</strong><small id="loc">银杏广场</small></div></header>
 <div id="perf" class="hud paper" style="pointer-events:auto"><span id="fps">FPS --</span><span id="gpu">GPU 检测中…</span></div>
 <div id="crosshair"></div>
-<nav class="hud paper"><button id="leaves" title="切换地面落叶和随风飘叶">落叶</button><button id="time" title="切换晴天与晚霞"></button><button id="home" title="回到校门（H）"></button><button id="tour" title="自动导览"></button><button id="north" title="北区鸟瞰（N）"><svg viewBox="0 0 24 24"><path d="M12 2L3 21l9-4 9 4Z M12 2v15"/></svg><span>北区</span></button><button id="overview" title="全校鸟瞰"><svg viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5M9 9h6v6H9z"/></svg><span>全景</span></button><button id="mapOpen" title="校园地图（M）"></button></nav>
+<nav class="hud paper"><button popovertarget="leafPanel" id="leaves" title="草地可视距离和落叶设置">落叶</button><button id="time" title="切换晴天与晚霞"></button><button id="home" title="回到校门（H）"></button><button id="tour" title="自动导览"></button><button id="north" title="北区鸟瞰（N）"><svg viewBox="0 0 24 24"><path d="M12 2L3 21l9-4 9 4Z M12 2v15"/></svg><span>北区</span></button><button id="overview" title="全校鸟瞰"><svg viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5M9 9h6v6H9z"/></svg><span>全景</span></button><button id="mapOpen" title="校园地图（M）"></button></nav>
+<div id="leafPanel" popover>
+ <label>草地可视距离 <select id="grassRange" style="float:right;color:inherit;font:inherit;border:1px solid #99afa6;border-radius:6px;background:#fff">
+ <option value="16">近</option><option value="32">中</option><option value="56" selected>远</option><option value="80">极远</option></select></label>
+ <label><input type="checkbox" id="leafOn"> 显示落叶</label>
+ <label>空中落叶量 <output id="amountText"></output><input type="range" id="leafAmount" min="0" max="200" step="5" value="100"></label>
+ <label>飘落速度 <output id="speedText"></output><input type="range" id="leafSpeed" min="25" max="250" step="5" value="100"></label>
+</div>
 <footer class="hud paper" id="modes"></footer><div id="help" class="hud"></div>
 <button class="hud paper" id="mini" title="展开地图"><canvas id="radar" width="256" height="256"></canvas></button>
 <div id="skills" class="hud paper" hidden><button id="handle" title="切换运球动作"></button><button id="shoot">跳投 · U</button><button id="layup">上篮 · L</button><button id="finish" title="切换扣篮动作"></button></div>
-<div id="actions" class="hud" hidden><button id="dunk" hidden>扣篮 · J</button><button id="dribble" hidden>运球 · B</button><button id="jump">跳跃 · 空格</button><button id="vehicle">电动车 · V</button><button id="ride">骑车 · E</button><button id="heliBtn">直升机 · F</button><button id="boomBtn" hidden>引爆 · G</button></div>
+<div id="actions" class="hud" hidden><button id="dunk" hidden>扣篮 · J</button><button id="dribble" hidden>运球 · B</button><button id="jump">跳跃 · 空格</button><button id="bell" hidden>响铃 · Q</button><button id="vehicle">电动车 · V</button><button id="ride">骑车 · E</button><button id="heliBtn">直升机 · F</button><button id="boomBtn" hidden>引爆 · G</button></div>
 <div id="joy"  class="hud"><div id="stick"></div></div>
 <dialog class="paper" id="dlg"><h2>校园地图<small>选一个地点，直接前往</small><button id="closeMap" aria-label="关闭">×</button></h2><canvas id="map" width="920" height="960"></canvas><div id="places"></div></dialog>
 <style>

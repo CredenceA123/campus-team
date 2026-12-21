@@ -28,11 +28,24 @@ for(const root of [land,world])root.traverse(o=>{
  const m=o.material
  if(!m?.isMeshLambertMaterial||m.transparent||m===pane||m===pondSurface||winterMats.has(m))return
  winterMats.add(m)
- const road=[wornRoad,dippedRoad,asphalt,brickWalk,paving].includes(m),leaf=m===leafMat
+ const road=[wornRoad,dippedRoad,asphalt,brickWalk,paving].includes(m),leaf=m===leafMat||m===shrubMat
  const key=m.customProgramCacheKey(),prev=m.onBeforeCompile
  m.customProgramCacheKey=()=>key+'snow'+road+leaf
  m.onBeforeCompile=function(s,r){
   prev.call(this,s,r)
+  if([wornRoad,dippedRoad,brickWalk].includes(m)){
+   Object.assign(s.uniforms,{rdOn:foliageEnabled,rdAtlas:{value:leafAtlas},rdMask:{value:litterMask}})
+   s.fragmentShader='uniform bool rdOn;uniform sampler2D rdAtlas,rdMask;\n'+s.fragmentShader.replace('#include <opaque_fragment>',`
+    if(rdOn&&winter<.5&&frost.w>.65){
+     vec2 lane=frost.xz;
+     float shade=texture2D(rdMask,(lane+vec2(320.,452.))/512.).r;
+     float pile=smoothstep(.38,.84,shade*1.45+texture2D(frostMap,lane*.13).r*.72);
+     vec4 stillLeaf=texture2D(rdAtlas,lane/4.5);
+     vec3 lit=vec3(clamp(.42+outgoingLight.g*2.,.42,1.28));
+     outgoingLight=mix(outgoingLight,stillLeaf.rgb*lit,stillLeaf.a*pile);
+    }
+    #include <opaque_fragment>`)
+  }
   Object.assign(s.uniforms,{winter,frostMap:{value:frostMap},cleared:{value:cleared}})
   s.vertexShader='varying vec4 frost;\n'+s.vertexShader.replace('#include <project_vertex>',`#include <project_vertex>
   vec4 fp=vec4(transformed,1.);
@@ -99,6 +112,13 @@ function makeDrifts(){
  }
  // Rounded snow lips follow the exposed front edge of each tread.
  function ridge(x,y,z,dx,dz,len,width,h,seed){
+  // Ground-level drifts need continuous support across the entire strip.
+  // patchGround cuts out the sunken track and the two garage ramps.
+  if(y===0){
+   const rx=abs(dx)*len*.5+abs(dz)*width*1.27
+   const rz=abs(dz)*len*.5+abs(dx)*width*1.27
+   if(holes.some(([l,r,n,s])=>x+rx>=l&&x-rx<=r&&z+rz>=n&&z-rz<=s))return
+  }
   const count=Math.ceil(len/.13)
   for(let i=0;i<=count;i++){
    const t=(i/count-.5)*len,phase=seed+t*2.3
@@ -296,13 +316,25 @@ for(const {base,g,m,inst} of batches.values()){
   const width=(g.boundingBox.max.x-g.boundingBox.min.x)*Math.hypot(e[0],e[2])
   const depth=(g.boundingBox.max.y-g.boundingBox.min.y)*Math.hypot(e[4],e[6])
   if(min(width,depth)<.65)continue // Ignore markings and narrow decorative joints.
-  const kind=m===wornRoad||m===asphalt?'asphalt':m===paving||m===brickWalk?'brick':m===grass&&tint.g>tint.r&&tint.g>tint.b?'grass':'cement'
+  const kind=m===wornRoad||m===asphalt?'asphalt':m===paving||m===brickWalk?'brick':m===campusLawn||m===grass&&tint.g>tint.r&&tint.g>tint.b?'grass':'cement'
   const inv=abs(e[0]*e[2])>.00001?matrix.clone().invert():null
   flatSurfaces.push({box,kind,inv,bounds:g.boundingBox})
  }
 }
 flatSurfaces.sort((a,b)=>b.box.max.y-a.box.max.y)
 function surfaceAt(x,z){
+ if(onCourtDeck(x,z))return "cement"
+ if(isFieldGround(x,z))return Math.hypot(x-fx,max(0,abs(z-fz)-42.18))<36.5?'grass':'cement'
+ if(onNewPath(x,z))return 'brick'
+ if(x>=-118&&x<=55&&z>=-330&&z<=-270){
+  if(onEastPlaza(x,z)||abs(x-px)<3&&abs(z-pz)<3)return 'cement'
+  for(const [w,pts] of gardenPaths)for(let j=1;j<pts.length;j++){
+   const [a,b]=pts[j-1],dx=pts[j][0]-a,dz=pts[j][1]-b
+   const k=clamp(((x-a)*dx+(z-b)*dz)/(dx*dx+dz*dz||1),0,1)
+   if((x-a-dx*k)**2+(z-b-dz*k)**2<(w*.5+.08)**2)return 'brick'
+  }
+  if(hill(x,z)>.025)return 'grass'
+ }
  if(abs(x)<22&&z>=-182&&z<=6)return 'brick'
  if(onRoad(x,z))return 'asphalt'
  if(onRoad(x,z,2.35))return 'brick'
@@ -316,11 +348,86 @@ function surfaceAt(x,z){
  }
  return 'grass'
 }
+// Cull whole clumps, including the wind-swept blade tips, before first render.
+// Project the actual paved triangles once. Includes curved shoulders, intersections
+// and standalone patches that do not belong to the road centreline network.
+const pavedFootprint=(()=>{
+ const size=2048,scale=4
+ const canvas=document.createElement('canvas')
+ canvas.width=canvas.height=size
+ const ctx=canvas.getContext('2d'),v=V()
+ ctx.setTransform(scale,0,0,scale,320*scale,452*scale)
+ ctx.lineJoin='round';ctx.lineWidth=1.24
+ const mask=new Uint8Array(size*size)
+ // Draw lawn support first and let every hard surface veto it, independent of batch order.
+ for(const support of [true,false]){
+  ctx.clearRect(-320,-452,512,512)
+  for(const {base,g,m,inst} of batches.values()){
+   if(base!==land||m.transparent||m===ao||m===leafMat||m===shrubMat)continue
+   const lawn=m===campusLawn||m===slopeLawn
+   if(support&&!lawn&&m!==grass||!support&&lawn)continue
+   const road=[wornRoad,dippedRoad,brickWalk,asphalt,paving].includes(m)
+   const a=g.attributes.position,idx=g.index
+   if(!g.boundingBox)g.computeBoundingBox()
+   for(const [matrix,tint] of inst){
+    const green=m===grass&&tint.g>tint.r&&tint.g>tint.b
+    if(support!==(lawn||green))continue
+    if(!road&&!lawn){
+     const b=g.boundingBox.clone().applyMatrix4(matrix)
+     if(b.max.y<-.01||b.max.y>8||b.min.y>.38&&!(b.min.x<55&&b.max.x>-118&&b.min.z<-270&&b.max.z>-330))continue
+     if(b.max.y-b.min.y>.46&&g===cube||min(b.max.x-b.min.x,b.max.z-b.min.z)<.12)continue
+     if(!green&&a.count>1800&&g.type!=='BufferGeometry')continue
+     if(g!==cube&&g.type!=='PlaneGeometry'&&g.type!=='ShapeGeometry'&&g.type!=='BufferGeometry'&&!g.type.includes('Cylinder'))continue
+    }
+    ctx.beginPath()
+    for(let k=0;k<(idx?idx.count:a.count);k++){
+     v.fromBufferAttribute(a,idx?idx.getX(k):k).applyMatrix4(matrix)
+     if(k%3===0)ctx.moveTo(v.x,v.z)
+     else ctx.lineTo(v.x,v.z)
+     if(k%3===2)ctx.closePath()
+    }
+    ctx.fill();if(!support)ctx.stroke()
+   }
+  }
+  const pixels=ctx.getImageData(0,0,size,size).data
+  for(let i=0;i<mask.length;i++)if(pixels[4*i+3])mask[i]=support?1:2
+ }
+ return (x,z)=>mask[Math.floor((z+452)*scale)*size+Math.floor((x+320)*scale)]!==1
+})()
+function supportsGrass(x,z){
+ if(pavedFootprint(x,z))return false
+ if(onCourtDeck(x,z,.95))return false
+ if(onNewPath(x,z)||onRoad(x,z,2.7)||abs(x)<22.4&&z>-182.4||Math.hypot(x,z-tz)<hallPlaza+.4)return false
+ for(const b of blocks){
+  const u=x-b.x,v=z-b.z
+  if(abs(u*b.c-v*b.s)<b.w+.36&&abs(u*b.s+v*b.c)<b.d+.36)return false
+ }
+ for(const {box,kind,inv,bounds} of flatSurfaces){
+  if(kind==='grass'||x<box.min.x-.36||x>box.max.x+.36||z<box.min.z-.36||z>box.max.z+.36)continue
+  if(!inv)return false
+  const q=V(x,box.max.y,z).applyMatrix4(inv)
+  if(q.x>=bounds.min.x-.4*Math.hypot(inv.elements[0],inv.elements[8])&&q.x<=bounds.max.x+.4*Math.hypot(inv.elements[0],inv.elements[8])&&q.y>=bounds.min.y-.4*Math.hypot(inv.elements[1],inv.elements[9])&&q.y<=bounds.max.y+.4*Math.hypot(inv.elements[1],inv.elements[9]))return false
+ }
+ return true
+}
+const grassCache=new Map()
+for(const {o} of meadowTiles){
+ let count=0
+ const matrix=new T.Matrix4()
+ for(let i=0;i<o.count;i++){
+  o.getMatrixAt(i,matrix)
+  const x=Math.round(matrix.elements[12]*4)/4,z=Math.round(matrix.elements[14]*4)/4,key=x*8192+z
+  if(!grassCache.has(key))grassCache.set(key,supportsGrass(x,z))
+  if(grassCache.get(key)&&!pavedFootprint(matrix.elements[12],matrix.elements[14])&&surfaceAt(matrix.elements[12],matrix.elements[14])==="grass")o.setMatrixAt(count++,matrix)
+ }
+ o.count=count;o.instanceMatrix.needsUpdate=true
+}
+grassCache.clear()
 function stepSound(side,heavy=false){
  if(heavy)landingTime=uTime.value
  else if(uTime.value-landingTime<.24)return
  const {x,z,y}=actor.position
- impactSound(inside?'cement':snowy?'snow':y>.15?'cement':surfaceAt(x,z),side,heavy)
+ impactSound(inside?'cement':snowy?'snow':y>.15&&hill(x,z)<=.025?'cement':surfaceAt(x,z),side,heavy)
 }
 
 const tread=texture(64,128,g=>{
@@ -405,10 +512,6 @@ function winterFrame(dt){
  if(timePhase===1)scene.fog.color.setHex(0xdbe2ea)
  for(const p of prints)if(p.visible)p.material.opacity=.86*clamp((52-uTime.value+p.userData.at)/14,0,1)
  if(!mode||air>.01||riding||flying||basketball.busy||moving<.01)return
- if(mode===2){
-  cam.position.y-=cos(steps*2)*moving*.032
-  cam.translateX(sin(steps)*moving*.024)
- }
  if(!landed)return
  const side=step%2?1:-1
 

@@ -7,7 +7,7 @@ const outdoor=[
  ['知辛阁 · 旧食堂',60,-318,-pi/2,-.174],['允升堂',66,-227,-1.76,-.12],['澡堂',65,-378.5,-pi/2,-.14],['开水房',100,-378.5,-pi/2,-.14],['综合楼②',15,-68,-.58,-.19],['东校门',128,-277,-pi/2,-.135],
  ...fieldExits.slice(0,3).map(r=>[r.name,r.x,r.z0+r.t*6,r.t<0?pi:0,.09]),['南侧水池',-222,-197,1.02,.22],['主席台',fx-36,fz,pi/2,-.13],['升旗台',fx+37,fz,-pi/2,-.26],['地下车库',garageX,-14,0,.06],['电动车棚',shedX,shedZ+shedD/2+4,0,.01],['孔子像',0,statueFront+3.45,0,-.155],['球场群雕',-154,-98,-pi/2,-.21],['校训石',stoneX,stoneZ+5.4,0,.038],['光荣榜',64.15,-207,pi/2,0],['东看台',fx+38,fz+21,-pi/2,-.04],['庭院长椅',-77,-116.55,.2,.24],['西北口',-242,-430,pi,.09],['综合楼北门',38,-260,pi-.59,-.18],['操场东路',-139.3,-310,0,-.05],['彦博楼门廊',-31,-126,0,-.06]
 ]
-const spots=[...outdoor,['教室',1.86,4.19,.21,.11],['教学走廊',5.97,5.32,.08,.04],['宿舍内景',28,3.3,0,.05],['礼堂内景',-34,8,0,-.082]]
+const spots=[...outdoor,['教室',1.36,6.85,.185,-.12],['教学走廊',5.97,5.32,.08,.04],['宿舍内景',28,3.3,0,.05],['礼堂内景',-34,8,0,-.082]]
 let roomName=''
 
 
@@ -38,8 +38,23 @@ function animateStudent(dt,run){
   body.position.set(0,.889,.049)
   body.rotation.set(0,0,0);studentChest.rotation.set(-.14,0,0);studentHead.rotation.set(.12,0,0)
   for(let {t,thigh,shin,foot,arm,fore} of legs){
-   const pedal=rideType===1?t*.4*cos(wheelSets[1][0].rotation.x*.48):0
-   thigh.rotation.set(1.34+pedal,0,t*.25);shin.rotation.x=-1.63-pedal*.5;foot.rotation.x=.29-pedal*.5
+   const crank=wheelSets[1][0].rotation.x*.48
+   let hip=1.34,knee=-1.63
+   if(rideType===1){
+    const {lever,platform}=cyclePedals[t<0?0:1]
+    lever.rotation.x=crank;platform.rotation.x=-crank
+    const down=(.889+.012*cos(2*crank)-(.39+t*.125*cos(crank)))/humanScale
+    const front=(.049-(.035+t*.125*sin(crank)))/humanScale
+    const length=clamp(Math.hypot(down,front),.09,.8249)
+    hip=atan2(front,down)+Math.acos(clamp((.428**2+length**2-.397**2)/(.856*length),-1,1))
+    knee=-Math.acos(clamp((length**2-.428**2-.397**2)/(2*.428*.397),-1,1))
+   }
+   if(rideType===1){
+    studentChest.rotation.set(-.29,.045*sin(crank),.047*cos(crank))
+    studentHead.rotation.x=.255
+    body.position.y=.889+.012*cos(2*crank)
+   }
+   thigh.rotation.set(hip,0,t*(rideType===1?.085:.25));shin.rotation.x=knee;foot.rotation.x=-hip-knee
    arm.rotation.set(1.04,0,t*.18);fore.rotation.set(.69,0,0)
   }
   return
@@ -283,6 +298,7 @@ scooter.name='电动踏板车';actor.add(scooter);scooter.visible=false
  piece(ball,jade,0,1.067,-.498,.19,.124,.145)
  piece(ball,0xfff3c8,0,1.065,-.608,.134,.082,.047)
 }
+const cyclePedals=[]
 const rideNames=['电动车','自行车','汽车'],rideMax=[9,5.4,18],rideAccel=[5,3,10]
 let rideType=0
 const vehicleModels=[scooter,new T.Group(),new T.Group()],wheelSets=[wheels,[],[]]
@@ -305,6 +321,10 @@ function rideTube(parent,a,b,r,c){
  bike.visible=car.visible=cockpit.visible=false
  const rim=new T.TorusGeometry(.287,.027,8,40),tire=new T.TorusGeometry(.232,.079,10,32)
  for(const t of [-1,1]){
+  const lever=new T.Group();lever.position.set(t*.115,.316,-.026);bike.add(lever)
+  rideTube(lever,[0,0,0],[0,t*.125,0],.014,silver)
+  const platform=vehiclePart(lever,cube,dark,0,t*.125,0,.11,.021,.088)
+  cyclePedals.push({lever,platform})
   const w=new T.Group();w.position.set(0,.315,.56*t);bike.add(w);wheelSets[1].push(w)
   vehiclePart(w,rim,dark,0,0,0,1,1,1).rotation.y=pi/2
   for(let j=0;j<16;j++)rideTube(w,[0,0,0],[0,.286*cos(j*pi/8),.286*sin(j*pi/8)],.004,silver)
@@ -329,6 +349,8 @@ function rideTube(parent,a,b,r,c){
   vehiclePart(car,cube,dark,t*.31,.825,.44,.47,.42,.15)
  }
  for(const [a,b] of [[[0,.31,.12],[0,.855,.18]],[[0,.31,.12],[0,.73,-.42]],[[0,.75,.16],[0,.8,-.4]],[[0,.74,-.41],[0,1.103,-.478]]])rideTube(bike,a,b,.023,red)
+ vehiclePart(bike,cylinder,dark,-.17,1.125,-.45,.039,.038,.039)
+ vehiclePart(bike,ball,silver,-.17,1.15,-.45,.045,.033,.045)
  vehiclePart(bike,ball,dark,0,.829,.135,.123,.043,.17)
  vehiclePart(car,cube,blue,0,.509,0,1.435,.423,3.18)
  vehiclePart(car,cube,dark,0,.338,0,1.45,.094,3.225)
@@ -345,6 +367,19 @@ function rideTube(parent,a,b,r,c){
   vehiclePart(cockpit,ball,0xe8af85,s*.27,1.123,-.441,.059,.051,.068)
  }
 }
+function ringBell(){
+ if(!riding||rideType!==1||muted)return
+ unlockCampusAudio()
+ if(!aud)return
+ const now=aud.currentTime+.015
+ for(const delay of [0,.128])for(const [f,a] of [[1096,.096],[1648,.042],[2754,.023],[3330,.017]]){
+  const osc=aud.createOscillator(),g=aud.createGain(),t=now+delay
+  osc.frequency.value=f*(delay?1.024:1)
+  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(a,t+.004);g.gain.exponentialRampToValueAtTime(.0001,t+.94)
+  osc.connect(g).connect(master);osc.start(t);osc.stop(t+.95)
+ }
+}
+$('bell').onclick=e=>{e.currentTarget.blur();ringBell()}
 function chooseVehicle(){
  if(riding||inside||flying||!mode)return
  rideType=(rideType+1)%3
@@ -464,13 +499,14 @@ function park(step){
 }
 function resetMotion(){basketball.stop();park(false);if(window.heliReset)heliReset();air=vy=speed=0}
 function actions(){
+ $('bell').hidden=!(riding&&rideType===1)
  $('vehicle').hidden=inside||!mode||flying||riding
  $('actions').hidden=!mode;$('ride').hidden=inside||!mode||flying;$('jump').hidden=riding||flying
  $('ride').textContent=riding?'下车 · E':nearby()?'上车 · E':'召车 · E'
  const hb=$('heliBtn'),bb=$('boomBtn')
  if(hb){hb.hidden=inside||!mode;hb.textContent=flying?'降落 · F':(typeof heliNear==='function'&&heliNear())?'登机 · F':'直升机 · F'}
  if(bb){bb.hidden=inside||!mode||!(flying||(typeof heliOut!=='undefined'&&heliOut))}
- if(mode)$('help').textContent=flying?'W/S 前后飞行　·　A/D 转向　·　空格上升 / Shift 下降　·　F 降落　·　G 引爆跳机':riding?'W 前进　·　S 刹车 / 倒车　·　A D 转向　·　E 下车　·　F 直升机':'WASD 移动　·　P 切换步速　·　空格跳跃'+(inside?'':'　·　V 切换车型　·　E 上下车　·　F 直升机')+'　·　M 地图'
+ if(mode)$('help').textContent=flying?'W/S 前后飞行　·　A/D 转向　·　空格上升 / Shift 下降　·　F 降落　·　G 引爆跳机':riding?(rideType===1?'Q 响铃　·　':'')+'W 前进　·　S 刹车 / 倒车　·　A D 转向　·　E 下车　·　F 直升机':'WASD 移动　·　P 切换步速　·　空格跳跃'+(inside?'':'　·　V 切换车型　·　E 上下车　·　F 直升机')+'　·　M 地图'
 }
 function mount(){
  if(inside||flying||air||vy||basketball.busy)return
@@ -566,7 +602,7 @@ function switchMode(i,reset=true){
  if(i===0&&inside){inside=false;room.visible=false;land.visible=world.visible=true;actor.position.set(-12,.09,-19);yaw=0}
  if(reset&&mode!==i){if(i===0){target.set(actor.position.x,3,actor.position.z);pitch=.58;dist=100}
  else if(!mode&&abs(target.x)<.1&&target.z===-54){actor.position.set(0,.1,14);pitch=-.05;yaw=0}else if(!mode){let x=target.x+sin(yaw)*12,z=target.z+cos(yaw)*12;for(let r=12;r<115;r+=1.6){x=target.x+sin(yaw)*r;z=target.z+cos(yaw)*r;if(!hit(x,z))break}if(hit(x,z)){x=9;z=-45}actor.position.set(x,walkY(x,z),z);pitch=.13}}
- mode=i;if(!i&&document.pointerLockElement)document.exitPointerLock?.();if(i===2&&riding)pitch=.235;actor.visible=mode===1;buttons.forEach((b,j)=>b.classList.toggle('selected',i===j))
+ mode=i;if(!i&&document.pointerLockElement)document.exitPointerLock?.();if(i===2&&riding)pitch=.235;if(i===2&&flying)pitch=.16;actor.visible=mode===1;buttons.forEach((b,j)=>b.classList.toggle('selected',i===j))
  $('help').textContent=!i?'拖动环绕　·　滚轮缩放　·　右键或 WASD 平移　·　M 地图　·　T 昼夜':'点击画面锁定视角（ESC 退出）　·　WASD 移动　·　P 切换步速　·　Shift 奔跑　·　空格跳跃　·　V 切换车型　·　E 上下车　·　T 昼夜'
  actions();dirty=true;light()}
 function go(i){
@@ -687,7 +723,7 @@ function safePoint(x,z){
  let a=j*tau/24,X=x+i*.26*cos(a),Z=z+i*.26*sin(a)
  if(!hit(X,Z))return [X,Z]
  }
- return inside?[1.86,4.38]:[0,14]
+ return inside?[1.36,4.68]:[0,14]
 }
 let dormReturn=null
 function move(dx,dz){
@@ -779,6 +815,7 @@ function stop(){speed=0;keys={};joyX=joyY=0;$('stick').style.transform=''}
 joy.onlostpointercapture=onblur=stop
 onkeydown=e=>{if(e.code==='KeyM'&&!e.repeat){if(document.pointerLockElement)document.exitPointerLock?.();showMap();return}if($('dlg').open)return;
  if(e.code==='KeyP'&&mode&&!riding&&!flying){if(!e.repeat)setPace(pace+1);return}
+ if(e.code==='KeyQ'&&riding&&rideType===1){if(!e.repeat)ringBell();return}
  if(e.code==='KeyV'){if(!e.repeat)chooseVehicle();return}
  const skill=basketball.keys[e.code]
  if(skill){e.preventDefault();if(!e.repeat)skill();return}
@@ -903,6 +940,18 @@ function fly(t){let n=route.length-1,k=Math.min(n-1,Math.floor(t*n)),u=t*n-k
 let last=performance.now(),lastMap=-1000,fpsFrames=0,fpsLast=performance.now()
 ;(()=>{try{let gl=render.getContext(),ext=gl.getExtension('WEBGL_debug_renderer_info');let r=ext?gl.getParameter(ext.UNMASKED_RENDERER_WEBGL):gl.getParameter(gl.RENDERER);$('gpu').textContent=r.replace(/^ANGLE \((?:[^,]+,\s*)?/,'').replace(/\s*Direct3D.*$/,'').slice(0,42);window.__gpuRenderer=r}catch(e){$('gpu').textContent='WebGL GPU'}})()
 // Curved, tapered blades with fixed roots and a shared travelling gust.
+const grassRange=$('grassRange')
+try{
+ const saved=localStorage.getItem('grassRange')
+ if(['16','32','56','80'].includes(saved))grassRange.value=saved
+}catch{}
+if(safeMode){grassRange.disabled=true;grassRange.options[grassRange.selectedIndex].text='低负载关闭'}
+const grassRadius={value:+grassRange.value}
+grassRange.onchange=()=>{
+ grassRadius.value=+grassRange.value;dirty=true
+ try{localStorage.setItem('grassRange',grassRange.value)}catch{}
+}
+let fillGrass=()=>{},fillDistantGrass=()=>{}
 const meadowTiles=[]
 if(!safeMode){
  const blades=new T.BufferGeometry(),vertices=[],colors=[],indices=[]
@@ -920,10 +969,12 @@ if(!safeMode){
  blades.setIndex(indices);blades.computeVertexNormals()
  const material=mat({side:T.DoubleSide,vertexColors:true})
  material.onBeforeCompile=s=>{
-  s.uniforms.grassWind=uTime
-  s.vertexShader='uniform float grassWind;\n'+s.vertexShader.replace('#include <project_vertex>',`
+  s.uniforms.grassWind=uTime;s.uniforms.grassRadius=grassRadius
+  s.vertexShader='uniform float grassWind,grassRadius;\n'+s.vertexShader.replace('#include <project_vertex>',`
    #ifdef USE_INSTANCING
    vec2 stem=instanceMatrix[3].xz;
+   float viewRange=distance(instanceMatrix[3].xyz,cameraPosition/1.953125);
+   transformed*=1.-smoothstep(grassRadius*.82,grassRadius,viewRange);
    float wave=sin(dot(stem,vec2(.87,.31))-grassWind*2.2)+.45*sin(stem.y*2.2-grassWind*3.6);
    transformed.xz+=vec2(dot(instanceMatrix[0].xz,vec2(.8,.3)),dot(instanceMatrix[2].xz,vec2(.8,.3)))*position.y*position.y*wave;
    #endif
@@ -946,24 +997,210 @@ if(!safeMode){
  for(let k=0;k<9;k++)tile(-111+k*10,-187,10,28,forestPlots[0])
  tile(-50,-240,27,20,[[-50,-222],[-43,-235],[-34,-240],[-23,-226],[-25,-220]])
  tile(21,-179,23,22,[[21,-166],[29,-179],[43,-169],[32,-159],[23,-157]])
+ // Recycle a bounded set of nearby patches, filling the nearest missing ones first.
+ const patches=new Map(),pool=[],blade=new T.Object3D()
+ fillGrass=p=>{
+  const u=Math.floor(p.x/4),v=Math.floor(p.z/4)
+  const enabled=!inside&&!snowy&&p.y<17
+  for(const [key,o] of patches)if(!enabled||abs(o.userData.u-u)>3||abs(o.userData.v-v)>3){
+   o.visible=false;patches.delete(key);pool.push(o)
+  }
+  if(!enabled)return
+  let quota=2
+  for(let r=0;r<=3;r++)for(let i=u-r;i<=u+r;i++)for(let j=v-r;j<=v+r;j++){
+   const key=i+','+j
+   if(patches.has(key))continue
+   let o=pool.pop()
+   if(!o){o=new T.InstancedMesh(blades,material,256);o.receiveShadow=true;land.add(o)}
+   patches.set(key,o);o.userData={u:i,v:j}
+   let n=0,seed=(i*73856093)^(j*19349663)
+   const rand=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296)
+   for(let a=0;a<8;a++)for(let b=0;b<8;b++){
+    const x=i*4+a*.5+.25,z=j*4+b*.5+.25
+    if(x< -284||x>154||z< -437||z>-.5||isFieldGround(x,z)||!supportsGrass(x,z)||surfaceAt(x,z)!=='grass')continue
+    for(let k=0;k<4;k++){
+     const X=x+.45*(rand()-.5),Z=z+.45*(rand()-.5)
+     if(pavedFootprint(X,Z)||onNewPath(X,Z)||hill(X,Z)>.01&&surfaceAt(X,Z)!=='grass')continue
+     blade.position.set(X,hill(X,Z)-.012,Z)
+     blade.rotation.y=rand()*tau
+     blade.scale.setScalar(.43+.49*rand()+.1*sin(X*1.2+Z))
+     blade.updateMatrix();o.setMatrixAt(n++,blade.matrix)
+    }
+   }
+   o.count=n;o.visible=n>0;o.instanceMatrix.needsUpdate=true;o.boundingSphere=null
+   if(!--quota)return
+  }
+ }
+ // Coarse tufts stay in place as the high-density patches move around the player.
+ const farTiles=new Map(),spares=[]
+ const sparse=blades.clone()
+ sparse.setDrawRange(0,4*9)
+ fillDistantGrass=p=>{
+  const range=grassRadius.value,extent=Math.ceil(range/10)+1
+  const u=Math.floor(p.x/10),v=Math.floor(p.z/10)
+  const active=!inside&&!snowy&&p.y<range+8
+  const within=(i,j)=>(i*10+5-p.x)**2+(j*10+5-p.z)**2<(range+8)**2
+  for(const [key,o] of farTiles)if(!active||!within(o.userData.i,o.userData.j)){
+   o.visible=false;farTiles.delete(key);spares.push(o)
+  }
+  if(!active)return
+  const start=performance.now()
+  for(let r=0;r<=extent;r++)for(let i=u-r;i<=u+r;i++)for(let j=v-r;j<=v+r;j++){
+   if(max(abs(i-u),abs(j-v))!==r||!within(i,j))continue
+   const id=i*1024+j
+   if(farTiles.has(id))continue
+   const o=spares.pop()||new T.InstancedMesh(sparse,material,400)
+   if(!o.parent){o.name='grass-distance';land.add(o)}
+   o.userData={i,j};farTiles.set(id,o)
+   let n=0,seed=(i*83492791)^(j*29712151)
+   const rand=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296)
+   for(let k=0;k<100;k++){
+    const x=i*10+k%10+.5,z=j*10+Math.floor(k/10)+.5
+    if(x< -284||x>154||z< -437||z>-.5||isFieldGround(x,z)||!supportsGrass(x,z)||surfaceAt(x,z)!=='grass')continue
+    for(let b=0;b<4;b++){
+     const X=x+.55*(rand()-.5),Z=z+.55*(rand()-.5)
+     if(pavedFootprint(X,Z)||onNewPath(X,Z)||hill(X,Z)>.01&&surfaceAt(X,Z)!=='grass')continue
+     blade.position.set(X,hill(X,Z)-.015,Z)
+     blade.rotation.y=rand()*tau
+     blade.scale.set(1.48,.62+.55*rand(),1.48)
+     blade.updateMatrix();o.setMatrixAt(n++,blade.matrix)
+    }
+   }
+   o.count=n;o.visible=n>0;o.instanceMatrix.needsUpdate=true;o.boundingSphere=null
+   if(performance.now()-start>3)return
+  }
+ }
 }
 // One wind-driven batch, only within the local canopy.
+// Persistent loose leaves. A moving gust supplies force, never a texture offset.
+function looseLitter(shape){
+ const count=safeMode?96:520
+ const mesh=new T.InstancedMesh(shape,new T.MeshLambertMaterial({side:T.DoubleSide}),count)
+ mesh.name='loose-ginkgo';mesh.frustumCulled=false;mesh.receiveShadow=true
+ mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
+ mesh.visible=false;land.add(mesh)
+ const pose=new T.Object3D(),leaves=[],grid=new Map()
+ const key=(x,z)=>Math.floor(x/8)*1024+Math.floor(z/8)
+ function ground(x,z){
+  const id=key(x,z)
+  let cell=grid.get(id)
+  if(!cell){
+   const X=Math.floor(x/8)*8,Z=Math.floor(z/8)*8
+   const planes=flatSurfaces.filter(({box:b})=>b.max.x>=X&&b.min.x<X+8&&b.max.z>=Z&&b.min.z<Z+8)
+   const roads=[]
+   for(const {frames,y} of roads9)for(const [a,b] of frames)
+    if(abs(a-X-4)<roadRadius+7&&abs(b-Z-4)<roadRadius+7)roads.push([a,b,y])
+   cell={planes,roads};grid.set(id,cell)
+  }
+  let y=hill(x,z)
+  for(const {box:b,inv,bounds} of cell.planes){
+   if(b.max.y<=y)break
+   if(x<b.min.x||x>b.max.x||z<b.min.z||z>b.max.z)continue
+   if(inv){
+    const q=V(x,b.max.y,z).applyMatrix4(inv)
+    if(q.x<bounds.min.x||q.x>bounds.max.x||q.y<bounds.min.y||q.y>bounds.max.y)continue
+   }
+   y=b.max.y;break
+  }
+  for(const [a,b,h] of cell.roads){
+   const d=(a-x)**2+(b-z)**2
+   if(d<(roadRadius+2.3)**2)y=max(y,d<roadRadius**2?h:.094-h*.08)
+  }
+  return y
+ }
+ const rand=Math.random
+ let anchors=[],cx=Infinity,cz=Infinity,time=0,next=.6,wind=null
+ for(let i=0;i<count;i++){
+  leaves.push({x:Infinity,z:Infinity,size:.041+.049*rand(),seed:6.28*rand(),weight:.35+rand()})
+  mesh.setColorAt(i,new T.Color([0xc47a21,0xe9a821,0xf5c543,0xa95c18,0xf3d866][i%5]))
+ }
+ return (p,dt)=>{
+  mesh.visible=foliageEnabled.value&&!snowy&&!inside&&p.y<19
+  if(!mesh.visible)return
+  if(Math.hypot(p.x-cx,p.z-cz)>3){
+   cx=p.x;cz=p.z
+   anchors=leafSources.filter(([x,z])=>Math.hypot(x-cx,z-cz)<17)
+   if(grid.size>180)grid.clear()
+  }
+  if(!anchors.length){mesh.visible=false;return}
+  time+=dt
+  if(time>=next){
+   const angle=.55*sin(time*.81)+.38*rand()-.19
+   wind={x:p.x+sin(yaw)*-3,z:p.z-cos(yaw)*3,u:cos(angle),v:sin(angle),start:time}
+   next=time+4+rand()*3
+  }
+  let index=0
+  for(const l of leaves){
+   if((l.x-p.x)**2+(l.z-p.z)**2>21**2){
+    const [x,z]=anchors[Math.floor(rand()*anchors.length)]
+    const a=rand()*tau,r=1+rand()*5
+    l.x=x+r*cos(a);l.z=z+r*sin(a)
+    if(onCourtDeck(l.x,l.z)||hit(l.x,l.z,true)||isFieldGround(l.x,l.z)){
+     l.x=Infinity;pose.scale.setScalar(0);pose.position.set(0,-1,0);pose.updateMatrix()
+     mesh.setMatrixAt(index++,pose.matrix);continue
+    }
+    l.floor=ground(l.x,l.z);l.y=l.floor;l.vx=l.vz=l.vy=l.roll=0;l.angle=rand()*tau;l.last=-1
+   }
+   if(wind&&l.last!==wind.start){
+    const x=l.x-wind.x,z=l.z-wind.z
+    const front=(time-wind.start)*7-11
+    const cross=-x*wind.v+z*wind.u
+    const power=1-abs(cross)/10+.22*sin(x+z*.6)
+    if(front>x*wind.u+z*wind.v+.7*sin(l.seed)){
+     l.last=wind.start
+     if(power>.12&&rand()<.68){
+      const kick=min(3.6,(.55+rand()*1.6)*power/l.weight)
+      const side=rand()-.5
+      l.vx=kick*(wind.u-side*wind.v);l.vz=kick*(wind.v+side*wind.u)
+      l.vy=kick*rand()*1.17;l.spin=(rand()-.5)*15
+     }
+    }
+   }
+   if(l.vx||l.vz||l.vy||l.y>l.floor){
+    const n=Math.ceil(dt/.022)
+    for(let j=0;j<n;j++){
+     const h=dt/n,x=l.x+h*l.vx,z=l.z+h*l.vz,y=ground(x,z)
+     if(y>l.y+.055||onCourtDeck(x,z)||hit(x,z,true)){l.vx*=-.25;l.vz*=-.25}
+     else{l.x=x;l.z=z;l.floor=y}
+     l.vy-=h*(6.1+1.4*sin(l.seed+time*12))
+     l.y+=h*l.vy
+     const contact=l.y<=l.floor
+     if(contact){l.y=l.floor;l.vy=l.vy<-.74?-l.vy*.27:0}
+     const drag=Math.exp(-h*(contact?4.6*l.weight:.83))
+     l.vx*=drag;l.vz*=drag
+     const speed=Math.hypot(l.vx,l.vz)
+     l.angle+=h*l.spin*min(1,speed)
+     l.roll=contact?l.roll*Math.exp(-h*17):l.roll+h*(l.spin+3*sin(time*9+l.seed))
+     if(contact&&speed<.055&&!l.vy){l.vx=l.vz=l.roll=0;break}
+    }
+   }
+   const tilt=l.roll+.08*sin(l.seed)
+   pose.rotation.set(-pi/2+tilt,l.angle,0,'YXZ')
+   pose.position.set(l.x,l.y+.004+l.size*(.22+abs(sin(tilt))),l.z)
+   pose.scale.setScalar(l.size);pose.updateMatrix()
+   mesh.setMatrixAt(index++,pose.matrix)
+  }
+  mesh.count=index;mesh.instanceMatrix.needsUpdate=true
+ }
+}
+let blowLeaves
 const drift=(()=>{
  const c=litterMask.image.getContext('2d')
  c.fillStyle='black';c.fillRect(0,0,512,512)
  for(let [x,z] of leafSources){
-  let a=x+320,b=z+452,r=5+scatter()*4
+  let a=x+320,b=z+452,r=4.5+scatter()*2.6
   const falloff=c.createRadialGradient(a,b,0,a,b,r)
-  falloff.addColorStop(0,'white');falloff.addColorStop(.43,'#ffffffdb');falloff.addColorStop(1,'#ffffff00')
+  falloff.addColorStop(0,'white');falloff.addColorStop(.57,'#fffffff5');falloff.addColorStop(1,'#ffffff00')
   c.fillStyle=falloff;c.fillRect(a-r,b-r,2*r,2*r)
  }
  litterMask.needsUpdate=true
  const g=new T.BufferGeometry()
  g.setAttribute('position',new T.Float32BufferAttribute([0,0,0,-.94,.58,0,-.63,.98,.12,-.1,1,.23,0,.64,.25,.18,1,.22,.69,.93,.11,.94,.52,0,-.04,-.65,0,.04,-.65,0],3))
  g.setIndex([0,1,2,0,2,3,0,3,4,0,4,5,0,5,6,0,6,7,8,9,4]);g.computeVertexNormals()
+ blowLeaves=looseLitter(g)
  const m=mat({side:T.DoubleSide})
  m.onBeforeCompile=s=>{
-  s.uniforms.clockWind=uTime
+  s.uniforms.clockWind=leafClock
   s.vertexShader='uniform float clockWind;\n'+s.vertexShader.replace('#include <project_vertex>',`
    float phase=instanceMatrix[3].x*19.+instanceMatrix[3].z*31.;
    float t=clockWind*(.8+.24*sin(phase))+phase;
@@ -977,26 +1214,28 @@ const drift=(()=>{
    mvPosition+=modelViewMatrix*vec4(offset,0.);
    gl_Position=projectionMatrix*mvPosition;`)
  }
- const mesh=new T.InstancedMesh(g,m,safeMode?192:960),obj=new T.Object3D()
+ const mesh=new T.InstancedMesh(g,m,safeMode?384:1920),obj=new T.Object3D()
  mesh.frustumCulled=false;mesh.visible=false;land.add(mesh)
- let px=Infinity,pz=Infinity
+ let px=Infinity,pz=Infinity,capacity=0
  return p=>{
-  mesh.visible=foliageEnabled.value&&!inside&&p.y<24
+  mesh.visible=foliageEnabled.value&&!snowy&&!inside&&p.y<24
   if(!mesh.visible)return
   if(Math.hypot(p.x-px,p.z-pz)>4){
    px=p.x;pz=p.z
    let n=0
-   for(let [x,z,h] of leafSources){
+   for(let i=0;i<34&&n<mesh.instanceMatrix.count;i++)for(let [x,z,h,foot] of leafSources){
     if(Math.hypot(x-px,z-pz)>30)continue
-    for(let i=0;i<17&&n<mesh.instanceMatrix.count;i++){
-     obj.position.set(x+6*scatter()-3,h*(.42+.33*scatter()),z+6*scatter()-3)
+    if(n>=mesh.instanceMatrix.count)break
+    {
+     obj.position.set(x+6*scatter()-3,foot+h*(.42+.33*scatter()),z+6*scatter()-3)
      obj.scale.setScalar(.047+.044*scatter());obj.updateMatrix()
-     mesh.setMatrixAt(n,obj.matrix);mesh.setColorAt(n++,new T.Color(i%3?0xffce21:0xffe36a))
+     mesh.setMatrixAt(n,obj.matrix);mesh.setColorAt(n++,new T.Color((n+i)%3?0xffce21:0xffe36a))
     }
    }
-   mesh.count=n;mesh.instanceMatrix.needsUpdate=true
+   capacity=n;mesh.instanceMatrix.needsUpdate=true
    if(n)mesh.instanceColor.needsUpdate=true
   }
+  mesh.count=Math.round(capacity*leafAmount.value/200)
   mesh.visible=mesh.count>0
  }
 })()
@@ -1004,16 +1243,27 @@ const leavesButton=$('leaves')
 function setLeaves(on){
  foliageEnabled.value=on
  leavesButton.setAttribute('aria-pressed',String(on))
- leavesButton.textContent=on?'落叶 开':'落叶 关'
+ leavesButton.textContent='草地·落叶'
  dirty=true
 }
 try{const pref=localStorage.getItem('campusLeaves');if(pref!==null&&!safeMode)foliageEnabled.value=pref==='true'}catch{}
 setLeaves(foliageEnabled.value)
-leavesButton.onclick=()=>{
- setLeaves(!foliageEnabled.value)
+const leafAmount=$('leafAmount'),leafSpeed=$('leafSpeed')
+$('leafOn').checked=foliageEnabled.value
+$('leafOn').onchange=e=>{
+ setLeaves(e.target.checked)
  try{localStorage.setItem('campusLeaves',String(foliageEnabled.value))}catch{}
- leavesButton.blur()
 }
+for(const [slider,label] of [[leafAmount,'amountText'],[leafSpeed,'speedText']]){
+ try{slider.value=localStorage.getItem(slider.id)??100}catch{}
+ slider.oninput=()=>{
+  $(label).textContent=slider.value+'%'
+  dirty=true
+  try{localStorage.setItem(slider.id,slider.value)}catch{}
+ }
+ slider.oninput()
+}
+let bobStrength=0
 function frame(now){
  if(failed)return
  if(document.hidden||$('dlg').open){last=now;fpsFrames=0;fpsLast=now;requestAnimationFrame(frame);return}
@@ -1028,6 +1278,7 @@ function frame(now){
  dirty=true
  if(touring){let t=(now-touring)/55000;fly(clamp(t,0,1));if(t>=1)cancelTour()}
  let dt=min(.085,(now-last)/1000);last=now;let dx=(keys.KeyD||0)-(keys.KeyA||0)+joyX,dz=(keys.KeyS||0)-(keys.KeyW||0)+(mode?((keys.ArrowDown||0)-(keys.ArrowUp||0)):0)+joyY,len=Math.hypot(dx,dz),run=keys.ShiftLeft||keys.ShiftRight||Math.hypot(joyX,joyY)>.86
+ leafClock.value+=dt*leafSpeed.value/100
  const walking=mode&&!riding&&!flying
  paceButton.hidden=!walking
  if(walking&&mode===2){
@@ -1070,6 +1321,11 @@ function frame(now){
  actor.visible=true
  studentHead.visible=mode!==2
  body.visible=mode!==2&&!(riding&&rideType===2)
+ for(const panel of cockpitTrim)panel.visible=!(flying&&mode===2)
+ if(flying&&mode===2){
+  p.copy(actor.position).add(V(0,1.365,-.06).multiplyScalar(humanScale).applyQuaternion(actor.quaternion))
+  back.set(0,sin(clamp(pitch,-.27,.47)),cos(clamp(pitch,-.27,.47))).applyQuaternion(actor.quaternion)
+ }
  if(riding&&mode===2){
   actor.visible=true
   const offset=rideType===2?V(-.27,1.086,.088):V(0,1.438,.055)
@@ -1081,15 +1337,26 @@ function frame(now){
  }else if(mode===1){let lim=flying?8.6:riding?5.05:humanScale*(inside?2.35:5.45);for(let r=.2;r<lim;r+=.19){let v=p.clone().addScaledVector(back,r);if(!flying&&(hit(v.x,v.z,true,v.y)||(!inside&&abs(v.x-cx)<2.98&&abs(v.z-cz)<2.98)))break;d=r}
  actor.visible=flying||d>humanScale*(inside?1.65:2.85);if(!actor.visible)d=0}
  cam.position.copy(p).addScaledVector(back,d);cam.position.y=clamp(cam.position.y,inside?.56:walkY(cam.position.x,cam.position.z)+.63,inside?(p.x<-10?8:3.36):flying?240:200)
+ if(mode===2&&walking&&!basketball.busy&&!air&&!vy){
+  const intensity=moving*(run?1.35:clamp(gait[1],.64,1))*(snowy?1.09:1)
+  bobStrength+=(intensity-bobStrength)*(1-Math.exp(-dt*17))
+  const stride=steps-.23
+  cam.position.y+=bobStrength*(-.048*cos(2*stride)-.007*cos(4*stride))
+  const sway=.033*sin(stride)*bobStrength
+  cam.position.x+=cos(yaw)*sway;cam.position.z-=sin(yaw)*sway
+  p.copy(cam.position)
+  back.y+=.006*bobStrength*sin(2*stride)
+ }else bobStrength=0
  if(window.heliCamShake)heliCamShake(cam.position)
+ if(flying&&mode===2)cam.position.copy(p)
  cam.lookAt(d?p.add(V(0,max(0,-pitch-.12)*3.1,0)):p.sub(back))}
- cam.far=max(2050,dist+1280);cam.near=mode?.16*humanScale:clamp(cam.position.y*.03,.23,14);cam.fov=mode?69:(cam.aspect<.8?63:50);cam.near*=siteScale;cam.far*=siteScale;cam.updateProjectionMatrix();sky.position.copy(cam.position).multiplyScalar(siteScale)
+ cam.far=max(2050,dist+1280);cam.near=mode===2&&basketball.showingHands?.035*humanScale:mode?.16*humanScale:clamp(cam.position.y*.03,.23,14);cam.fov=mode?69:(cam.aspect<.8?63:50);cam.near*=siteScale;cam.far*=siteScale;cam.updateProjectionMatrix();sky.position.copy(cam.position).multiplyScalar(siteScale)
  world.visible=!inside&&(mode!==0||cam.position.y>76||(cam.position.z<111&&cam.position.z>-376&&cam.position.x>-286))
  if(now-lastMap>120){chart();lastMap=now;let p=mode?actor.position:target,best=1e6,name='';for(let s of outdoor){let l=Math.hypot(s[1]-p.x,s[2]-p.z);if(l<best){name=s[0];best=l}}
  $('mini').style.display=inside?'none':'block';$('loc').textContent=inside?roomName:!mode&&dist>176?(p.z<-220?'北区鸟瞰':'校园全景'):!mode&&abs(p.x)<11&&p.z>-142?'银杏广场':name}
  scene.fog.density=inside?.013:mode?.0023:clamp(.245/dist,.00034,.00212)
  scene.fog.density/=siteScale;if(!inside)for(const part of staticParts)part.o.visible=!mode||flying||part.center.distanceToSquared(cam.position)<part.limit*part.limit
- for(const tile of meadowTiles)tile.o.visible=!inside&&tile.center.distanceToSquared(cam.position)<tile.limit**2
- drift(cam.position);cam.position.multiplyScalar(siteScale);winterFrame(dt);updateDriveAudio();render.render(scene,cam);renderedWinterFrames++;dirty=false}
+ for(const tile of meadowTiles)tile.o.visible=!inside&&!snowy&&tile.center.distanceToSquared(cam.position)<max(tile.limit,grassRadius.value+16)**2
+ fillGrass(cam.position);fillDistantGrass(cam.position);drift(cam.position);blowLeaves(cam.position,dt);cam.position.multiplyScalar(siteScale);winterFrame(dt);updateDriveAudio();render.render(scene,cam);renderedWinterFrames++;dirty=false}
  requestAnimationFrame(frame)}
 Promise.all(jxMaps).then(()=>{home();actor.position.set(0,walkY(0,14),14);yaw=0;pitch=.08;switchMode(1,false);last=fpsLast=performance.now();frame(last);$('load').style.display='none';window.ready=true})
