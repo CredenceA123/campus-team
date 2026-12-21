@@ -873,8 +873,13 @@ for(let i=0;i<8;i++){let a=1.04+.125*i;draw(arcCenter+56.53*sin(a),tz-56.53*cos(
 draw(px,pz,7,7,'#a54128')
 for(let [x,z,h,t,inForest] of trees){ctx.fillStyle=inForest?'#568658':'#96b487';ctx.beginPath();ctx.arc(x,z,2.4,0,tau);ctx.fill()}
 draw(-204,-98,126,161,'#70b6ac');draw(-204,-34.95,126,34.9,'#da9183');draw(-229.5,-67.9,75,31,'#da9183')
-for(let [x,z] of hoops)draw(x,z,15,28,x===-252?'#2766a1':'#529992')
-draw(-193,-11,27,10,'#7592a4');draw(garageX,-150.5,2*garageHalf,35,'#778184');draw(-252,-35,17,29,'#2766a1')
+for(let [x,z] of hoops)draw(x,z,15,28,'#529992')
+for(const [x,z] of westVolleyball){
+ draw(x,z,17,29,'#2766a1')
+ draw(x,z,9,18,'#4594bd')
+ draw(x,z,10,.8,'#ffffff')
+}
+draw(-193,-11,27,10,'#7592a4');draw(garageX,-150.5,2*garageHalf,35,'#778184')
 draw(fx,fz,122,188,'#cec5ab')
 ctx.beginPath();ctx.roundRect(fx-47,fz-89,94,178,46);ctx.fillStyle='#c77961';ctx.fill();draw(fx,fz,68,105,'#95ba76')
 for(const r of fieldExits)draw(r.x,r.z0+(r.t<0?7.25:-.5),r.width,r.t<0?14.5:28,'#fff9e9')
@@ -891,6 +896,7 @@ for(let r of fieldExits){
  ctx.stroke()
 }
 draw(-139.3,-330,10.8,162,'#858b88')
+for(const z of plazaPools)draw(0,z,5.54,17.1,'#52b4c5')
 draw(pondX,pondZ,13,13,'#4d9ca9');draw(garageX,-36.5,2*garageHalf,35,'#778184');draw(shedX,shedZ,shedW,shedD,'#f8f9f4')
 for(let [x,z,r,c] of [[cx,cz,23,'#f6ebce'],[0,tz,hallRadius,'#689cc3'],[cx,cz,10.5,'#709464']]){ctx.beginPath();ctx.arc(x,z,r,0,tau);ctx.fillStyle=c;ctx.fill()}
 draw(cx,cz,3,22,'#f6ebce');draw(cx,cz,22,3,'#f6ebce')

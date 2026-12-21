@@ -200,7 +200,11 @@ try{
  const northRamp=travel(garageX,-173,0,.5,76)
  test(northRamp[2]<-139.6&&northRamp[1]<-3.6,'北车库底端')
  test(travel(garageX,-141,0,-.5,64)[2]<-172.95,'北车库上坡')
- test(!hoops.some(([x,z])=>x===-252&&z===-35)&&hit(-252,-50.5)&&hit(-252,-17.5)&&hit(-267,-35),'封闭足球场')
+ test(hit(-252,-50.5)&&hit(-252,-17.5)&&hit(-267,-35),'排球场围网')
+ for(const z of [-35,-66]){
+  test(!hoops.some(([x,v])=>abs(x+252)<8&&abs(v-z)<14),['排球场无篮球架',z])
+  test(hit(-252,z)&&!hit(-245.6,z)&&!hit(-252,z+7)&&!hit(-252,z-7),['排球网及两侧通道',z])
+ }
  test(travel(53,-130,0,.25,106)[2]>-104,'报告厅院落')
  test(!hit(-240,-53)&&hit(-240,-20)&&hit(-240,-35),'球场围网出入口')
  let ram=travel(garageX,-14,0,-.5,76)

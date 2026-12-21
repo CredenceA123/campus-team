@@ -744,6 +744,68 @@ float glint=pow(max(0.,dot(rr,normalize(uSunDir))),140.)*(1.-uNight)*1.8;
 vec3 deepWater=outgoingLight*(.58+.08*(w1+w2))+vec3(.03,.12,.14);
 outgoingLight=mix(deepWater,skyRef,fres)+vec3(1.,.94,.8)*glint;`)
 const pondColor=0x287982
+// Shallow plaza basins. Shade refraction, caustics and reflected light in one pass.
+const plazaPools=[-34,-90,-123]
+const poolWater=surface(`
+vec2 p=wp.xz;
+float t=uTime*.74;
+float resolution=max(length(dFdx(p)),length(dFdy(p)));
+float details=1.-smoothstep(.026,.16,resolution);
+vec2 flow=vec2(noise(p*1.55+vec2(.28,-.14)*t),noise(p*2.34-vec2(.15,.19)*t))-.5;
+vec2 ripple=vec2(sin(dot(p,vec2(3.6,6.1))+t*1.75+flow.x*4.),
+                 cos(dot(p,vec2(7.3,-4.9))-t*1.41+flow.y*4.));
+vec2 fine=vec2(noise(p*8.1+t*.53),noise(p*12.3-t*.67))-.5;
+vec2 slope=flow*.15+ripple*.027+fine*.099*details;
+vec3 n=normalize(vec3(slope.x,1.,slope.y));
+vec3 eye=normalize(cameraPosition/${siteScale}-wp);
+vec3 ray=reflect(-eye,n);
+vec3 through=refract(-eye,n,.751);
+vec3 along=abs(vec3(p.y)-vec3(${plazaPools.map(z=>z.toFixed(1)).join(',')}));
+float distanceToWall=min(2.77-abs(p.x),8.55-min(along.x,min(along.y,along.z)));
+float edge=smoothstep(0.,.58,distanceToWall);
+vec2 floorP=p+through.xz*.42/max(.35,-through.y)+slope*.36;
+// Blue-green ceramic mosaic beneath the ripples, with filtered grout lines.
+vec2 tile=floorP*5.;
+vec2 border=abs(fract(tile+.5)-.5)/max(fwidth(tile),vec2(.001));
+float seam=(1.-smoothstep(.0,.82,min(border.x,border.y)))*(1.-smoothstep(.015,.087,resolution));
+vec3 ceramic=mix(vec3(.015,.23,.29),vec3(.038,.37,.40),noise(floorP*.52));
+ceramic*=1.+details*.21*(hash(floor(tile))-.5);
+ceramic+=vec3(.038,.049,.046)*seam;
+// Warp the nearest two wave fronts to form a shifting network of focused light.
+vec2 cell=(floorP+.29*flow+.08*ripple)*2.22;
+vec2 id=floor(cell),f=fract(cell);
+float d1=9.,d2=9.;
+for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++){
+ vec2 q=vec2(float(i),float(j));
+ vec2 seed=vec2(hash(id+q),hash(id+q+35.3));
+ vec2 v=q+.5+.37*sin(6.283*seed+t*.73)-f;
+ float d=dot(v,v);
+ d2=min(d2,max(d1,d));d1=min(d1,d);
+}
+float focus=exp(-13.*(d2-d1))*(.32+.68*noise(p*1.45-.19*t))*details;
+float shade=clamp(outgoingLight.g*1.58,.08,1.1);
+vec3 bed=(ceramic+vec3(.18,.44,.4)*focus)*shade*(.47+.53*edge);
+float facing=clamp(dot(n,eye),0.,1.);
+float fresnel=.103+.86*pow(1.-facing,3.7);
+float clouds=smoothstep(.39,.75,fb(ray.xz*2.9/(abs(ray.y)+.24)+vec2(.014*t,0.)));
+vec3 skyColor=mix(vec3(.14,.39,.71),vec3(.83,.94,1.),clouds);
+skyColor=mix(skyColor,vec3(.89,.36,.14)+clouds*.34,dusk);
+skyColor=mix(skyColor,vec3(.033,.08,.17),uNight);
+// Project the rows of lanterns beside the pools into the reflected ray.
+float lampDist=(6.23-sign(ray.x)*p.x)/max(.001,abs(ray.x));
+float lampY=.62+lampDist*ray.y;
+float lampZ=abs(mod(p.y+lampDist*ray.z+22.+4.175,8.35)-4.175);
+float lamp=(1.-smoothstep(.12,.35,lampZ))*smoothstep(3.2,3.48,lampY)*(1.-smoothstep(5.2,5.5,lampY));
+float hedge=1.-smoothstep(.04,.18+.10*noise(ray.xz*21.),ray.y);
+skyColor=mix(skyColor,vec3(.025,.066,.026)*(1.-.85*uNight),hedge);
+float sunDot=clamp(dot(ray,normalize(uSunDir)),0.,1.);
+float sunSpot=(pow(sunDot,108.)*.43+pow(sunDot,930.)*3.2)*shade;
+float halo=exp(-2.4*lampZ-.86*abs(lampY-4.35))*uNight;
+vec3 shine=mix(vec3(1.,.9,.69),vec3(.45,.68,1.),uNight)*sunSpot
+          +vec3(1.,.64,.27)*(lamp*(.23+1.4*uNight)+.43*halo);
+outgoingLight=mix(bed,skyColor,fresnel)+shine+vec3(.16,.32,.35)*exp(-35.*abs(distanceToWall-.035))*shade;
+`)
+
 area='银杏广场 · 心声'
 {
  const saved=area
@@ -762,10 +824,17 @@ for(const t of [-1,1]){
 }
 for(let i=-5;i<=5;i++)for(let t of [-1,1])ground(10*t,-35+i*2.4,7.45,.019,0x736858,.076)
 
-for(let z of [-34,-90,-123]){
+for(const z of plazaPools){
  B(0,.17,z,11.3,.34,25,con);B(0,.36,z,10.8,.1,24.6,0x879344)
- B(0,.47,z,6,.2,17.6,white);B(0,.58,z,5.54,.08,17.1,pondColor)
- ground(0,z,5.54,17.1,pondColor,.624,pondSurface)
+ B(0,.46,z,6,.1,17.6,0x275962)
+ ground(0,z,5.56,17.12,0xffffff,.62,poolWater)
+ // Segmented stone coping stands above the waterline. Leave the centre recessed.
+ for(const side of [-1,1]){
+  B(side*2.88,.565,z,.22,.22,17.1,0x83989b)
+  B(0,.565,z+side*8.675,6,.22,.25,0x83989b)
+  for(let j=-9;j<=9;j++)B(side*2.89,.688,z+j*.9,.275,.076,.892,0xd2cbbd)
+  for(let j=0;j<6;j++)B(j-2.5,.688,z+side*8.694,.993,.076,.288,0xd2cbbd)
+ }
  block(0,z,10.9,24.6)
  for(let s of [-1,1]){hedge(s*4.65,z,1.2,23,1.01);hedge(0,z+s*11,9.6,1,1)
  for(let i=-4;i<=4;i++)plant(s*3.75,z+i*2,.75,pick([0xabb546,0x6e8825,0xa64034]),.39)}
@@ -1758,6 +1827,8 @@ sideFront(101.6,-230,()=>{
  // Recessed entrance, shaded transom and glazed doors.
  B(0,6.3,10.1,12,5.2,1.7,0x493a33)
  B(0,5.46,11.02,9.2,3.42,.09,0x1e2526)
+ B(0,6.65,11.1,1.56,.671,.06,0xaeb3b1)
+ sign('入口',0,6.65,11.14,1.49,.61,'#d21518',0,false,'#ffffff','Microsoft YaHei,sans-serif')
  for(const side of [-1,1]){
   grid(side*3.32,4.99,11.09,2.23,2.44,2,2,0,0x132d35)
   B(side*3.81,5.16,11.29,.59,1.45,.045,0x88231b)
@@ -3051,8 +3122,7 @@ for(let i=0;i<5;i++)for(let j=0;j<(i<3?3:4);j++){
  let x=-253.6+i*24.8,z=-161.6+j*31.18
  hoops.push([x,z])
 }
-for(const [x,z] of [...hoops,[-252,-66]]){
- if(x===-252){hoops.push([x,z]);ground(x,z,17,29,0x2766a1,.058)}
+for(const [x,z] of hoops){
  outline(x,z,15,28);ground(x,z,15,.092,white,.085);ring(x,z,1.8,.092,white,.09,0,tau,32)
  for(let s of [-1,1]){
  let u=z+s*14.61,v=z+s*rimOffset
@@ -3111,34 +3181,39 @@ courtFence(-240,-50.5,8,0,(-22.4+50.5)/8)
 courtFence(-240,-20.2,1,0,2.7)
 for(let h of [2.12,4.02])B(-240,h,-21.3,2.2,.073,.074,netGreen,pi/2)
 panel(-240,3.07,-21.3,2.2,1.9,netGreen,-pi/2,wireMat)
-area='封闭小足球场'
-{
- const x=-252,z=-35
+area='西侧排球场'
+const westVolleyball=[[-252,-35],[-252,-66]]
+// Mipmapped square mesh, with a separate bottom tape and white suspension band.
+const volleyNet=meshScreen(texture(2000,200,(g,w,h)=>{
+ g.fillStyle='#ffffff'
+ for(let i=0;i<w;i+=20)g.fillRect(i,0,2.3,h)
+ for(let j=0;j<h;j+=20)g.fillRect(0,j,w,2.3)
+}))
+for(const [x,z] of westVolleyball){
  ground(x,z,17,29,0x2766a1,.058)
- outline(x,z,15,26)
- ground(x,z,15,.1,white,.086)
- ring(x,z,2.35,.095,white,.09,0,tau,40)
- for(const t of [-1,1]){
-  const end=z+t*13,back=end+t*1.1
-  ground(x,end-t*2,9,4,courtRed,.07)
-  outline(x,end-t*2,9,4,.09)
-  for(const spot of [z,end-t*3])ground(x,spot,.2,.2,white,.093)
-  const bar=(a,b,r=.055)=>line(a,b,r,white)
-  bar([x-1.6,2.12,end],[x+1.6,2.12,end])
-  for(const side of [-1,1]){
-   const u=x+side*1.6
-   bar([u,.08,end],[u,2.12,end])
-   bar([u,2.12,end],[u,.08,back],.034)
-   bar([u,.08,end],[u,.08,back],.034)
-   block(u,(end+back)/2,.12,1.1)
-   for(let j=1;j<10;j++)bar([u,.08+j*.204,end],[u,.08+j*.204,end+t*1.1*(1-j/10)],.01)
+ ground(x,z,9,18,0x367fb2,.067)
+ outline(x,z,9,18,.081)
+ ground(x,z,8.9,.066,white,.083)
+ panel(x,1.99,z,10,1,0x162836,0,volleyNet)
+ B(x,2.46,z,10,.072,.045,white)
+ B(x,1.51,z,10,.05,.03,white)
+ block(x,z,10.5,.09)
+ for(const side of [-1,1]){
+  ground(x,z+side*3,8.9,.065,white,.083)
+  const post=x+side*5.28
+  Y(post,1.36,z,.067,2.6,0xced6d7)
+  Y(post,.89,z,.133,1.66,0x174784)
+  Y(post,.1,z,.2,.072,0x49515c)
+  for(const y of [.24,1.59])Y(post,y,z,.136,.046,white)
+  for(const y of [1.51,2.46])line([x+side*5,y,z],[post,y,z],.015,white)
+  const antenna=x+side*4.5
+  B(antenna,1.99,z,.057,1,.049,white)
+  for(let k=0;k<8;k++)Y(antenna,2.546+.1*k,z,.019,.1,k%2?white:0xdc302b)
+  for(const t of [-1,1]){
+   const u=x+t*4.5
+   ground(u,z+side*9.29,.06,.16,white,.082)
+   for(let k=0;k<5;k++)ground(u+t*(.28+.35*k),z+side*3,.15,.065,white,.082)
   }
-  for(let j=0;j<=16;j++)bar([x-1.6+j*.2,2.12,end],[x-1.6+j*.2,.08,back],.01)
-  for(let j=0;j<10;j++){
-   const v=back-t*.11*j,h=.08+j*.204
-   bar([x-1.6,h,v],[x+1.6,h,v],.01)
-  }
-  block(x,back,3.2,.1)
  }
 }
 area='小体育馆'
@@ -3257,7 +3332,7 @@ let pitchDoorManual=0,pitchDoorOpen=0
 {
  const oldArea=area,oldBase=base
  const leaf=new T.Group()
- area='小足球场 · 网门'
+ area='西侧排球场 · 网门'
  oldBase.add(leaf);base=leaf
  leaf.position.set(-240,0,-22.34)
  const angle=-pi/2
