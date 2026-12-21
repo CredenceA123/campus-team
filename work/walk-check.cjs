@@ -29,7 +29,11 @@ try{
  }
  test(!trees.some(t=>clearEntrance(...t)),'图书馆与综合楼门前净空')
  test(travel(29,-116.5,.05,0,48)[1]>.39,'报告厅踏步')
- for(let x of links)test(travel(x,-189,0,.07,Math.ceil((189+grovePathZ(x))/.07))[2]>=grovePathZ(x)-.1,['花园支路',x])
+ for(const x of links)for(const t of [-1,1]){
+  const start=t>0?-189:groveWalk, end=t>0?groveWalk:-189
+  const result=travel(x,start,0,t*.1,Math.round(abs(end-start)*10))
+  test(abs(result[2]-end)<.1,['花园支路',x,t,result])
+ }
  test(travel(-26,-178,-.083,.014,1000)[0]<-108.9,'花园主路')
  const lx=arcCenter+48.65*sin(arcMin),lz=tz-48.65*cos(arcMin)
  const library=travel(lx-4*cos(arcMin),lz-4*sin(arcMin),.04*cos(arcMin),.04*sin(arcMin),28)
@@ -95,7 +99,11 @@ try{
   test(!inside&&abs(actor.position.z-entry.z)<.1&&abs(actor.position.x-entry.x)<10,'出宿舍 '+i)
  }
  go(20)
- test(travel(60,-318,.1,0,292)[1]>1.74,'知辛阁正门')
+ for(const offset of [-2.7,0,2.7]){
+  const up=travel(66,-318+offset,.05,0,448),down=travel(88.4,-318+offset,-.05,0,448)
+  test(up[0]>88.3&&up[1]>=dining.height&&up[3]<.2,['餐厅上楼',offset,up])
+  test(down[0]<66.1&&down[3]<.2,['餐厅下楼',offset,down])
+ }
  for(let [x,z,dx,dz,n] of [[70,-318,0,.2,815],[70,-155,-.2,0,255],[128,-277,.2,0,82]]){
    let [u,,v]=travel(x,z,dx,dz,n)
    test(Math.hypot(u-x-dx*n,v-z-dz*n)<.05,['通道',x,z,u,v])

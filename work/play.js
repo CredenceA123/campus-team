@@ -442,7 +442,7 @@ for(let {area,base,g,m,inst} of batches.values()){
  let level=walkY(x,z)
  if(y+hh<level+.23||y-hh>level+1.79*humanScale)continue
  if(area.endsWith('公寓门厅')&&y+hh<.5)continue
-  if(area==='知辛阁 · 旧食堂'&&abs(z+318)<5.01&&x>70.79&&x<92.85&&y+hh<1.81)continue
+  if(area==='知辛阁 · 旧食堂'&&abs(z+318)<dining.half&&x>dining.foot&&x<92.85&&y+hh<=dining.height+.04)continue
  if(area==='小绵山 · 石径'||(area==='小绵山 · 亭子'&&y+hh<=level+.34))continue
  let w=Math.hypot(e[0],e[2]),d=Math.hypot(e[8],e[10])
  if(w<.025||d<.025)continue
@@ -488,7 +488,10 @@ function walkY(x,z){
  if(libraryDepth>=1.4&&libraryDepth<=3&&abs((x-arcCenter)*sin(arcMin)-(z-tz)*cos(arcMin)-48.65)<=2.1)return .324
  const r=(x-arcCenter)*sin(.59)-(z-tz)*cos(.59)
  if(r>=55.8&&r<=57.5&&abs((x-arcCenter)*cos(.59)+(z-tz)*sin(.59))<6.5)return .124+.12*min(3,Math.floor((57.5-r)/.2))
- if(abs(z+318)<5.3&&x>69.445&&x<92.85)return x>=77.7?2.38:.136+.132*clamp(Math.floor((x-69.445)/.48),0,17)
+ if(abs(z+318)<dining.half&&x>=dining.foot&&x<92.85){
+  const k=min(dining.count,1+Math.floor((x-dining.foot)/dining.tread))
+  return .012+k*dining.height/dining.count
+ }
  if(abs(x-garageX)<4&&((z<=-19&&z>=-54)||(z>=-168&&z<=-133)))return garageLevel(x,z)+.036
  if(x>=-118&&x<=55&&z>=-330&&z<=-270)return max(.043,pavilionStepY(x,z)+.004)
  if(onRoad(x,z))return .111
@@ -616,6 +619,9 @@ for(let poly of forestPlots){
  ctx.beginPath();for(let [x,z] of poly)ctx.lineTo(x,z);ctx.closePath()
  ctx.fillStyle='#729e68';ctx.fill()
 }
+for(const x of links)draw(x,(groveWalk-191)/2,1.15,groveWalk+191,'#fff6d9')
+ctx.beginPath();ctx.strokeStyle='#c48b6e';ctx.lineWidth=2.4
+ctx.moveTo(-30,grovePathZ(-30));ctx.lineTo(-109,-164);ctx.stroke()
 for(let z=-329;z<-270;z+=1)for(let x=-117;x<55;x++){
  let y=hill(x,z)
  if(y>.05)draw(x,z,1,1,'hsl(83 33% '+(72-y*3)+'%)')
@@ -748,7 +754,7 @@ if(!safeMode){
   let n=0
   for(let i=0;i<count;i++){
    let x=x0+w*scatter(),z=z0+d*scatter()
-   if(!enclosed(x,z,poly)||abs(z-grovePathZ(x))<1.4||z<grovePathZ(x)&&links.some(u=>abs(x-u)<.78))continue
+   if(!enclosed(x,z,poly)||abs(z-grovePathZ(x))<1.4||links.some(u=>abs(x-u)<.78))continue
    if(poly!==forestPlots[0]&&(onRoad(x,z,.25)||Math.hypot(x,z-tz)<hallPlaza+.3))continue
    o.position.set(x,0,z);o.rotation.y=scatter()*tau
    o.scale.setScalar(.67+.47*scatter()+.14*sin(x*1.8+z*.68))
