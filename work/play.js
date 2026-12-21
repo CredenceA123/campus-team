@@ -377,7 +377,7 @@ function drive(dt,dx,dz){
  actor.rotation.x=Math.atan2(wheelY(-.568)-wheelY(.568),1.136)
  if(n||steer)dirty=true
 }
-const buttons=['航拍','跟随','第一人称'].map((v,i)=>{let b=document.createElement('button');b.innerHTML=ico(paths[i])+' '+v;b.onclick=()=>{b.blur();switchMode(i)};$('modes').append(b);return b})
+const buttons=['航拍','第三人称','第一人称'].map((v,i)=>{let b=document.createElement('button');b.innerHTML=ico(paths[i])+' '+v;b.onclick=()=>{b.blur();switchMode(i)};$('modes').append(b);return b})
 let timePhase=1 // 0:清晨 1:晴午 2:晚霞 3:夜景
 const timeLabels=['清晨','晴午','晚霞','夜景']
 function light(){
@@ -712,6 +712,98 @@ function fly(t){let n=route.length-1,k=Math.min(n-1,Math.floor(t*n)),u=t*n-k
  target.set(...q.slice(0,3));yaw=q[3];pitch=q[4];dist=q[5];dirty=true}
 let last=performance.now(),lastMap=-1000,fpsFrames=0,fpsLast=performance.now()
 ;(()=>{try{let gl=render.getContext(),ext=gl.getExtension('WEBGL_debug_renderer_info');let r=ext?gl.getParameter(ext.UNMASKED_RENDERER_WEBGL):gl.getParameter(gl.RENDERER);$('gpu').textContent=r.replace(/^ANGLE \((?:[^,]+,\s*)?/,'').replace(/\s*Direct3D.*$/,'').slice(0,42);window.__gpuRenderer=r}catch(e){$('gpu').textContent='WebGL GPU'}})()
+// Short grass clumps in the garden, kept clear of paved paths.
+if(!safeMode){
+ const blades=new T.BufferGeometry(),vertices=[],colors=[]
+ for(let j=0;j<7;j++){
+  const a=j*2.4,x=.06*sin(a),z=.06*cos(a),w=.013*cos(a),d=.013*sin(a)
+  vertices.push(x-w,0,z+d,x+w,0,z-d,x*1.55,.076+.077*scatter(),z*1.55)
+  colors.push(.18,.35,.036,.23,.41,.04,.78,1,.19)
+ }
+ blades.setAttribute('position',new T.Float32BufferAttribute(vertices,3))
+ blades.setAttribute('color',new T.Float32BufferAttribute(colors,3))
+ blades.computeVertexNormals()
+ const material=mat({side:T.DoubleSide,vertexColors:true})
+ for(let k=0;k<7;k++){
+  const turf=new T.InstancedMesh(blades,material,6100),o=new T.Object3D()
+  let n=0
+  for(let i=0;i<6100;i++){
+   let x=-104+10*k+10*scatter(),z=-187+27*scatter()
+   if(!enclosed(x,z,forestPlots[0])||abs(z-grovePathZ(x))<1.34||z<grovePathZ(x)&&links.some(u=>abs(x-u)<.7))continue
+   o.position.set(x,0,z);o.rotation.y=scatter()*tau;o.scale.setScalar(.48+scatter()*.57)
+   o.updateMatrix();turf.setMatrixAt(n++,o.matrix)
+  }
+  turf.count=n;turf.receiveShadow=true;land.add(turf)
+  staticParts.push({o:turf,center:V(-99+k*10,0,-173),limit:39})
+ }
+}
+// One wind-driven batch, only within the local canopy.
+const drift=(()=>{
+ const c=litterMask.image.getContext('2d')
+ c.fillStyle='black';c.fillRect(0,0,512,512)
+ for(let [x,z] of leafSources){
+  let a=x+320,b=z+452,r=5+scatter()*4
+  const falloff=c.createRadialGradient(a,b,0,a,b,r)
+  falloff.addColorStop(0,'white');falloff.addColorStop(.43,'#ffffffdb');falloff.addColorStop(1,'#ffffff00')
+  c.fillStyle=falloff;c.fillRect(a-r,b-r,2*r,2*r)
+ }
+ litterMask.needsUpdate=true
+ const g=new T.BufferGeometry()
+ g.setAttribute('position',new T.Float32BufferAttribute([0,0,0,-.94,.58,0,-.63,.98,.12,-.1,1,.23,0,.64,.25,.18,1,.22,.69,.93,.11,.94,.52,0,-.04,-.65,0,.04,-.65,0],3))
+ g.setIndex([0,1,2,0,2,3,0,3,4,0,4,5,0,5,6,0,6,7,8,9,4]);g.computeVertexNormals()
+ const m=mat({side:T.DoubleSide})
+ m.onBeforeCompile=s=>{
+  s.uniforms.clockWind=uTime
+  s.vertexShader='uniform float clockWind;\n'+s.vertexShader.replace('#include <project_vertex>',`
+   float phase=instanceMatrix[3].x*19.+instanceMatrix[3].z*31.;
+   float t=clockWind*(.8+.24*sin(phase))+phase;
+   float age=fract(t*.138);
+   float f=sin(t*3.)*1.65;
+   transformed.yz=mat2(cos(f),sin(f),-sin(f),cos(f))*transformed.yz;
+   transformed.xy=mat2(cos(t),sin(t),-sin(t),cos(t))*transformed.xy;
+   transformed*=smoothstep(0.,.07,age)*(1.-smoothstep(.95,1.,age));
+   #include <project_vertex>
+   vec3 offset=vec3(2.7*age+sin(t*2.)*.48,-instanceMatrix[3].y*age+.15,.54*cos(t*1.7)+sin(clockWind*.85));
+   mvPosition+=modelViewMatrix*vec4(offset,0.);
+   gl_Position=projectionMatrix*mvPosition;`)
+ }
+ const mesh=new T.InstancedMesh(g,m,safeMode?192:960),obj=new T.Object3D()
+ mesh.frustumCulled=false;mesh.visible=false;land.add(mesh)
+ let px=Infinity,pz=Infinity
+ return p=>{
+  mesh.visible=foliageEnabled.value&&!inside&&p.y<24
+  if(!mesh.visible)return
+  if(Math.hypot(p.x-px,p.z-pz)>4){
+   px=p.x;pz=p.z
+   let n=0
+   for(let [x,z,h] of leafSources){
+    if(Math.hypot(x-px,z-pz)>30)continue
+    for(let i=0;i<17&&n<mesh.instanceMatrix.count;i++){
+     obj.position.set(x+6*scatter()-3,h*(.42+.33*scatter()),z+6*scatter()-3)
+     obj.scale.setScalar(.047+.044*scatter());obj.updateMatrix()
+     mesh.setMatrixAt(n,obj.matrix);mesh.setColorAt(n++,new T.Color(i%3?0xffce21:0xffe36a))
+    }
+   }
+   mesh.count=n;mesh.instanceMatrix.needsUpdate=true
+   if(n)mesh.instanceColor.needsUpdate=true
+  }
+  mesh.visible=mesh.count>0
+ }
+})()
+const leavesButton=$('leaves')
+function setLeaves(on){
+ foliageEnabled.value=on
+ leavesButton.setAttribute('aria-pressed',String(on))
+ leavesButton.textContent=on?'落叶 开':'落叶 关'
+ dirty=true
+}
+try{const pref=localStorage.getItem('campusLeaves');if(pref!==null&&!safeMode)foliageEnabled.value=pref==='true'}catch{}
+setLeaves(foliageEnabled.value)
+leavesButton.onclick=()=>{
+ setLeaves(!foliageEnabled.value)
+ try{localStorage.setItem('campusLeaves',String(foliageEnabled.value))}catch{}
+ leavesButton.blur()
+}
 function frame(now){
  if(failed)return
  if(document.hidden||$('dlg').open){last=now;fpsFrames=0;fpsLast=now;requestAnimationFrame(frame);return}
@@ -745,6 +837,7 @@ function frame(now){
  if(!riding&&!flying&&(keys.ArrowLeft||keys.ArrowRight)){yaw+=dt*((keys.ArrowLeft||0)-(keys.ArrowRight||0))*1.9;dirty=true}
  if(!mode&&(keys.ArrowUp||keys.ArrowDown)){if(mode)move(0,spd*((keys.ArrowDown||0)-(keys.ArrowUp||0)));else dist=clamp(dist*Math.exp(dt*((keys.ArrowDown||0)-(keys.ArrowUp||0))),10,1100);dirty=true}
  if(!inside&&cam.position.x/siteScale< -135&&cam.position.z/siteScale> -184&&cam.position.y/siteScale<35)dirty=true
+ if(foliageEnabled.value&&!inside&&cam.position.y/siteScale<24&&leafSources.some(([x,z])=>Math.hypot(x-cam.position.x/siteScale,z-cam.position.z/siteScale)<34))dirty=true
  if(dirty){
  if(mode&&!inside&&!riding&&!flying){let label=nearby()?'骑车 · E':'召车 · E';if($('ride').textContent!==label)$('ride').textContent=label;if($('heliBtn')&&typeof heliNear==='function'){let hl=heliNear()?'登机 · F':'直升机 · F';if($('heliBtn').textContent!==hl)$('heliBtn').textContent=hl}}
  basketball.advance(dt,run)
@@ -769,6 +862,6 @@ function frame(now){
  $('mini').style.display=inside?'none':'block';$('loc').textContent=inside?roomName:!mode&&dist>176?(p.z<-220?'北区鸟瞰':'校园全景'):!mode&&abs(p.x)<11&&p.z>-142?'银杏广场':name}
  scene.fog.density=inside?.013:mode?.0023:clamp(.245/dist,.00034,.00212)
  scene.fog.density/=siteScale;if(!inside)for(const part of staticParts)part.o.visible=!mode||flying||part.center.distanceToSquared(cam.position)<part.limit*part.limit
- cam.position.multiplyScalar(siteScale);render.render(scene,cam);dirty=false}
+ drift(cam.position);cam.position.multiplyScalar(siteScale);render.render(scene,cam);dirty=false}
  requestAnimationFrame(frame)}
 Promise.all(jxMaps).then(()=>{home();actor.position.set(0,walkY(0,14),14);yaw=0;pitch=.08;switchMode(1,false);last=fpsLast=performance.now();frame(last);$('load').style.display='none';window.ready=true})

@@ -78,6 +78,63 @@ const paving=surface(`vec2 p=wp.xz*vec2(.91,1.82);p.x+=mod(floor(p.y),2.)*.5;
 vec2 grid=abs(fract(p)-.5)/max(fwidth(p),vec2(.001));
 outgoingLight*=.91+.12*hash(floor(p))+.06*noise(wp.xz*110.);
 outgoingLight*=1.-.26*(1.-smoothstep(.05,.75,min(grid.x,grid.y)))*(1.-smoothstep(26.,70.,distance(cameraPosition/${siteScale},wp)));`)
+// Independent seed keeps the campus layout stable when detail settings change.
+const campusLawn=surface('outgoingLight*=.9+.24*noise(wp.xz*2.);')
+const foliageEnabled={value:!safeMode},leafSources=[]
+let meadowSeed=173
+function scatter(){meadowSeed=(Math.imul(meadowSeed,1664525)+1013904223)>>>0;return meadowSeed/4294967296}
+const lawnMap=texture(1024,1024,c=>{
+ c.fillStyle='#556f24';c.fillRect(0,0,1024,1024)
+ for(let i=0;i<135000;i++){
+  const x=scatter()*1024,y=scatter()*1024,d=(scatter()-.5)*17+5*sin(x*.025+y*.05),h=3+scatter()*17
+  c.fillStyle=['#455f1e','#668724','#91b437','#bedc51','#749a2f','#95af34'][i%6]
+  c.beginPath();c.moveTo(x-1.7,y);c.lineTo(x+d,y-h);c.lineTo(x+1.7,y);c.fill()
+ }
+})
+const leafAtlas=texture(1024,1024,c=>{
+ for(let i=0;i<3500;i++){
+  let x=scatter()*1024,y=scatter()*1024,a=scatter()*tau,size=7+scatter()*10
+  for(let u of [x,x<25?x+1024:x-1024])for(let v of [y,y<25?y+1024:y-1024]){
+   if(u< -26||u>1050||v< -26||v>1050)continue
+   c.save();c.translate(u,v);c.rotate(a);c.scale(size,size*.87)
+   c.beginPath();c.moveTo(0,.66);c.lineTo(-.08,.06);c.lineTo(-.88,-.55)
+   c.quadraticCurveTo(-.59,-1.16,-.08,-1);c.lineTo(0,-.66);c.lineTo(.08,-1)
+   c.quadraticCurveTo(.65,-1.17,.91,-.52);c.lineTo(.04,.07);c.closePath()
+   c.fillStyle=['#ffe451','#eabc21','#d58317','#fee989','#f9c629','#b78023'][i%6]
+   c.fill();c.lineWidth=.042;c.strokeStyle='#84511a';c.stroke()
+   for(let j=-2;j<=2;j++){c.beginPath();c.moveTo(0,0);c.lineTo(j*.29,-.79);c.strokeStyle='#fff09699';c.stroke()}
+   c.restore()
+  }
+ }
+})
+const litterMask=texture(512,512,()=>{})
+litterMask.flipY=false
+const litterCode=`
+if(showLeaves&&wp.y>=-.01&&wp.y<.16){
+ vec2 q=wp.xz;
+ float cover=texture2D(litterMask,(q+vec2(320.,452.))/512.).r;
+ float clump=(wp.y<.01?.54:1.18)*cover*(.45+noise(q*.72)+.4*noise(q*3.1));
+ vec4 fan=texture2D(leafAtlas,q/4.5);
+ vec4 under=texture2D(leafAtlas,vec2(-q.y,q.x)/5.13);
+ vec3 sunlit=vec3(.96+.6*min(outgoingLight.g,1.))*(1.-.8*uNight);
+ outgoingLight=mix(outgoingLight,under.rgb*sunlit*.78,under.a*smoothstep(.53,.85,clump));
+ outgoingLight=mix(outgoingLight,fan.rgb*sunlit*1.32,fan.a*smoothstep(.08,.68,clump));
+}`
+function botanical(m,lawn=false){
+ const compile=m.onBeforeCompile,key=m.customProgramCacheKey()
+ m.customProgramCacheKey=()=>key+'-ginkgo'
+ m.onBeforeCompile=s=>{
+  compile(s)
+  Object.assign(s.uniforms,{showLeaves:foliageEnabled,leafAtlas:{value:leafAtlas},litterMask:{value:litterMask},lawnMap:{value:lawnMap}})
+  s.fragmentShader='uniform bool showLeaves; uniform sampler2D leafAtlas,litterMask,lawnMap;\n'+s.fragmentShader.replace('#include <opaque_fragment>',(lawn?`
+ if(abs(wp.y)<.008){
+  vec2 g=wp.xz;
+  vec3 t=texture2D(lawnMap,g/3.45).rgb;
+  float m=fb(g*.37)+.21*noise(g*5.);
+  outgoingLight*=mix(vec3(.26,.53,.32),vec3(1.15,1.64,.57),smoothstep(.2,.96,m))*(.57+1.95*t);
+ }`:'')+litterCode+'\n#include <opaque_fragment>')
+ }
+}
 const grass=surface(`outgoingLight*=.69+.46*fb(wp.xz*.18)+.18*noise(wp.xz*39.);`)
 const lit=new T.MeshBasicMaterial(),cube=new T.BoxGeometry(),plane=new T.PlaneGeometry(),cylinder=new T.CylinderGeometry(1,1,1,12),ball=new T.IcosahedronGeometry(1,1),cone=new T.ConeGeometry(1,1,10)
 const white=0xf4f2e8,con=0xc5c6c2,roof=0x707984,ink=0x27323b,grey=0x949697,blue=0x35627d,gold=0xffbf45,red=0xd52225,green=0x52762f,pink=0xd6bda8
@@ -232,7 +289,7 @@ function shiftZone(s,x,z){
  for(let t of trees.slice(s.tr)){t[0]+=x;t[1]+=z}
 }
 patchGround(-65,-182,2100,1600,0x819575,-.22,grass)
-patchGround(-65,-219,440,438,0x859d50,0,grass)
+patchGround(-65,-219,440,438,0x859d50,0,campusLawn)
 function road(x,z,w,d){patchGround(x,z,w+3.2,d+3.2,0xffffff,.014,brickWalk);patchGround(x,z,w,d,0x676869,.022,wornRoad)}
 road(-65,19,820,24);road(119,-123,8,118);road(128,-313,7,220)
 // 转角两侧连续收边，避免斜路端点悬在草地上。
@@ -252,7 +309,9 @@ brickRect(-268.65,-218,1.72,429,.047)
 
 // Model coordinates below remain in the original survey grid. World lengths are metres.
 const carriageWidth=9/1.25,roads9=[],roadRadius=carriageWidth*.5
+botanical(campusLawn,true);botanical(paving)
 const asphalt=surface(`float sand=noise(wp.xz*95.);outgoingLight*=.82+.17*fb(wp.xz*.48)+.22*sand;`)
+botanical(asphalt)
 const savedRoadArea=area
 area='② · 11.25米沥青路'
 function roadRibbon(nodes,link=false){
@@ -3830,7 +3889,8 @@ for(let tree of trees){
  if(x>eastX-6&&x<eastX+5&&z>eastZ+3&&z<eastZ+19)h=tree[2]=min(h,3.7)
  if(x>50&&x<68&&z>-254&&z<-222)h=tree[2]=min(h,x<65?7:5.5)
  const r=h*(avenue?.016+.007*jitter():.018),bark=pick([0x4d4138,0x493a2e,0x493e35,0x53493c])
- const col=autumn?pick([0xb59230,0xbe8332,0x9c9c3c,0xb7a648]):pine?0x325a3a:pick([0x507639,0x668438,0x456a34,0x70943d,0x385e31,0x7c983f,0x628035])
+ if(!pine&&(t===1||plot||tree[5]===4||avenue&&sin(x+z)>.15)&&foot<.1)leafSources.push([x,z,h])
+ const col=(autumn||plot&&!pine&&abs(z-grovePathZ(x))<5)?pick([0xffce31,0xf1a921,0xe4b42c,0xf6d644]):pine?0x325a3a:pick([0x507639,0x668438,0x456a34,0x70943d,0x385e31,0x7c983f,0x628035])
  const w=spread*h*(tree[5]===2?.573:pine?.209:avenue?.426:wild?.342:.359)
  if(tree[5]===2){
   let s=x<-139?1:-1

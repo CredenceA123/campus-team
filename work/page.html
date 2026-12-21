@@ -34,11 +34,11 @@ h2{margin:0 0 14px;display:flex;align-items:center;justify-content:space-between
 #perf[hidden]{display:none}
 #crosshair{position:fixed;left:50%;top:50%;width:6px;height:6px;margin:-3px 0 0 -3px;border-radius:50%;background:#ffffffd0;box-shadow:0 0 4px #00000090;pointer-events:none;display:none}
 body.locked #crosshair{display:block}
-</style>
+#leaves[aria-pressed=true]{background:#fff0be;color:#68440b} @media(max-width:600px){#gpu{display:none!important}#perf{left:12px!important;top:68px!important;font-size:10px!important;padding:5px!important}#leaves{position:absolute;right:0;top:calc(100% + 8px);background:#fff;border-radius:14px;padding:8px}#modes button{padding:6px}} </style>
 <header class="hud paper"><div id="mark"><svg viewBox="0 0 32 32"><path d="M3 26h26M5 23V13l7-1v11m9 0V13l6 1v9M13 23V5h6v18m-3-10v10M3 10l9-2m8 0 9 2"/><circle cx="16" cy="8.5" r="1.7"/></svg></div><div><strong>介休一中</strong><small id="loc">银杏广场</small></div></header>
 <div id="perf" class="hud paper" style="pointer-events:auto"><span id="fps">FPS --</span><span id="gpu">GPU 检测中…</span></div>
 <div id="crosshair"></div>
-<nav class="hud paper"><button id="time" title="切换晴天与晚霞"></button><button id="home" title="回到校门（H）"></button><button id="tour" title="自动导览"></button><button id="north" title="北区鸟瞰（N）"><svg viewBox="0 0 24 24"><path d="M12 2L3 21l9-4 9 4Z M12 2v15"/></svg><span>北区</span></button><button id="overview" title="全校鸟瞰"><svg viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5M9 9h6v6H9z"/></svg><span>全景</span></button><button id="mapOpen" title="校园地图（M）"></button></nav>
+<nav class="hud paper"><button id="leaves" title="切换地面落叶和随风飘叶">落叶</button><button id="time" title="切换晴天与晚霞"></button><button id="home" title="回到校门（H）"></button><button id="tour" title="自动导览"></button><button id="north" title="北区鸟瞰（N）"><svg viewBox="0 0 24 24"><path d="M12 2L3 21l9-4 9 4Z M12 2v15"/></svg><span>北区</span></button><button id="overview" title="全校鸟瞰"><svg viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5M9 9h6v6H9z"/></svg><span>全景</span></button><button id="mapOpen" title="校园地图（M）"></button></nav>
 <footer class="hud paper" id="modes"></footer><div id="help" class="hud"></div>
 <button class="hud paper" id="mini" title="展开地图"><canvas id="radar" width="256" height="256"></canvas></button>
 <div id="skills" class="hud paper" hidden><button id="handle" title="切换运球动作"></button><button id="finish" title="切换扣篮动作"></button></div>
