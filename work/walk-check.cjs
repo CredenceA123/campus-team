@@ -15,6 +15,12 @@ try{
    for(let i=0;i<count;i++){let y=actor.position.y;move(dx,dz);maxStep=max(maxStep,abs(y-actor.position.y))}
    return [...actor.position.toArray(),maxStep]
  }
+ for(const [start,end] of westSteps.runs){
+  const z=(start+end)/2
+  const up=travel(-264,z,-.05,0,50),down=travel(-266.5,z,.05,0,50)
+  test(up[1]>.76&&up[3]<.23&&down[0]>-264.1&&down[3]<.23,['西侧台阶',z,up,down])
+ }
+ for(const z of [-131.8,-83.8])test(travel(-265,z,-.05,0,60)[0]<-267.9,['篮球场西门',z])
  test(garageX===119&&shedX===99,'车库间距')
  go(30)
  for(let z of [-43,-92,-141]){

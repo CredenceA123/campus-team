@@ -2840,10 +2840,17 @@ for(let j=0;j<2;j++)for(let i=2;i<(j?5:9);i++){
  for(let t=0;t<6;t++)B(x,2.43-t*.149,z,10,.032,.027,t?ink:white)
  block(x,z,10,.11)}
 area='篮球场 · 菱形围网'
-const wireMat=mat({side:T.DoubleSide,alphaTest:.34,map:texture(512,512,(g,w,h)=>{
- g.strokeStyle='#effff4';g.lineWidth=3.1;g.beginPath()
- for(let i=-16;i<=16;i++){g.moveTo(i*32,0);g.lineTo(i*32+512,512);g.moveTo(i*32,0);g.lineTo(i*32-512,512)}g.stroke()
-})})
+// Keep fractional wire coverage in mipmaps so distant panels stay see-through.
+const meshScreen=map=>mat({side:T.DoubleSide,map,transparent:true,depthWrite:false,forceSinglePass:true})
+const wireMat=meshScreen(texture(1024,640,(g,w,h)=>{
+ g.strokeStyle='#ffffff';g.lineWidth=2.7
+ for(let i=-1;i<=16;i++)for(let j=-1;j<=10;j++){
+  const u=i*64,v=j*64
+  g.beginPath();g.moveTo(u,v+32);g.lineTo(u+29,v+2);g.lineTo(u+35,v+2)
+  g.lineTo(u+64,v+32);g.lineTo(u+35,v+62);g.lineTo(u+29,v+62)
+  g.closePath();g.stroke()
+ }
+}))
 function courtFence(x,z,n,dx,dz){
  let w=Math.hypot(dx,dz),a=atan2(-dz,dx)
  for(let j=0;j<=n;j++){
@@ -2912,6 +2919,19 @@ for(let t of [-1,1])for(let i=-60;i<=60;i+=5){
  if(abs(z+132)>5&&abs(z+84)>5)trees.push([-204+t*65,z,7.2,0])
  if(abs(i)>4&&!(i>6&&i<26))trees.push([-204+i,-99+t*83,8,0])
 }
+// Tiered west sideline, with the west entrances kept at court level.
+area='篮球场 · 西侧台阶'
+const westSteps={edge:-264.38,tread:.59,rise:.18,count:4,runs:[[-177.6,-134.6],[-129,-86.6],[-81,-51.2]]}
+for(const [start,end] of westSteps.runs){
+ const {edge,count,tread,rise}=westSteps
+ for(let i=0;i<count;i++){
+  const x=edge-(i+.5)*tread,top=.05+(i+1)*rise,z=(start+end)/2,d=end-start-i*.8
+  B(x,top/2,z,tread,top,d,0x9d978b)
+  B(x,top-.024,z,tread+.012,.048,d,0xd4cec0)
+  B(x+tread/2-.06,top+.002,z,.028,.004,d,0x756f65)
+  for(let k=start+3;k<end-1.3;k+=3)B(x,top+.002,k,tread,.004,.014,0x938f86)
+ }
+}
 // 东侧偏北的门洞。上方固定网，门扇在各自的铰链轴上转动。
 const courtDoors=[],gateTie=new T.Group()
 {
@@ -2921,7 +2941,7 @@ const courtDoors=[],gateTie=new T.Group()
   const a=tau*i/72,r=1+.044*sin(9*a)+.028*cos(17*a)+.035*sin(23*a)
   return [.683+.171*cos(a)*r,.5+.438*sin(a)*r]
  }
- const mesh=(cols,rows,torn=false)=>mat({side:T.DoubleSide,alphaTest:.21,map:texture(cols*28,rows*28,(g,w,h)=>{
+ const mesh=(cols,rows,torn=false)=>meshScreen(texture(cols*28,rows*28,(g,w,h)=>{
   g.strokeStyle='#fff';g.lineWidth=1.52
   for(let j=0;j<=rows;j++)for(let i=0;i<=cols;i++){
    const a=i*28+2*sin(i*3+j*.85),b=j*28+1.75*sin(i*1.23+j*4)
@@ -2933,7 +2953,7 @@ const courtDoors=[],gateTie=new T.Group()
    for(let i=0;i<72;i++){const [u,v]=tornEdge(i);g.lineTo(w*u,h*v)}
    g.closePath();g.fill()
   }
- })})
+ }))
  for(const s of [-1,1])line([x,.05,z+s*2.15],[x,4.19,z+s*2.15],.053,steel)
  for(const h of [2.24,4.16])line([x,h,z-2.16],[x,h,z+2.16],.038,steel)
  panel(x,3.2,z,4.3,1.92,steel,-pi/2,mesh(36,17))

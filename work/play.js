@@ -441,6 +441,7 @@ for(let {area,base,g,m,inst} of batches.values()){
  let half=sphere?1:.5,hh=(abs(e[1])+abs(e[5])+abs(e[9]))*half
  let level=walkY(x,z)
  if(y+hh<level+.23||y-hh>level+1.79*humanScale)continue
+ if(area==='篮球场 · 西侧台阶')continue
  if(area.endsWith('公寓门厅')&&y+hh<.5)continue
   if(area==='知辛阁 · 旧食堂'&&abs(z+318)<dining.half&&x>dining.foot&&x<92.85&&y+hh<=dining.height+.04)continue
  if(area==='小绵山 · 石径'||(area==='小绵山 · 亭子'&&y+hh<=level+.34))continue
@@ -455,6 +456,11 @@ for(let {area,base,g,m,inst} of batches.values()){
 }
 function walkY(x,z){
  if(inside)return .012
+ const west=westSteps.edge-x
+ if(west>=0&&west<westSteps.tread*westSteps.count){
+  const tier=Math.floor(west/westSteps.tread)
+  for(const [start,end] of westSteps.runs)if(z>=start+tier*.4&&z<=end-tier*.4)return .062+(tier+1)*westSteps.rise
+ }
  const stair=statueFront-z
  if(abs(x)<5.9&&stair>=0&&stair<5.6)return .012+.095*min(11,1+Math.floor(stair/.295))
  if(x>72.41&&x<76.56&&z>=-255.5&&z<-238.3){
