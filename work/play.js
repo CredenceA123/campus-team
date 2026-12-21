@@ -730,11 +730,22 @@ screen3.onclick=e=>{
   try{screen3.requestPointerLock?.()?.catch?.(()=>{})}catch{}
  }
 }
+let downX=0,downY=0
+const pitchGateBox=new T.Box3(V(-241.2,0,-22.8).multiplyScalar(siteScale),V(-238.2,2.3,-19.8).multiplyScalar(siteScale))
+const gateRay=new T.Raycaster()
 screen3.onpointerdown=e=>{
  if(document.pointerLockElement)return
+ downX=e.clientX;downY=e.clientY
  capture(screen3,e);pointers.set(e.pointerId,e);gap=0
 }
-for(const type of ['pointerup','pointercancel'])window.addEventListener(type,e=>pointers.delete(e.pointerId))
+for(const type of ['pointerup','pointercancel'])window.addEventListener(type,e=>{
+ if(type==='pointerup'&&e.target===screen3&&!inside&&!document.pointerLockElement&&Math.hypot(e.clientX-downX,e.clientY-downY)<6){
+  const r=screen3.getBoundingClientRect()
+  gateRay.setFromCamera({x:((e.clientX-r.left)/r.width)*2-1,y:-((e.clientY-r.top)/r.height)*2+1},cam)
+  if(gateRay.ray.intersectsBox(pitchGateBox)){pitchDoorManual=pitchDoorManual?0:1;dirty=true}
+ }
+ pointers.delete(e.pointerId)
+})
 window.addEventListener('blur',()=>pointers.clear())
 screen3.onpointermove=e=>{
  let last=pointers.get(e.pointerId);if(!last)return;pointers.set(e.pointerId,e)

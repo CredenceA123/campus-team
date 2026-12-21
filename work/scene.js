@@ -447,7 +447,7 @@ for(let x of [-5,5])for(let i=0;i<20;i++)ground(x,8+i*1.13,2.8,.57,white,.04)
 ground(0,-88,44,188,0xe2ccba,.038,paving)
 for(let i=0;i<25;i++)ground(0,-i*7.2,44,.29,0x917569,.048)
 for(let s of [-1,1]){ground(s*20,-89,2.9,168,0xb28970,.052,paving)
- for(let z of [-67.5,-116.5])ground(s*70,z,99,4.2,0xdbbca4,.034,paving)}
+ for(let z of [-67.5,-116.5]){if(s<0)ground(-70,z,99,4.2,0xdbbca4,.034,paving);else if(z<-90)ground(66.95,z,92.9,4.2,0xdbbca4,.034,paving);else ground(56.95,z,72.9,4.2,0xdbbca4,.034,paving)}}
 const flagMats=[]
 function flagTexture(school){
  if(flagMats[+school])return flagMats[+school]
@@ -2216,7 +2216,7 @@ function outline(x,z,w,d,y=.086,c=white){for(let s of [-1,1]){ground(x+s*w/2,z,.
   put(outer.finish(),grass,0x829f57,0,0,0,1,1,1)
   // Continue the full concrete apron past the turf cutout to the campus path.
   ground(...P((gateInner+backR)/2,(gateZ+94)/2),backR-gateInner,94-gateZ,exitPaving,.04,paving)
-  ground(...P((exitEdge+gateInner)/2,(gateZ+94+.1)/2),gateInner-exitEdge,94-gateZ-.1,exitPaving,.04,paving)
+  ground(...P((exitEdge+gateInner)/2,(gateZ+94)/2),gateInner-exitEdge,94-gateZ,exitPaving,.04,paving)
   const midZ=(straightEnd+turnZ)/2,midX=(gateInner+backR)/2
   function step(u,v,w,d,k){
    const h=stepRise*k
@@ -2770,7 +2770,7 @@ for(let j=0;j<2;j++)for(let i=2;i<(j?5:9);i++){
 area='篮球场 · 菱形围网'
 const wireMat=mat({side:T.DoubleSide,alphaTest:.34,map:texture(512,512,(g,w,h)=>{
  g.strokeStyle='#effff4';g.lineWidth=3.1;g.beginPath()
- for(let i=-16;i<=16;i++){g.moveTo(i*32,0);g.lineTo(i*32+512,512);g.moveTo(i*32,0);g.lineTo(i*32-512,512)}g.stroke()
+ for(let i=-16;i<=16;i++){g.moveTo(i*32,0);g.lineTo(i*32+512,512);g.moveTo((i+16)*32,0);g.lineTo(i*32,512)}g.stroke()
 })})
 function courtFence(x,z,n,dx,dz){
  let w=Math.hypot(dx,dz),a=atan2(-dz,dx)
@@ -2785,7 +2785,11 @@ function courtFence(x,z,n,dx,dz){
  block(x+n*dx/2,z+n*dz/2,n*w,.126,a)
 }
 for(let z of [-83.4,-50.5])courtFence(-267,z,9,3,0)
-for(let [a,b] of [[-83.4,-56],[-50.5,-17.5]])courtFence(-240,a,9,0,(b-a)/9)
+courtFence(-240,-83.4,9,0,(-56+83.4)/9)
+courtFence(-240,-50.5,8,0,(-22.4+50.5)/8)
+courtFence(-240,-20.2,1,0,2.7)
+for(let h of [2.12,4.02])B(-240,h,-21.3,2.2,.073,.074,netGreen,pi/2)
+panel(-240,3.07,-21.3,2.2,1.9,netGreen,-pi/2,wireMat)
 area='封闭小足球场'
 {
  const x=-252,z=-35
@@ -2841,7 +2845,8 @@ for(let t of [-1,1])for(let i=-60;i<=60;i+=5){
  if(abs(i)>4&&!(i>6&&i<26))trees.push([-204+i,-99+t*83,8,0])
 }
 // 东侧偏北的门洞。上方固定网，门扇在各自的铰链轴上转动。
-const courtDoors=[],gateTie=new T.Group()
+const courtDoors=[],pitchDoors=[],gateTie=new T.Group()
+let pitchDoorManual=0,pitchDoorOpen=0
 {
  const z=-131.8,x=-141,steel=0x142332,oldArea=area,oldBase=base
  area='篮球场 · 北门横梁'
@@ -2903,11 +2908,32 @@ const courtDoors=[],gateTie=new T.Group()
  }
  area=oldArea;base=oldBase
 }
+{
+ const oldArea=area,oldBase=base
+ const leaf=new T.Group()
+ area='小足球场 · 网门'
+ oldBase.add(leaf);base=leaf
+ leaf.position.set(-240,0,-22.34)
+ const angle=-pi/2
+ leaf.rotation.y=angle+.18
+ pitchDoors.push({leaf,angle})
+ for(const y of [.15,1.11,2.06])B(1.04,y,0,2.08,.058,.058,netGreen)
+ for(const u of [0,2.06])B(u,1.105,0,.06,1.97,.06,netGreen)
+ for(const y of [.42,1.82])line([0,y-.08,0],[0,y+.08,0],.048,0x35404b)
+ for(const h of [.63,1.585])panel(1.03,h,0,2,.9,netGreen,0,wireMat)
+ B(2.02,1.11,.08,.06,.16,.14,0x35404b)
+ area=oldArea;base=oldBase
+}
 function updateCourtDoors(p){
  const distance=Math.hypot(p.x+141,p.z+131.8)
  const opening=clamp((4.2-distance)/2,0,1)
  gateTie.visible=opening===0
  for(const {leaf,angle,s} of courtDoors)leaf.rotation.y=angle+s*(.23+opening*1.22)
+ const pDist=Math.hypot(p.x+240,p.z+21.3)
+ const goal=max(pitchDoorManual,clamp((4.2-pDist)/2,0,1))
+ if(abs(goal-pitchDoorOpen)>.002){pitchDoorOpen+=(goal-pitchDoorOpen)*.22;if(typeof dirty!=='undefined')dirty=true}
+ else pitchDoorOpen=goal
+ for(const {leaf,angle} of pitchDoors)leaf.rotation.y=angle+.18+pitchDoorOpen*1.32
 }
 area='篮球场 · 运动群雕'
 const silver=new T.MeshPhongMaterial({specular:0xbac8da,shininess:68})
@@ -3783,9 +3809,8 @@ for(let [u,v] of [[-10,-286],[11,-308]])for(let i=0;i<27;i++){
 }
 area='南场果树与单杠'
 ground(-233.15,-233,9.3,5.8,0x71984b,.064,grass)
-ground(-251,-415,9,13,0x76934c,.027,grass)
 
-for(let t of [-1,1])ground(-254.3,-330+t*56.5,9.21,74.8,0x799956,.024,grass)
+for(let t of [-1,1])ground(-254.31,-330+t*56.5,9.4,75.02,0x859d50,.024,grass)
 
 ground(-201,-232.55,63,4.78,0x77964d,.084,grass)
 for(let i=0;i<5;i++){
