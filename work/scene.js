@@ -1008,9 +1008,6 @@ for(let s of [-1,1]){
   B(-30.07,3.76,z+10.68,12.33,.065,3.87,frame)
   for(let dx of [-33.8,-31,-28.2])Y(dx,3.7,z+11.48,.14,.055,0xffedb9,cylinder,lit)
   const wall=z+8.9-doorInset
-  B(-30.94,2.09,wall+.032,7.63,3.26,.054,0x978979)
-  for(let i=1;i<7;i++)B(-34.76+i*1.09,2.09,wall+.062,.009,3.25,.005,0x716457)
-  for(let y of [1.33,2.18,3.03])B(-30.94,y,wall+.062,7.62,.009,.005,0x716457)
   const board=texture(2048,576,(g,w,h)=>{
    g.fillStyle='#931c12';g.fillRect(0,0,w,h)
    g.fillStyle='#ffda52';g.beginPath();g.roundRect(20,82,w-40,h-103,22);g.fill()
@@ -1029,28 +1026,28 @@ for(let s of [-1,1]){
    panel(x,y,wall+.128,w,h,0xffffff,0,mat({map}))
   }
   // Paired glass doors to the left of the directory, viewed from the courtyard.
-  const dx=-33.8
-  B(dx,1.92,wall+.104,1.76,2.84,.08,0x172833)
+  const dx=-33.37
+  B(dx,2.025,wall+.104,2.56,3.05,.08,0x172833)
   for(let side of [-1,1]){
-   const leaf=dx+side*.424
-   B(leaf,1.69,wall+.154,.797,2.22,.035,0x355569,0,pane)
-   B(leaf,3.07,wall+.154,.797,.39,.035,0x527084,0,pane)
-   B(leaf,.624,wall+.183,.797,.137,.027,0x77838a)
+   const leaf=dx+side*.625
+   B(leaf,1.79,wall+.154,1.198,2.42,.035,0x355569,0,pane)
+   B(leaf,3.28,wall+.154,1.198,.48,.035,0x527084,0,pane)
+   B(leaf,.624,wall+.183,1.198,.137,.027,0x77838a)
    const handle=dx+side*.086
    B(handle,1.63,wall+.262,.032,.67,.035,0xe1e1d8)
    for(let y of [1.35,1.91])B(handle,y,wall+.216,.032,.035,.09,0x859198)
   }
-  for(let x of [dx-.85,dx,dx+.85])B(x,1.92,wall+.17,.06,2.84,.06,0xadb6b9)
-  for(let y of [.533,2.84,3.31])B(dx,y,wall+.172,1.76,.066,.062,0xaeb9bd)
-  notice(-29.45,2.02,4.34,1.48,board)
-  notice(-32.01,2.02,.63,1.48,texture(256,576,(g,w,h)=>{
+  for(let x of [dx-1.25,dx,dx+1.25])B(x,2.025,wall+.17,.06,3.05,.06,0xadb6b9)
+  for(let y of [.533,3.01,3.52])B(dx,y,wall+.172,2.56,.066,.062,0xaeb9bd)
+  notice(-28.2,2.02,4.34,1.48,board)
+  notice(-30.76,2.02,.63,1.48,texture(256,576,(g,w,h)=>{
    g.fillStyle='#bb311c';g.fillRect(0,0,w,h);g.fillStyle='#ffdd93';g.font='bold 30px sans-serif';g.fillText('楼层索引',23,54)
    for(let i=0;i<5;i++){
     g.fillStyle='#421f1c';g.font='bold 38px Arial';g.fillText((5-i)+'F',15,154+i*94)
     for(let k=0;k<3;k++){g.fillStyle='#e9b45e';g.fillRect(85+51*k,121+i*94,43,46)}
    }
   }))
-  sign('禁止吸烟',-32.61,1.88,wall+.11,.44,.231,'#922013',0,false,'#fff1ca')
+  sign('禁止吸烟',-31.57,1.88,wall+.11,.44,.231,'#922013',0,false,'#fff1ca')
   B(-27.92,.618,wall+.55,1.52,.26,.94,0x726958)
   B(-27.92,.77,wall+.55,1.59,.065,1.02,0xb1a490)
   B(-30.25,.25,z+10.44,12,.49,3.12,0x706c66)
@@ -1284,10 +1281,11 @@ area='综合楼北门'
 }
 
 area='礼堂 · 剧场'
-Y(0,.046,tz,29,.046,0xd8c9b7,cyl64)
-const hallRadius=21.6, statueFront=tz+hallRadius-15.85+22.15+.157
-for(let r of [23.1,24.6,27.5])ring(0,tz,r,.38,grey,.098,0,tau,160)
-Y(0,6.3,tz,hallRadius,12.6,0x898681,cyl64);Y(0,12.64,tz,21.99,.48,roof,cyl64);Y(0,14,tz,19.6,2.52,white,cyl64);Y(0,15.33,tz,19.84,.24,0x4f9bc8,cyl64)
+const hallRadius=25.2, hallPlaza=hallRadius+7.4, drum=hallRadius-2, blueRoof=drum+.24
+Y(0,.046,tz,hallPlaza,.046,0xd8c9b7,cyl64)
+const statueFront=tz+hallRadius-15.85+22.15+.157
+for(let r of [hallRadius+1.5,hallRadius+3,hallRadius+5.9])ring(0,tz,r,.38,grey,.098,0,tau,160)
+Y(0,6.3,tz,hallRadius,12.6,0x898681,cyl64);Y(0,12.64,tz,hallRadius+.39,.48,roof,cyl64);Y(0,14,tz,drum,2.52,white,cyl64);Y(0,15.33,tz,blueRoof,.24,0x4f9bc8,cyl64)
 
 const jxMaps=[]
 function jxPhoto(data){
@@ -1299,15 +1297,15 @@ function jxPhoto(data){
 
  return mat({map:tex})
 }
-for(let i=0;i<33;i++){let a=i*tau/33;block(19.6*sin(a),tz+19.6*cos(a),4.2,4,a)}
-for(let y of [2.6,5.9,9.4,11.86])Y(0,y,tz,21.624,.185,0xd2d2ce,cyl64)
+for(let i=0;i<40;i++){let a=i*tau/40;block(drum*sin(a),tz+drum*cos(a),4.2,4,a)}
+for(let y of [2.6,5.9,9.4,11.86])Y(0,y,tz,hallRadius+.024,.185,0xd2d2ce,cyl64)
 
-for(let i=-47;i<=47;i++){let x=i*.42;B(x,15.47,tz,.044,.081,2*sqrt(19.81**2-x*x),0x91c7dd)}
+for(let i=-Math.floor(blueRoof/.42);i<=Math.floor(blueRoof/.42);i++){let x=i*.42;B(x,15.47,tz,.044,.081,2*sqrt(blueRoof**2-x*x),0x91c7dd)}
 for(let t of [-1,1])for(let i=0;i<5;i++){
  let a=t*(.61+i*.13);B(hallRadius*sin(a),6,tz+hallRadius*cos(a),.95,8.5,.22,0x283947,a,pane)
 }
 block(0,tz+hallRadius,13,3)
-for(let i=0;i<12;i++){let a=1+i*.393; if(a>5.4)break;if(a<1.25)continue;plant(22.6*sin(a),tz+22.6*cos(a),1.44,0x6a8d32)}
+for(let i=0;i<12;i++){let a=1+i*.393; if(a>5.4)break;if(a<1.25)continue;plant((hallRadius+1)*sin(a),tz+(hallRadius+1)*cos(a),1.44,0x6a8d32)}
 // A separate octagonal garden figure uses the same casting method but no inscribed name.
 function jxStoneFigure(x,y,z,a,scale,bronze,scholar){
  const c=cos(a),s=sin(a),origin=(u,v,w)=>[x+scale*(u*c+w*s),y+scale*v,z+scale*(w*c-u*s)]
@@ -1410,7 +1408,7 @@ function jxStoneFigure(x,y,z,a,scale,bronze,scholar){
  for(let i=0;i<36;i++){
   let u=tau*i/36
   if(cos(u)>.88)continue
-  B(21.62*sin(u),11.46,tz+21.62*cos(u),.55,.36,.086,0x414549,u)
+  B((hallRadius+.02)*sin(u),11.46,tz+(hallRadius+.02)*cos(u),.55,.36,.086,0x414549,u)
  }
 }
 
@@ -3591,7 +3589,7 @@ const bedRoadOutline=[];const timeBeds=[-92,-71.5,-50.4]
  const edge=bedRoadOutline
  for(let i=18;i>=-15;i--)edge.push([cx+23*cos(i*tau/80),cz+23*sin(i*tau/80)])
  edge.push([-122,-230],[-118,-227],[-108,-220],[-99,-218.5],[-56,-218.5],[-55,-216.5],[-54,-215.4],[-52,-214.9],[-32,-214.9])
- for(let i=-4;i<=5;i++)edge.push([-29*cos(i*tau/80),tz+29*sin(i*tau/80)])
+ for(let i=-4;i<=5;i++)edge.push([-hallPlaza*cos(i*tau/80),tz+hallPlaza*sin(i*tau/80)])
  edge.push([-28.7,-193.3],[-30.4,-192.5],[-31.5,-191.4],[-32,-190],[-31.9,-188.5],[-31.4,-187],[-41,-192],[-96,-192],[-102,-191],[-108,-187],[-113,-182],[-120,-179.6],[-128.4,-176.6])
  const shape=new T.Shape(edge.map(([x,z])=>new T.Vector2(x,-z)))
  put(new T.ShapeGeometry(shape),asphalt,0x54585a,0,.123,0,1,1,1,0,-pi/2)
@@ -3673,6 +3671,7 @@ for(let [index,poly] of forestPlots.entries()){
   if(forestOccupied.some(([u,v])=>(x-u)**2+(z-v)**2<.85))continue
   let c=pick([0x385531,0x62813f,0x516536,0x709043]),h=R(.22,.58)
   if((x>16&&x<75&&abs(z+155)<6.4)||(abs(x-70)<5.1&&z<-155))continue
+  if(Math.hypot(x,z-tz)<hallPlaza+1.53*h)continue
   if(index===0&&(x< -84||onNewPath(x,z)))continue;  E(x,h*.54,z,h*1.53,h*.87,h*1.41,c,ball,grass)
  }
 }
@@ -3863,7 +3862,7 @@ for(let i=trees.length-1;i>=0;i--){
  if(x>-142&&x<-133&&abs(z+131.8)<2.55)trees.splice(i,1)
 }
 function clearEntrance(x,z){
- return (x>-51&&x< -23&&z< -220&&z> -244)||(x>19&&x<41&&z< -156&&z> -180)
+ return (x>-53&&x< -23&&z< -214.9&&z> -244)||(x>19&&x<41&&z< -156&&z> -180)
 }
 for(let i=trees.length-1;i>=0;i--)if(clearEntrance(...trees[i]))trees.splice(i,1)
 for(let tree of trees){
