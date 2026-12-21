@@ -5,7 +5,7 @@ for(let indoor of [false,true]){
 await p.evaluate(async indoor=>{
 let group=new T.Group(),sections={},cache={}
 for(let {area,base,g,m,inst} of batches.values()){
- if(!indoor&&courtDoors.some(d=>d.leaf===base)){
+ if(!indoor&&[...courtDoors,...pitchDoors].some(d=>d.leaf===base)){
   base.updateMatrix()
   inst=inst.map(([matrix,color])=>[matrix.clone().premultiply(base.matrix),color])
   base=land
