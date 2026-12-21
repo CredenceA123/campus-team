@@ -7,6 +7,7 @@ await page.goto(require('url').pathToFileURL(process.cwd()+'/outputs/介休一�
 await page.waitForFunction(()=>window.ready,null,{timeout:90000})
 await page.evaluate(()=>{document.getElementById('mini').style.visibility='hidden';for(let e of document.body.children)if(e!==render.domElement&&!e.contains(render.domElement))e.style.display='none'})
 for(let [name,v] of Object.entries({
+ shedFront:[99,2,-47,0,.27,21],shedSide:[99,2,-55,.92,.38,35],shedRear:[99,1.95,-70.5,3.14,.06,7.4],
  hall33:[0,5,-201,0,.49,70],entry33:[-30.35,2.04,-134.6,0,.03,6.3],library33:[-36,4,-226,-.47,.55,38], mural30:[-40.3,2.6,-119.3,-1.57,-.045,16.8],
  blue30:[-40.3,2.6,-64.7,-1.57,-.045,16.8],
  west30:[-40.3,2,-118,-1.13,.026,12],

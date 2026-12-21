@@ -162,7 +162,12 @@ try{
   }
   test(!bad,bad)
  }
- test(travel(shedX,-38,0,-.5,64)[2]<-69,'车棚过道')
+ for(const t of [-1,1]){
+  const end=shedZ+t*shedD/2
+  test(t*(travel(shedX,end+2*t,0,-.25*t,Math.ceil((shedD+4)*4))[2]-shedZ)<-shedD/2,'车棚双向进出 '+t)
+  test(hit(shedX+t*(shedW/2-.26),shedZ),'车棚侧墙 '+t)
+  test(hit(shedX+2,end-.12*t)&&hit(shedX-2,end-.12*t),'车棚门两侧 '+t)
+ }
  test(travel(fx-57.55,fz-10.7,0,.25,86)[2]>fz+10.5,'主席台实体平台')
  const northRamp=travel(garageX,-173,0,.5,76)
  test(northRamp[2]<-139.6&&northRamp[1]<-3.6,'北车库底端')

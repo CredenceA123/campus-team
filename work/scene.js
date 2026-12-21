@@ -1889,21 +1889,21 @@ for(let i=0;i<23;i++)B(garageX,-3.72+.147*i,-53.81,7.5,.103,.09,0x38444c)
 B(garageX,-.44,-47.51,7.94,.13,.11,0xf2bc43)
 block(garageX,-50.8,8.2,7.24)
 const roofPanel=mat({transparent:true,opacity:.66,depthWrite:false,side:T.DoubleSide,color:0xffffff})
-function barrelCanopy(x,z,w,d,h,rise,n,tint){
+function barrelCanopy(x,z,w,d,h,rise,n,tint,solid=false){
  let arc=(i,zz)=>[x+w*(i/14-.5),h+rise*(1-(i/7-1)**2),zz]
  for(let i=0;i<14;i++){
  let p=arc(i,z),q=arc(i+1,z)
- put(cube,roofPanel,tint,(p[0]+q[0])*.5,(p[1]+q[1])*.5,z,Math.hypot(p[0]-q[0],p[1]-q[1])+.005,.045,d,0,0,atan2(q[1]-p[1],q[0]-p[0]))
- if(!(i%2))B(p[0],p[1]-.071,z,.076,.1,d,0x536b77)
+ put(cube,solid?basic:roofPanel,tint,(p[0]+q[0])*.5,(p[1]+q[1])*.5,z,Math.hypot(p[0]-q[0],p[1]-q[1])+.005,.045,d,0,0,atan2(q[1]-p[1],q[0]-p[0]))
+ if(!(i%2))B(p[0],p[1]-.071,z,.076,.1,d,solid?0xd3dadd:0x536b77)
  }
  for(let j=0;j<=n;j++){
  let zz=z+d*(j/n-.5)
- for(let i=0;i<14;i++)line(arc(i,zz),arc(i+1,zz),.099,0x486074,basic,cube)
+ for(let i=0;i<14;i++)line(arc(i,zz),arc(i+1,zz),.099,solid?0xd3dadd:0x486074,basic,cube)
  for(let s of [-1,1]){
  let xx=x+s*(w/2-.26)
- B(xx,h*.5,zz,.155,h,.17,0x344f65);block(xx,zz,.18,.18)
- line([xx,h-.8,zz],[xx-s*1.12,h+.24,zz],.116,0x496174,basic,cube)
- if(!j)B(xx,h-.05,z,.2,.2,d,0x2d536e)}
+ B(xx,h*.5,zz,.155,h,.17,solid?0xd3dadd:0x344f65);block(xx,zz,.18,.18)
+ line([xx,h-.8,zz],[xx-s*1.12,h+.24,zz],.116,solid?0xd3dadd:0x496174,basic,cube)
+ if(!j)B(xx,h-.05,z,.2,.2,d,solid?0xd3dadd:0x2d536e)}
  if(j%2===1)B(x,h+rise-.19,zz,2,.06,.135,0xfff8da,0,lit)
  }}
 barrelCanopy(garageX,-34,8.63,29,3.36,1.18,7,0x94b7be)
@@ -1917,11 +1917,44 @@ for(const [key,b] of [...batches]){
 }
 for(const o of blocks.slice(garageStart.bl))blocks.push({...o,x:2*garageX-o.x,z:-187-o.z})
 area='东南 · 电动车棚'
-const shedX=99
-patchGround(shedX,-55,11.6,29,0xaaa8a1,.045,paving)
-
-barrelCanopy(shedX,-55,10.4,28,3.08,1.38,7,0x5986a5)
-B(shedX,3.23,-40.99,5,.65,.15,0x1e5360);sign('电动车停放处',shedX,3.23,-40.9,4.28,.43,'#ffffff',0,false,'','Microsoft YaHei')
+const shedX=99,shedZ=-55,shedW=11.8,shedD=31,shedDoor=2.2
+{
+ const paint=0xf9faf7,trim=0xb7c4ca,steel=0x506977,h=3.08,rise=1.38
+ const side=shedW/2-.26,gate=shedDoor/2,head=2.46
+ patchGround(shedX,shedZ,shedW+.9,shedD+.8,0xaaa8a1,.045,paving)
+ barrelCanopy(shedX,shedZ,shedW,shedD,h,rise,8,0xffffff,true)
+ // Match the fourteen roof facets and close the arch above each doorway.
+ const profile=new T.Shape()
+ profile.moveTo(-shedW/2,h)
+ for(let i=1;i<=14;i++)profile.lineTo(shedW*(i/14-.5),h+rise*(1-(i/7-1)**2))
+ profile.closePath()
+ const arch=new T.ExtrudeGeometry(profile,{depth:.16,bevelEnabled:false})
+ for(const t of [-1,1]){
+  const x=shedX+t*side,z=shedZ+t*(shedD/2-.12)
+  B(x,h/2,shedZ,.15,h,shedD,paint)
+  block(x,shedZ,.15,shedD)
+  B(x+t*.08,.19,shedZ,.035,.3,shedD,trim)
+  put(arch,basic,paint,shedX,0,z-.08,1,1,1)
+  B(shedX,(h+head)/2,z,2*side,h-head,.16,paint)
+  for(const k of [-1,1]){
+   const mid=shedX+k*(side+gate)/2
+   B(mid,head/2,z,side-gate,head,.16,paint)
+   block(mid,z,side-gate,.16)
+   B(mid,.19,z+t*.09,side-gate,.3,.04,trim)
+   B(shedX+k*(gate+.045),head/2,z,.09,head,.24,steel)
+  }
+  // The sliding leaf rests beside the opening, clear of the centre aisle.
+  const door=shedX+t*(gate*2+.13)
+  B(shedX+t*gate,head+.055,z+t*.17,2*shedDoor+.56,.11,.14,steel)
+  B(door,head/2+.02,z+t*.175,shedDoor,head-.06,.09,trim)
+  B(door,head/2+.02,z+t*.23,shedDoor-.1,head-.16,.03,paint)
+  B(door,1.67,z+t*.25,1.68,.73,.035,steel)
+  B(door,1.67,z+t*.275,1.58,.63,.025,0x89aabb,0,pane)
+  B(door-t*.89,1.12,z+t*.30,.055,.45,.085,steel)
+  B(shedX,3.24,z+t*.16,4.9,.73,.17,0x1e5360)
+  sign('电动车停放处',shedX,3.24,z+t*.26,4.18,.46,'#ffffff',t>0?0:pi,false,'','Microsoft YaHei')
+ }
+}
 const racks=[];const tyre=new T.TorusGeometry(.245,.046,6,18)
 for(let s of [-1,1]){
  let x=shedX+s*3.12
