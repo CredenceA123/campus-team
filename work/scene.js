@@ -2922,14 +2922,26 @@ for(let t of [-1,1])for(let i=-60;i<=60;i+=5){
 // Tiered west sideline, with the west entrances kept at court level.
 area='篮球场 · 西侧台阶'
 const westSteps={edge:-264.38,tread:.59,rise:.18,count:4,runs:[[-177.6,-134.6],[-129,-86.6],[-81,-51.2]]}
+// One solid per tier. Filter the joint and nosing in the surface shader
+// instead of drawing overlapping stone caps and strips at the same depth.
+const stepStone=surface(`
+ vec3 n=abs(inverseTransformDirection(normal,viewMatrix));
+ float inset=${westSteps.edge}-wp.x;
+ float jointDist=abs(fract(wp.z/3.+.5)-.5)*3.;
+ float edgeDist=abs(mod(inset,${westSteps.tread})-.06);
+ vec2 aa=max(.0001*vec2(1.),.5*fwidth(wp.xz));
+ vec2 width=vec2(.014,.007);
+ vec2 lines=(1.-smoothstep(width-aa,width+aa,vec2(edgeDist,jointDist)))*min(vec2(1.),width/aa);
+ float top=step(.9,n.y);
+ float lip=step(${westSteps.rise}-.048,mod(wp.y-.05,${westSteps.rise}));
+ outgoingLight*=mix(vec3(.52,.53,.49),vec3(1.),max(top,lip));
+ outgoingLight*=1.-top*max(.66*lines.x,.46*lines.y);
+`)
 for(const [start,end] of westSteps.runs){
  const {edge,count,tread,rise}=westSteps
  for(let i=0;i<count;i++){
   const x=edge-(i+.5)*tread,top=.05+(i+1)*rise,z=(start+end)/2,d=end-start-i*.8
-  B(x,top/2,z,tread,top,d,0x9d978b)
-  B(x,top-.024,z,tread+.012,.048,d,0xd4cec0)
-  B(x+tread/2-.06,top+.002,z,.028,.004,d,0x756f65)
-  for(let k=start+3;k<end-1.3;k+=3)B(x,top+.002,k,tread,.004,.014,0x938f86)
+  B(x,top/2,z,tread,top,d,0xd4cec0,0,stepStone)
  }
 }
 // 东侧偏北的门洞。上方固定网，门扇在各自的铰链轴上转动。
