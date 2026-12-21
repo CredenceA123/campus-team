@@ -455,15 +455,19 @@ for(let {area,base,g,m,inst} of batches.values()){
 }
 function walkY(x,z){
  if(inside)return .012
+ const stair=statueFront-z
+ if(abs(x)<5.9&&stair>=0&&stair<5.6)return .012+.095*min(11,1+Math.floor(stair/.295))
  if(x>72.41&&x<76.56&&z>=-255.5&&z<-238.3){
   const u=z+255.5,k=u>=9.5?1:0
   return .057+1.8665*(k+min(14,1+Math.floor((u-k*9.5)*2))/14)
  }
  if(x>72.41&&x<81.7&&z>=-238.3&&z<-227.3)return 3.79
  if(abs(z+378.5)<2.7){const d=x<0?-116-x:x-42;if(d>=0&&d<2.24)return d<1.48?.36:d<1.86?.24:.12}
- if(x>=-36.25&&x<=-24.25)for(let center of [-43,-92,-141]){
+ if(x>=-36.25&&x<=-20.68)for(let center of [-43,-92,-141]){
   const v=z-center
-  if(v>=8.93-(x>=-34.76&&x<=-27.12?doorInset:0)&&v<=13.42)return v<12.51?.499:v<12.965?.344:.189
+  if(v>=8.88&&v<=8.94&&x<=-24.25)return .499
+  if(v>=6.34&&v<=8.91&&x>=-27.12)return x< -21.6?.494:x< -21.14?.334:.174
+  if(x<=-24.25&&v>=8.93-(x>=-34.76&&x<=-27.12?doorInset:0)&&v<=13.42)return v<12.51?.499:v<12.965?.344:.189
  }
  if(isFieldGround(x,z)){
  for(const surface of sportsFloors){
@@ -479,7 +483,7 @@ function walkY(x,z){
  if(abs(abs(z+318)-18.6)<9.5&&x>=77.265&&x<=88)return .146+.137*min(6,Math.floor((x-77.265)/.42))
  if(abs(x)<=5.95&&abs(z+62)<=6.5)return .219+.16*min(3,Math.floor(min((5.95-abs(x))/.32,(6.5-abs(z+62))/.34)))
  const dist=Math.hypot(x-39,z+116.5)
- if(dist<7.35)return dist<6.9?.404:.284
+ if(dist<lectureRadius+.95)return dist<lectureRadius+.5?.404:.284
  const libraryDepth=-(x-arcCenter)*cos(arcMin)-(z-tz)*sin(arcMin)
  if(libraryDepth>=1.4&&libraryDepth<=3&&abs((x-arcCenter)*sin(arcMin)-(z-tz)*cos(arcMin)-48.65)<=2.1)return .324
  const r=(x-arcCenter)*sin(.59)-(z-tz)*cos(.59)
@@ -712,30 +716,50 @@ function fly(t){let n=route.length-1,k=Math.min(n-1,Math.floor(t*n)),u=t*n-k
  target.set(...q.slice(0,3));yaw=q[3];pitch=q[4];dist=q[5];dirty=true}
 let last=performance.now(),lastMap=-1000,fpsFrames=0,fpsLast=performance.now()
 ;(()=>{try{let gl=render.getContext(),ext=gl.getExtension('WEBGL_debug_renderer_info');let r=ext?gl.getParameter(ext.UNMASKED_RENDERER_WEBGL):gl.getParameter(gl.RENDERER);$('gpu').textContent=r.replace(/^ANGLE \((?:[^,]+,\s*)?/,'').replace(/\s*Direct3D.*$/,'').slice(0,42);window.__gpuRenderer=r}catch(e){$('gpu').textContent='WebGL GPU'}})()
-// Short grass clumps in the garden, kept clear of paved paths.
+// Curved, tapered blades with fixed roots and a shared travelling gust.
+const meadowTiles=[]
 if(!safeMode){
- const blades=new T.BufferGeometry(),vertices=[],colors=[]
- for(let j=0;j<7;j++){
-  const a=j*2.4,x=.06*sin(a),z=.06*cos(a),w=.013*cos(a),d=.013*sin(a)
-  vertices.push(x-w,0,z+d,x+w,0,z-d,x*1.55,.076+.077*scatter(),z*1.55)
-  colors.push(.18,.35,.036,.23,.41,.04,.78,1,.19)
+ const blades=new T.BufferGeometry(),vertices=[],colors=[],indices=[]
+ for(let j=0;j<8;j++){
+  const a=j*2.4,x=.082*sin(a),z=.082*cos(a),w=.023*cos(a),d=.023*sin(a)
+  const h=.17+.17*scatter(),i=vertices.length/3
+  vertices.push(x-w,0,z+d,x+w,0,z-d,
+   1.22*x-.69*w,h*.56,1.22*z+.69*d,1.22*x+.69*w,h*.56,1.22*z-.69*d,
+   2.14*x,h,2.14*z)
+  indices.push(i,i+1,i+2,i+2,i+1,i+3,i+2,i+3,i+4)
+  colors.push(.044,.13,.015,.07,.19,.022,.24,.47,.045,.29,.52,.06,.72,.92,.16)
  }
  blades.setAttribute('position',new T.Float32BufferAttribute(vertices,3))
  blades.setAttribute('color',new T.Float32BufferAttribute(colors,3))
- blades.computeVertexNormals()
+ blades.setIndex(indices);blades.computeVertexNormals()
  const material=mat({side:T.DoubleSide,vertexColors:true})
- for(let k=0;k<7;k++){
-  const turf=new T.InstancedMesh(blades,material,6100),o=new T.Object3D()
+ material.onBeforeCompile=s=>{
+  s.uniforms.grassWind=uTime
+  s.vertexShader='uniform float grassWind;\n'+s.vertexShader.replace('#include <project_vertex>',`
+   #ifdef USE_INSTANCING
+   vec2 stem=instanceMatrix[3].xz;
+   float wave=sin(dot(stem,vec2(.87,.31))-grassWind*2.2)+.45*sin(stem.y*2.2-grassWind*3.6);
+   transformed.xz+=vec2(dot(instanceMatrix[0].xz,vec2(.8,.3)),dot(instanceMatrix[2].xz,vec2(.8,.3)))*position.y*position.y*wave;
+   #endif
+   #include <project_vertex>`)
+ }
+ function tile(x0,z0,w,d,poly){
+  const count=Math.ceil(w*d*22),turf=new T.InstancedMesh(blades,material,count),o=new T.Object3D()
   let n=0
-  for(let i=0;i<6100;i++){
-   let x=-104+10*k+10*scatter(),z=-187+27*scatter()
-   if(!enclosed(x,z,forestPlots[0])||abs(z-grovePathZ(x))<1.34||z<grovePathZ(x)&&links.some(u=>abs(x-u)<.7))continue
-   o.position.set(x,0,z);o.rotation.y=scatter()*tau;o.scale.setScalar(.48+scatter()*.57)
+  for(let i=0;i<count;i++){
+   let x=x0+w*scatter(),z=z0+d*scatter()
+   if(!enclosed(x,z,poly)||abs(z-grovePathZ(x))<1.4||z<grovePathZ(x)&&links.some(u=>abs(x-u)<.78))continue
+   if(poly!==forestPlots[0]&&(onRoad(x,z,.25)||Math.hypot(x,z-tz)<29.3))continue
+   o.position.set(x,0,z);o.rotation.y=scatter()*tau
+   o.scale.setScalar(.67+.47*scatter()+.14*sin(x*1.8+z*.68))
    o.updateMatrix();turf.setMatrixAt(n++,o.matrix)
   }
   turf.count=n;turf.receiveShadow=true;land.add(turf)
-  staticParts.push({o:turf,center:V(-99+k*10,0,-173),limit:39})
+  meadowTiles.push({o:turf,center:V(x0+w/2,0,z0+d/2),limit:32})
  }
+ for(let k=0;k<9;k++)tile(-111+k*10,-187,10,28,forestPlots[0])
+ tile(-50,-240,27,20,[[-50,-222],[-43,-235],[-34,-240],[-23,-226],[-25,-220]])
+ tile(21,-179,23,22,[[21,-166],[29,-179],[43,-169],[32,-159],[23,-157]])
 }
 // One wind-driven batch, only within the local canopy.
 const drift=(()=>{
@@ -837,6 +861,7 @@ function frame(now){
  if(!riding&&!flying&&(keys.ArrowLeft||keys.ArrowRight)){yaw+=dt*((keys.ArrowLeft||0)-(keys.ArrowRight||0))*1.9;dirty=true}
  if(!mode&&(keys.ArrowUp||keys.ArrowDown)){if(mode)move(0,spd*((keys.ArrowDown||0)-(keys.ArrowUp||0)));else dist=clamp(dist*Math.exp(dt*((keys.ArrowDown||0)-(keys.ArrowUp||0))),10,1100);dirty=true}
  if(!inside&&cam.position.x/siteScale< -135&&cam.position.z/siteScale> -184&&cam.position.y/siteScale<35)dirty=true
+ if(!inside&&meadowTiles.some(t=>(t.center.x-cam.position.x/siteScale)**2+(t.center.z-cam.position.z/siteScale)**2+(cam.position.y/siteScale)**2<625))dirty=true
  if(foliageEnabled.value&&!inside&&cam.position.y/siteScale<24&&leafSources.some(([x,z])=>Math.hypot(x-cam.position.x/siteScale,z-cam.position.z/siteScale)<34))dirty=true
  if(dirty){
  if(mode&&!inside&&!riding&&!flying){let label=nearby()?'骑车 · E':'召车 · E';if($('ride').textContent!==label)$('ride').textContent=label;if($('heliBtn')&&typeof heliNear==='function'){let hl=heliNear()?'登机 · F':'直升机 · F';if($('heliBtn').textContent!==hl)$('heliBtn').textContent=hl}}
@@ -862,6 +887,7 @@ function frame(now){
  $('mini').style.display=inside?'none':'block';$('loc').textContent=inside?roomName:!mode&&dist>176?(p.z<-220?'北区鸟瞰':'校园全景'):!mode&&abs(p.x)<11&&p.z>-142?'银杏广场':name}
  scene.fog.density=inside?.013:mode?.0023:clamp(.245/dist,.00034,.00212)
  scene.fog.density/=siteScale;if(!inside)for(const part of staticParts)part.o.visible=!mode||flying||part.center.distanceToSquared(cam.position)<part.limit*part.limit
+ for(const tile of meadowTiles)tile.o.visible=!inside&&tile.center.distanceToSquared(cam.position)<tile.limit**2
  drift(cam.position);cam.position.multiplyScalar(siteScale);render.render(scene,cam);dirty=false}
  requestAnimationFrame(frame)}
 Promise.all(jxMaps).then(()=>{home();actor.position.set(0,walkY(0,14),14);yaw=0;pitch=.08;switchMode(1,false);last=fpsLast=performance.now();frame(last);$('load').style.display='none';window.ready=true})

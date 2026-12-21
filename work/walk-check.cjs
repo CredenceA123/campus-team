@@ -17,6 +17,18 @@ try{
  }
  test(garageX===119&&shedX===99,'车库间距')
  go(30)
+ for(let z of [-43,-92,-141]){
+  const exit=travel(-30,z+7.96,.05,0,205)
+  test(exit[0]>-20,['光荣榜右侧出口',z,exit])
+  const entry=travel(-19.75,z+7.96,-.05,0,205)
+  test(entry[0]<-29,['光荣榜右侧入口',z,entry])
+ }
+ for(const x of [-3,3]){
+  const stair=travel(x,statueFront+.5,0,-.05,85)
+  test(stair[1]>1&&stair[3]<.18,['孔子像登台',stair])
+ }
+ test(!trees.some(t=>clearEntrance(...t)),'图书馆与综合楼门前净空')
+ test(travel(29,-116.5,.05,0,48)[1]>.39,'报告厅踏步')
  for(let x of links)test(travel(x,-189,0,.07,Math.ceil((189+grovePathZ(x))/.07))[2]>=grovePathZ(x)-.1,['花园支路',x])
  test(travel(-26,-178,-.083,.014,1000)[0]<-108.9,'花园主路')
  const lx=arcCenter+48.65*sin(arcMin),lz=tz-48.65*cos(arcMin)

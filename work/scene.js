@@ -1,4 +1,5 @@
 const priorScale=1.5625, enlargement=1.25, siteScale=priorScale*enlargement, humanScale=1/enlargement
+const lectureRadius=7.6
 const doorInset=5/siteScale
 const T=THREE, V=(...a)=>new T.Vector3(...a), C=c=>new T.Color(c), pi=Math.PI, tau=pi*2,{sin,cos,sqrt,abs,min,max,atan2}=Math, clamp=T.MathUtils.clamp
 let seed=56293;const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296),R=(a,b)=>a+rand()*(b-a),pick=a=>a[Math.floor(rand()*a.length)]
@@ -878,26 +879,27 @@ for(let s of [-1,1]){
    for(let i=0;i<15;i++)B(hut+t*12.01,4.03+i*.027,mid,.08,.054+i*.054,15-i,0x87939b)
   }
   B(hut,4.98,mid,24.6,.13,.21,white)
-  Y(rx,2.35,mid,6.4,4.7,0xb3b0a8,cyl32);block(rx,mid,11.8,12.8)
-  Y(rx,4.9,mid,6.55,.55,0xc2bfb7,cyl32)
-  Y(rx,.14,mid,7.35,.28,con,cyl32);Y(rx,.28,mid,6.9,.24,0xcbc8c0,cyl32)
+  Y(rx,2.35,mid,lectureRadius,4.7,0xb3b0a8,cyl32)
+  blocks.push({x:rx,z:mid,w:lectureRadius,d:lectureRadius,c:1,s:0,round:true})
+  Y(rx,4.9,mid,lectureRadius+.15,.55,0xc2bfb7,cyl32)
+  Y(rx,.14,mid,lectureRadius+.95,.28,con,cyl32);Y(rx,.28,mid,lectureRadius+.5,.24,0xcbc8c0,cyl32)
   for(let k=-3;k<=3;k++){
    const a=k*.31
-   B(rx+6.42*cos(a),2.4,mid+6.42*sin(a),.1,2.52,.49,0x233b46,-a,pane)
+   B(rx+(lectureRadius+.02)*cos(a),2.4,mid+(lectureRadius+.02)*sin(a),.1,2.52,.49,0x233b46,-a,pane)
   }
   for(let k=-2;k<=2;k++){
    let a=pi+k*.26
-   B(rx+6.45*cos(a),2.35,mid+6.45*sin(a),.18,2.75,.55,0x223642,-a,pane)
+   B(rx+(lectureRadius+.05)*cos(a),2.35,mid+(lectureRadius+.05)*sin(a),.18,2.75,.55,0x223642,-a,pane)
   }
   for(let side of [-1,1]){
    B(rx-1.2,2.1,mid+side*10.4,4.2,4.2,8.4,0x8b9299);block(rx-1.2,mid+side*10.4,4.2,8.4)
    grid(rx-3.35,1.85,mid+side*10.4,7.2,3.3,6,1,-pi/2,0x243b47)
    B(rx-4.4,3.95,mid+side*10.4,2.8,.14,9.2,0x7da2ad,0,pane)
   }
-  Y(rx-1.2,4.15,mid,8.4,.14,0x7da2ad,cyl32,pane)
-  for(let k=-4;k<=4;k++){let a=pi+k*.24;line([rx+6.2*cos(a),4.82,mid+6.2*sin(a)],[rx-1.2+8.2*cos(a),4.2,mid+8.2*sin(a)],.045,0x6e7880)}
+  Y(rx-1.2,4.15,mid,lectureRadius+2,.14,0x7da2ad,cyl32,pane)
+  for(let k=-4;k<=4;k++){let a=pi+k*.24;line([rx+(lectureRadius-.2)*cos(a),4.82,mid+(lectureRadius-.2)*sin(a)],[rx-1.2+(lectureRadius+1.8)*cos(a),4.2,mid+(lectureRadius+1.8)*sin(a)],.045,0x6e7880)}
   // 正门弧形檐口上方「报告厅」三个金色大字
-  sign('报 告 厅',rx-6.58,5.55,mid,5.2,1.25,'#ffd24c',-pi/2)
+  sign('报 告 厅',rx-lectureRadius-.18,5.55,mid,5.2,1.25,'#ffd24c',-pi/2)
   // Approximate roof association from the V3 overhead view. Keep it editable on its own.
   area='东侧银色穹顶 · 暂定位'
   const xD=70.5
@@ -969,7 +971,7 @@ for(let s of [-1,1]){
   B(u,(h+3.8)/2,z,13,h-3.8,17.8,0xc3c4c0)
   B(u,1.9,z-doorInset/2,13,3.8,17.8-doorInset,0xc3c4c0)
   block(u,z-doorInset/2,13,17.8-doorInset)
-  for(const [a,b] of [[-36.5,-34.76],[-27.12,-23.5]]){
+  for(const [a,b] of [[-36.5,-34.76]]){
    B((a+b)/2,1.9,z+back+doorInset/2,b-a,3.8,doorInset,0xc3c4c0)
   }
   B(-30.94,.245,z+back+doorInset/2,7.65,.49,doorInset+.02,0x706c66)
@@ -988,10 +990,18 @@ for(let s of [-1,1]){
   B(-35.4,(h+1.58)/2,z+10.04,1.07,h+1.58,3.15,0xe4ded1)
   grid(-35.41,h*.51,z+11.67,.68,h-.16,1,9,0,0x314f61)
   // Glazed stair tower wraps onto the return elevation.
-  B(-23.54,h*.53,z,3.64,h*1.06,15.8,shadow)
-  grid(-23.54,h*.53,z+7.97,3.65,h*1.06,3,14,0,0x245273)
-  grid(-21.66,h*.53,z,15.92,h*1.06,10,14,pi/2,0x244b65)
-  block(-23.54,z,3.77,16)
+  // Leave the ground floor open to the east, under the stair tower.
+  const top=h*1.06, tall=top-3.8
+  B(-23.54,3.8+tall/2,z,3.64,tall,15.8,shadow)
+  grid(-23.54,3.8+tall/2,z+7.97,3.65,tall,3,12,0,0x245273)
+  grid(-21.66,3.8+tall/2,z,15.92,tall,10,12,pi/2,0x244b65)
+  B(-23.54,1.9,z-.8,3.64,3.8,14.2,shadow)
+  grid(-21.66,1.9,z-.8,14.2,3.8,9,2,pi/2,0x244b65)
+  block(-23.54,z-.8,3.77,14.2)
+  B(-24.36,.245,z+7.62,5.52,.49,2.56,0x706c66)
+  B(-24.36,3.74,z+7.62,5.52,.12,2.56,frame)
+  for(let i=0;i<2;i++)B(-21.37+i*.46,.165-i*.08,z+7.62,.46,.33-i*.16,2.56,0x777774)
+  Y(-24,3.66,z+7.62,.15,.055,0xffedb9,cylinder,lit)
   B(-25.56,h*.5+1.25,z+11.8,.07,h-2.6,.05,0x9b9d9e)
   sign(name,-25.61,h-5.05,z+11.863,1.35,8.87,'#ffda78',0,true)
   B(-30.07,3.95,z+10.68,12.4,.34,3.95,0xd8d4ca)
@@ -1275,7 +1285,7 @@ area='综合楼北门'
 
 area='礼堂 · 剧场'
 Y(0,.046,tz,29,.046,0xd8c9b7,cyl64)
-const hallRadius=21.6
+const hallRadius=21.6, statueFront=tz+hallRadius-15.85+22.15+.157
 for(let r of [23.1,24.6,27.5])ring(0,tz,r,.38,grey,.098,0,tau,160)
 Y(0,6.3,tz,hallRadius,12.6,0x898681,cyl64);Y(0,12.64,tz,21.99,.48,roof,cyl64);Y(0,14,tz,19.6,2.52,white,cyl64);Y(0,15.33,tz,19.84,.24,0x4f9bc8,cyl64)
 
@@ -1396,7 +1406,7 @@ function jxStoneFigure(x,y,z,a,scale,bronze,scholar){
  let [x,z]=rv(0,19.45)
  jxStoneFigure(x,2.66,z,a,.94,0x627579,true)
 
- let [bx,bz]=rv(0,19.4);block(bx,bz,12.1,5.91,a)
+ block(0,rv(0,19.59)[1],3.02,2.31)
  for(let i=0;i<36;i++){
   let u=tau*i/36
   if(cos(u)>.88)continue
@@ -2033,18 +2043,20 @@ for(let side of [-1,1]){
  B(cx+side*1.91,11.47,cz-1.94,.76,22.08,.72,0xe8e5dd)
  B(cx+1.94,11.47,cz+side*1.91,.72,22.08,.76,0xe8e5dd)
 }
-grid(cx-.69,11.03,cz+2.27,3.18,20.98,2,11,0,0x24445b)
-grid(cx-2.27,11.03,cz+.69,3.18,20.98,2,11,-pi/2,0x24445b)
-for(let j=0;j<=11;j++){
- const y=.54+j*1.907
- B(cx-.69,y,cz+2.33,3.27,.084,.09,0xd5d7d4)
- B(cx-2.33,y,cz+.69,.09,.084,3.27,0xd5d7d4)
+// Projected corner bay, with two glazed returns and a capped top.
+{
+ const edge=2.98,width=3.85,mid=edge-width/2
+ B(cx-mid,11.03,cz+mid,width,21.02,width,0x1e3442)
+ grid(cx-mid,11.03,cz+edge, width,21,2,11,0,0x365972)
+ grid(cx-edge,11.03,cz+mid,width,21,2,11,-pi/2,0x365972)
+ grid(cx+.87,11.03,cz+2.32,1.32,21,1,11,pi/2,0x28495f)
+ grid(cx-2.32,11.03,cz-.87,1.32,21,1,11,pi,0x28495f)
+ B(cx-edge-.08,11.03,cz+edge+.08,.14,21.11,.14,white)
+ B(cx-mid,21.62,cz+mid,4.16,.19,4.16,0x908174)
+ B(cx-mid,21.74,cz+mid,3.94,.08,3.94,0xb3a794)
+ B(cx-mid,.29,cz+mid,4.13,.51,4.13,grey)
+ block(cx-mid,cz+mid,4.13,4.13)
 }
-for(let i=0;i<3;i++){
- B(cx-2.33+i*1.61,11.03,cz+2.33,.095,21.08,.095,white)
- if(i)B(cx-2.33,11.03,cz+2.33-i*1.61,.095,21.08,.095,white)
-}
-B(cx-.69,21.62,cz+.69,3.36,.17,3.36,0x918880)
 B(cx,25.23,cz,4.8,5.53,4.8,0xeeeae1)
 B(cx,28,cz,4.62,.12,4.62,roof)
 line([cx,28,cz],[cx+.51,30.53,cz-.41],.041,0x777c80)
@@ -3373,8 +3385,18 @@ for(let i=0;i<11;i++)for(let j=0;j<3;j++){let x=68+R(-33,33),z=[-66,-116,-162][j
 for(let s of [-1,1]){
  for(let i=0;i<8;i++){
  let z=-21-i*16.5
- if(i!==2&&i!==5)hedge(s*21.24,z,1.28,11,.8)
- for(let k=0;k<6;k++)plant(s*20.92,z+k*1.75-4.38,R(.47,.92),pick([0x435927,0x808635,0x54332f]))
+ const opening=s<0?[-35.38,-84.38,-133.38].find(c=>abs(c-z)<5.5):null
+ if(i!==2&&i!==5){
+  if(opening){
+   const start=z-5.5,end=opening-1.8
+   hedge(s*21.24,(start+end)/2,1.28,end-start,.8)
+   ground(-20.58,opening,3.72,2.65,0xbfa58c,.078,paving)
+  }else hedge(s*21.24,z,1.28,11,.8)
+ }
+ for(let k=0;k<6;k++){
+  let v=z+k*1.75-4.38,r=R(.47,.92),c=pick([0x435927,0x808635,0x54332f])
+  if(!opening||v<opening-1.8-r)plant(s*20.92,v,r,c)
+ }
  }
  for(let i=0;i<33;i++){
  let z=-231-i*5.85;if(abs(z+247)<7||abs(z+410)<7)continue
@@ -3840,6 +3862,10 @@ for(let i=trees.length-1;i>=0;i--){
  const [x,z]=trees[i]
  if(x>-142&&x<-133&&abs(z+131.8)<2.55)trees.splice(i,1)
 }
+function clearEntrance(x,z){
+ return (x>-51&&x< -23&&z< -220&&z> -244)||(x>19&&x<41&&z< -156&&z> -180)
+}
+for(let i=trees.length-1;i>=0;i--)if(clearEntrance(...trees[i]))trees.splice(i,1)
 for(let tree of trees){
  let [x,z,h,t,inForest]=tree
  // 行道树根部留出方形土面，四边窄石压边。
@@ -3883,7 +3909,7 @@ for(let tree of trees){
   h=tree[2]=min(h,4.85+.055*gap*gap)
   spread=min(spread,.88)
  }
- if(Math.hypot(x-26.24,z+4.45)<3.5||onNewPath(x,z))continue
+ if(clearEntrance(x,z)||Math.hypot(x-26.24,z+4.45)<3.5||onNewPath(x,z))continue
  if(tree[5]===4)h=tree[2]=15
  // Maintain the approach sightlines without changing trunk positions.
  if(x>eastX-6&&x<eastX+5&&z>eastZ+3&&z<eastZ+19)h=tree[2]=min(h,3.7)
