@@ -8,6 +8,7 @@ await page.waitForFunction(()=>window.ready,null,{timeout:90000})
 await page.evaluate(()=>{document.getElementById('mini').style.visibility='hidden';for(let e of document.body.children)if(e!==render.domElement&&!e.contains(render.domElement))e.style.display='none'})
 for(let [name,v] of Object.entries({
  net35:[-141,1.82,-102,1.35,.023,3.6],steps35:[-266,1.3,-111,1,.22,10],west35:[-260,1,-132,1.45,.81,36],
+ garageBay:[-42,1.72,-109.65,-.86,.14,9.7],flightSide:[84.52,5.1,-322.8,-1.19,.08,6.5],entryPair:[-36,1.6,-132.1,-1.24,.08,6.2],garageNorth:[119,1,-164,3.1,.26,16],garageEast:[119,1.25,-23,.18,.21,15],fenceEast:[121,1,-33,.23,.63,32],libDoor:[-29,9,-237,-.58,-.17,33],compDoor:[37,9,-177,-.83,-.17,33],bridgeWest:[-40,3,-116.5,-1.48,.23,24],passWest:[-35,1.71,-132.7,-1.57,.03,7],redTrack:[-198,0,-330,0,1.555,196],redStairs:[84.5,5.6,-318,-1.57,.15,16],
  dining34:[81,5.13,-318,-1.5708,-.14,22.8],garden34:[-72,0,-170,0,1.55,66],glass34:[-24,6,-149,2.36,.09,10],front34:[-23,6,-133,1,.04,12],
  approach:[95,1.9,-37,0,.26,18],entrance:[-30.6,2.04,-134.6,-.52,.03,6.8],
  shedFront:[99,2,-47,0,.27,21],shedSide:[99,2,-55,.92,.38,35],shedRear:[99,1.95,-70.5,3.14,.06,7.4],
