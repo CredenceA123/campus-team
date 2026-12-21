@@ -85,14 +85,14 @@ function buildHeli(label){
 
  // 3. 透明泡泡座舱罩与加强框架
  addMesh(new T.SphereGeometry(.62,18,12,0,tau,0,pi*.68),glassMat,0,1.22,-.46,.92,.98,1.46,-.18,0,0)
- addMesh(cube,glassMat,0,1.12,-1.04,.84,.58,.03,-.58,0,0)
+ addMesh(cube,glassMat,0,1.12,-1.04,.84,.58,.03,-.58,0,0).name='outsideTrim'
  addMesh(cube,hullMat,0,1.72,-.22,.96,.08,.96)
  for(const s of [-1,1]){
   strut([s*.48,.52,-.98],[s*.44,1.72,-.56],.028,darkMat)
   strut([s*.54,.5,.4],[s*.46,1.72,.22],.034,darkMat)
   strut([s*.56,1.02,-.76],[s*.56,1.02,.32],.022,darkMat)
  }
- strut([0,.88,-1.04],[0,1.72,-.6],.022,darkMat)
+ strut([0,.88,-1.04],[0,1.72,-.6],.022,darkMat).name='outsideTrim'
 
  // 4. 锥形尾梁、水平尾翼、垂尾与信标灯
  const tailBeam=new T.CylinderGeometry(.11,.24,2.52,10)
@@ -258,7 +258,7 @@ function updateRotorAudio(){
  try{
   const now=heliAC.currentTime
   const activeRPM=flying?heliRPM:(heliOut&&parkedHeli.visible?parkedRPM:0)
-  if(activeRPM<.15||inside||document.hidden){
+  if(activeRPM<.15||muted||inside||document.hidden){
    rotorAudio.masterGain.gain.setTargetAtTime(0,now,.06);return
   }
   const frac=clamp(activeRPM/28,0,1)
@@ -728,3 +728,5 @@ function heliCamShake(pos){
 }
 $('heliBtn').onclick=e=>{e.currentTarget.blur();heliToggle()}
 $('boomBtn').onclick=e=>{e.currentTarget.blur();heliExplode()}
+
+const cockpitTrim=heli.children.filter(o=>o.name==='outsideTrim')

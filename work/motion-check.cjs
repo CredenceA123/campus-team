@@ -26,9 +26,9 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict')
  console.log(await ev(()=>{
   go(11);actor.position.set(fx,walkY(fx,fz+32),fz+32);yaw=0;mount();mount()
   if(!riding)throw Error('mount')
-  for(let i=0;i<90;i++)drive(1/60,0,-1)
+  for(let i=0;i<125;i++)drive(1/60,0,-1)
   let top=speed,z=actor.position.z
-  if(top!==18||fz+32-z<15)throw Error('speed')
+  if(top!==9||fz+32-z<7)throw Error('speed')
   for(let i=0;i<26;i++)drive(1/60,0,1)
   let braking=z-actor.position.z
   if(speed>0||braking>4)throw Error('braking')

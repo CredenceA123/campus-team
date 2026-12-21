@@ -37,12 +37,12 @@ const basketball=(()=>{
   $('dribble').hidden=!can
   $('dunk').hidden=!here
   $('skills').hidden=!can||(!active&&!here)||!!shot
-  $('finish').hidden=!here
+  $('shoot').hidden=$('layup').hidden=$('finish').hidden=!here
   $('handle').textContent=handles[handle]+'运球 · X'
   $('finish').textContent=finishes[finish]+'扣篮 · K'
   $('dribble').setAttribute('aria-pressed',String(active))
   $('dribble').textContent=active?'收球 · B':'运球 · B'
-  $('dunk').textContent=shot?'扣篮中':'扣篮 · J'
+  $('dunk').textContent=shot?(shot.kind==='lay'?'上篮中':shot.kind==='jump'?'跳投中':'扣篮中'):'扣篮 · J'
  }
  function cycleHandle(){
   if(!ready()||shot)return
@@ -70,6 +70,9 @@ const basketball=(()=>{
  }
  // Change hands and accept the next move only when the ball returns to palm height.
  function advanceBeat(to){
+  const contact=Math.floor(phase)+(beat===4?.66:.5)
+  if(phase<contact&&to>=contact)impactSound('ball',side)
+  if(Math.floor(phase)<Math.floor(to))impactSound('palm',side)
   while(Math.floor(phase)<Math.floor(to)){
    if(beat!==0)side=-side
    phase=Math.floor(phase)+1
@@ -109,25 +112,26 @@ const basketball=(()=>{
   $('help').textContent=message
   setTimeout(()=>{if($('help').textContent===message)actions()},2300)
  }
- function dunk(){
+ function dunk(kind='dunk'){
   if(!ready()||shot||air||vy)return
   const c=court()
-  if(!c){hint('请从地图进入篮球场，再按 J 扣篮');return}
+  if(!c){hint('请先进入篮球场');return}
   const p=actor.position,[x,z]=c
   const side=abs(p.z-z)<.1?(cos(yaw)>0?-1:1):Math.sign(p.z-z)
   const rim=V(x,rimHeight,z+side*rimOffset)
   // Keep approach and landing on the playing side of the backboard.
-  const angle=atan2(clamp(p.x-x,-4,4),-side*max(3,abs(p.z-rim.z)))
+  const angle=kind==='jump'?atan2(p.x-x,p.z-rim.z):atan2(clamp(p.x-x,-4,4),-side*max(3,abs(p.z-rim.z)))
   const back=V(sin(angle),0,cos(angle)),across=V(cos(angle),0,-sin(angle))
   const mark=d=>V(x,p.y,rim.z).addScaledVector(back,d).addScaledVector(across,finish===1?0:.17)
-  const launch=mark(1.76),landAt=mark(.26),distance=p.distanceTo(launch)
+  const launch=kind==='jump'?p.clone():mark(kind==='lay'?2.15:1.76)
+  const landAt=kind==='jump'?p.clone():mark(kind==='lay'?.74:.26),distance=p.distanceTo(launch)
   for(const [a,b] of [[p,launch],[launch,landAt]]){
    for(let i=1,n=Math.ceil(a.distanceTo(b)/.15);i<=n;i++){
     const v=a.clone().lerp(b,i/n)
-    if(hit(v.x,v.z)){ hint('助跑路线有障碍，请换个位置再扣篮');return }
+    if(hit(v.x,v.z)){ hint('路线有障碍，请换个位置');return }
    }
   }
-  const duration=max(.8,distance/5.6)
+  const duration=kind==='jump'?.72:max(.8,distance/5.6)
   active=true
   const netStart=(hoops.indexOf(c)*2+(side===1?1:0))*netCount*2
   const net=Array.from({length:netCount*2},(_,k)=>{
@@ -135,11 +139,14 @@ const basketball=(()=>{
    netMesh.getMatrixAt(netStart+k,mat)
    return mat
   })
-  shot={net,netStart,style:finish,t:-duration,duration,start:p.clone(),launch,landAt,angle,rim,distance,
+  shot={kind,initial:actor.rotation.y,view:yaw,net,netStart,style:finish,t:-duration,duration,start:p.clone(),launch,landAt,angle,rim,distance,
    rise:rimHeight+.24-p.y-1.86*humanScale,phase0:phase,
-   lastBeat:max(Math.ceil(phase),Math.round(phase+(duration-.43)/.48))}
+   lastBeat:kind==="jump"?phase:max(Math.ceil(phase),Math.round(phase+(duration-.43)/.48))}
+  if(kind!=='dunk')prepareFinish(shot)
   ui()
  }
+ $('shoot').onclick=e=>{e.currentTarget.blur();dunk('jump')}
+ $('layup').onclick=e=>{e.currentTarget.blur();dunk('lay')}
  $('handle').onclick=e=>{e.currentTarget.blur();cycleHandle()}
  $('finish').onclick=e=>{e.currentTarget.blur();cycleDunk()}
  $('dribble').onclick=e=>{e.currentTarget.blur();toggle()}
@@ -154,11 +161,17 @@ const basketball=(()=>{
    if(!air&&!vy)advanceBeat(phase+dt*(1.55+moving*(run?1.02:.59))*[1,1.17,1.04,.93,.76][beat])
    return
   }
-  const s=shot,t=s.t+=dt
+  const s=shot,prev=s.t,t=s.t+=dt
+  if(s.lastYaw!=null&&(abs(yaw-s.lastYaw)+abs(pitch-s.lastPitch)>.000001))s.manual=true
+  if(s.kind!=='dunk')return advanceFinish(s,t,prev,dt)
+  if(prev<release&&t>=release)impactSound('rim')
+  if(prev<release+.09&&t>=release+.09)impactSound('swish')
+  if(prev<flight&&t>=flight)stepSound(0,true)
+  if(prev<impact&&t>=impact)impactSound('ball')
   const progress=clamp(1+t/s.duration,0,1)
   actor.rotation.y=turn(actor.rotation.y,s.angle,min(1,dt*13+progress**6))
-  yaw=turn(yaw,s.angle,min(1,dt*7+progress**8))
-  pitch+=(.085-pitch)*min(1,dt*6)
+  if(!s.manual)yaw=turn(yaw,s.angle,min(1,dt*7+progress**8))
+  if(!s.manual)pitch+=(.085-pitch)*min(1,dt*6)
   if(t<0){
    actor.position.lerpVectors(s.start,s.launch,progress)
    moving=clamp(s.distance/s.duration/4,0,1)*(1-fade(t,-.19,0))
@@ -243,6 +256,7 @@ const basketball=(()=>{
   const crouch=(.115+wide*(beat===2?.155:.091)-hold*.064)*(1-moving*.8)
   if(!shot)return crouch*(1-fade(air,0,.12))
   const t=shot.t
+  if(shot.kind!=='dunk')return crouch*(1-fade(t,-.56,-.32))+.214*fade(t,-.42,-.15)*(1-fade(t,-.15,0))+.17*fade(t,shot.airtime-.04,shot.airtime+.09)*(1-fade(t,shot.airtime+.09,shot.airtime+.34))
   return crouch*(1-fade(t,-.43,-.2))+.245*fade(t,-.38,-.15)*(1-fade(t,-.15,.01))+
     .255*fade(t,flight-.035,flight+.095)*(1-fade(t,flight+.095,recover))+.115*fade(t,1.37,recover)
  }
@@ -264,9 +278,211 @@ const basketball=(()=>{
    return a[k]+(b[k]-a[k])*ease(u)+u*(1-u)*((1-u)*v0-u*v1)
   }))
  }
+ // A jump shot stays at the player's spot. A layup finishes a two-step gather.
+ function prepareFinish(s){
+  const lay=s.kind==='lay',scale=humanScale
+  s.airtime=lay?.76:.56
+  s.rise=lay?.83:.46
+  s.off=lay?.32:.225
+  s.hand=lay&&s.start.x<s.rim.x?-1:1
+  const take=s.launch.clone().lerp(s.landAt,s.off/s.airtime)
+  const reach=V(s.hand*(lay?.31:.19),lay?2.095:2.03,lay?-.46:-.38)
+  s.hold=reach.clone()
+  s.from=reach.multiplyScalar(scale).applyAxisAngle(V(0,1,0),s.angle).add(take)
+  s.from.y+=elevation(s,s.off)
+  const range=s.from.distanceTo(s.rim)
+  s.arc=lay?.61:clamp(.72+range*.055,.76,1.51)
+  s.cross=s.off+s.arc
+  const g=10.6,dropSpeed=g*s.arc/2-(s.rim.y-s.from.y)/s.arc
+  s.down=dropSpeed
+  s.ground=s.cross+(sqrt(dropSpeed**2+2*g*(s.rim.y-s.start.y-radius-.025))-dropSpeed)/g
+ }
+ function elevation(s,t){
+  const u=clamp(t/s.airtime,0,1)
+  return 4*u*(1-u)*s.rise
+ }
+ function advanceFinish(s,t,prev,dt){
+  const lay=s.kind==='lay',a=clamp(1+t/s.duration,0,1)
+  const turnIn=fade(t,-s.duration,-s.duration+.32)
+  actor.rotation.y=turn(s.initial,s.angle,turnIn)
+  if(!s.manual)yaw=turn(s.view,s.angle,turnIn)
+  const track=fade(t,-.38,.24)*(1-fade(t,s.cross,s.ground+.3))
+  if(!s.manual)pitch+=(.09-(mode===2?(lay?.78:.44):.19)*track-pitch)*(1-Math.exp(-dt*9))
+  if(t<0){
+   actor.position.lerpVectors(s.start,s.launch,a)
+   moving=lay?min(1,s.distance/s.duration/4)*(1-fade(t,-.2,0)):0
+   steps+=12*dt*moving
+   advanceBeat(s.phase0+(s.lastBeat-s.phase0)*min(1,(t+s.duration)/(s.duration-.47)))
+  }else{
+   moving=0
+   actor.position.lerpVectors(s.launch,s.landAt,min(1,t/s.airtime))
+  }
+  const crossed=k=>prev<k&&t>=k
+  if(crossed(-.46))impactSound('palm')
+  if(crossed(-.17))impactSound('squeak')
+  if(crossed(s.airtime))stepSound(0,true)
+  if(crossed(s.cross))impactSound('swish')
+  if(crossed(s.ground))impactSound('ball')
+  if(t>s.ground+.62){stop();ui()}
+ }
+ function finishPose(s,dt){
+  const t=s.t,lay=s.kind==='lay',h=s.hand
+  const rise=elevation(s,t),gather=fade(t,-.49,-.19),up=fade(t,-.22,s.off)
+  const follow=fade(t,s.off-.025,s.off+.16)
+  const hold=1-fade(t,s.off+.31,s.off+.85)
+  const lift=fade(t,-.045,.21)*(1-fade(t,.43,s.airtime))
+  const dip=bend(),beatNow=rhythm()
+  body.position.y+=rise
+  studentChest.rotation.x-=dip*1.18
+  studentChest.rotation.y+=h*.18*gather*hold
+  studentHead.rotation.x+=.29*gather*(1-fade(t,s.cross,s.ground))
+  const set=fade(t,-.29,.075)
+  const palm=V(h*.27,1.03-dip,-.49).lerp(V(h*.16,1.63,-.43),set)
+  palm.lerp(s.hold,fade(t,.012,s.off))
+  palm.z-=.08*sin(pi*set)
+  palm.y+=rise/humanScale
+  const q=bounce(beatNow).lerp(palm,gather)
+  for(const l of legs){
+   const main=l.t===h
+   if(lay){
+    const step=sin(pi*fade(t,-.47,0))
+    l.thigh.rotation.x+=(main?1.38:-.32)*lift+(main?-.4:.51)*step
+    l.shin.rotation.x-=(main?1.32:.85)*lift+.38*step
+    l.foot.rotation.x+=.33*lift
+   }else{
+    l.foot.rotation.x+=.32*lift
+    l.thigh.rotation.z+=l.t*.08*gather*hold
+    l.thigh.rotation.x+=(main?.13:-.09)*lift
+    l.shin.rotation.x-=(main?.16:.28)*lift
+   }
+   const grip=main?hold:1-fade(t,s.off-.095,s.off+.19)
+   const normal=V(l.t,.02,.19)
+   if(main)normal.lerp(V(h*.12,-.94,.37),up).lerp(V(h*.08,.1,1),follow)
+   const direction=V(0,.08,-1).lerp(V(0,1,-.34),up).lerp(V(0,lay?.21:-.93,-1),follow)
+   const target=palm.clone().addScaledVector(normal.clone().normalize(),.16)
+   target.z-=.115*follow
+   if(!main)l.arm.rotation.z+=l.t*.7*lift
+   if(gather<1&&beatNow.shift*l.t>0)
+    reach(l,q.clone().add(V(0,.15,0)),V(l.t*.2,1,.18),V(0,0,-1),.24,1-gather)
+   reach(l,target,normal,direction,.22+.45*follow,gather*grip)
+  }
+  if(t>=s.off){
+   const f=clamp((t-s.off)/s.arc,0,1)
+   const worldBall=s.from.clone().lerp(s.rim,f)
+   worldBall.y+=5.3*s.arc*s.arc*f*(1-f)
+   if(t>=s.cross){
+    const elapsed=t-s.cross,b=max(0,t-s.ground)
+    worldBall.y=b>0?s.start.y+radius+.025+b*(3.65-5.3*b):s.rim.y-s.down*elapsed-5.3*elapsed*elapsed
+    worldBall.addScaledVector(V(sin(s.angle),0,cos(s.angle)),.97*max(0,elapsed-.14))
+   }
+   q.copy(worldBall).sub(actor.position).applyAxisAngle(V(0,1,0),-s.angle).divideScalar(humanScale)
+  }
+  swish(t-s.cross+release+.09)
+  ball.position.copy(q).multiplyScalar(humanScale)
+  ball.rotation.x+=dt*(t>s.off?10:2)
+  shadow.position.set(ball.position.x,.037,ball.position.z)
+  shadow.scale.setScalar(.44+.12*ball.position.y)
+  shadow.material.opacity=1/(1+ball.position.y)
+ }
+
+
+ // Independent first-person sleeves and hands share the animated skeleton.
+ // Work in unscaled player coordinates so turning the camera cannot move the grip.
+ const hands=new T.Group()
+ hands.name='第一人称投篮';hands.scale.setScalar(humanScale);hands.visible=false;actor.add(hands)
+ function copyPart(joint,parent){
+  const mesh=joint.children.find(o=>o.isMesh).clone()
+  mesh.geometry=mesh.geometry.clone()
+  mesh.userData.rest=mesh.geometry.attributes.position.array.slice()
+  mesh.frustumCulled=false;parent.add(mesh)
+  return mesh
+ }
+ const rigs=legs.map(l=>{
+  const upper=copyPart(l.arm,hands),lower=copyPart(l.fore,hands)
+  const hand=copyPart(l.wrist,hands),tips=copyPart(l.fingers,hand)
+  tips.position.copy(l.fingers.position)
+  return {l,upper,lower,hand,tips}
+ })
+ function sleeve(mesh,a,b,len){
+  const axis=b.clone().sub(a)
+  mesh.position.copy(a)
+  mesh.scale.y=axis.length()/len
+  mesh.quaternion.setFromUnitVectors(down,axis.normalize())
+ }
+ // Resolve residual fingertip and cuff contact against the ball in hand space.
+ function contactSkin(mesh,q,parent){
+  mesh.updateMatrix()
+  const matrix=parent?parent.matrix.clone().multiply(mesh.matrix):mesh.matrix
+  const inv=matrix.clone().invert(),r=radius/humanScale+.002
+  const pos=mesh.geometry.attributes.position,rest=mesh.userData.rest
+  const v=V()
+  let changed=false
+  if(mesh.userData.pressed)pos.array.set(rest)
+  if(matrix.elements[13]-q.y<.58&&abs(matrix.elements[12]-q.x)<.62&&abs(matrix.elements[14]-q.z)<.62){
+   for(let i=0;i<pos.count;i++){
+    v.fromArray(rest,i*3).applyMatrix4(matrix).sub(q)
+    if(v.lengthSq()>=r*r)continue
+    v.setLength(r).add(q).applyMatrix4(inv)
+    pos.setXYZ(i,v.x,v.y,v.z);changed=true
+   }
+  }
+  if(changed||mesh.userData.pressed)pos.needsUpdate=true
+  mesh.userData.pressed=changed
+ }
+ function viewHands(){
+  hands.visible=mode===2&&active&&!riding&&!flying
+  if(!hands.visible)return
+  const q=ball.position.clone().divideScalar(humanScale)
+  const local=hands.matrixWorld.clone().invert()
+  const joint=j=>new T.Matrix4().multiplyMatrices(local,j.matrixWorld)
+  const t=shot?.t??-1,shoot=shot&&shot.kind!=='dunk'
+  for(const {l,upper,lower,hand,tips} of rigs){
+   const side=l.t,main=side===shot?.hand
+   const shoulder=V().setFromMatrixPosition(joint(l.arm))
+   const elbow=V().setFromMatrixPosition(joint(l.fore))
+   joint(l.wrist).decompose(hand.position,hand.quaternion,hand.scale)
+   tips.quaternion.copy(l.fingers.quaternion)
+   if(shoot){
+    const lift=fade(t,-.25,shot.off),snap=fade(t,shot.off,shot.off+.18)
+    const hold=fade(t,-.48,-.22)*(1-fade(t,shot.off+(main?.29:.04),shot.off+(main?.74:.45)))
+    const normal=V(side,0,.22)
+    if(main)normal.lerp(V(.08*side,-.92,.4),lift)
+    normal.normalize()
+    const forward=V(0,.08,-1).lerp(main?V(0,-.4,-.92):V(0,1,-.42),lift)
+    forward.addScaledVector(normal,-forward.dot(normal)).normalize()
+    const x=normal.clone().multiplyScalar(side),y=forward.clone().negate()
+    const grip=new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(x,y,x.clone().cross(y)))
+    const anchor=t<shot.off?q.clone():shot.hold.clone().add(V(0,elevation(shot,t)/humanScale,0))
+    anchor.addScaledVector(normal,.173).addScaledVector(y,.048)
+    if(main){
+     const lay=shot.kind==='lay'
+     grip.premultiply(new T.Quaternion().setFromAxisAngle(V(1,0,0),-(lay?.28:.82)*snap))
+     anchor.z-=.14*snap
+     anchor.y+=.055*snap
+    }else{
+     const open=fade(t,shot.off-.09,shot.off+.24)
+     anchor.x+=side*.19*open;anchor.y-=.22*open
+    }
+    hand.position.lerp(anchor,hold)
+    hand.quaternion.slerp(grip,hold)
+    tips.rotation.z+=(-side*(.29+(main?.35*snap:0))-tips.rotation.z)*hold
+   }
+   // Keep the sleeve outside the eye line, including when looking down.
+   elbow.x=side*max(.23,side*elbow.x)
+   sleeve(upper,shoulder,elbow,.303)
+   sleeve(lower,elbow,hand.position,.274)
+   contactSkin(upper,q);contactSkin(lower,q);contactSkin(hand,q);contactSkin(tips,q,hand)
+  }
+ }
  function pose(dt){
+  animateBall(dt)
+  if(mode===2&&active){actor.updateWorldMatrix(true,false);body.updateWorldMatrix(false,true);hands.updateWorldMatrix(false,false)}
+  viewHands()
+ }
+ function animateBall(dt){
   ball.visible=shadow.visible=active
   if(!active)return
+  if(shot&&shot.kind!=='dunk')return finishPose(shot,dt)
   const t=shot?.t??-1,style=shot?.style,double=style===1
   const gather=fade(t,-.43,-.17),lift=fade(t,0,.23)*(1-fade(t,.81,flight))
   const finish=fade(t,1.36,recover),lean=1-gather+finish
@@ -377,13 +593,20 @@ const basketball=(()=>{
   shadow.material.opacity=1/(1+ball.position.y)
  }
  function camera(p,back){
-  if(mode===1)back.multiplyScalar(1-.29*zoom)
+  const end=shot?(shot.kind==='dunk'?recover:shot.ground+.62):0
+  if(mode===1)back.multiplyScalar(1-.29*zoom*(shot?1-fade(shot.t,end-.48,end):1))
   if(!shot)return
+  shot.lastYaw=yaw;shot.lastPitch=pitch
+  if(shot.kind!=='dunk'){
+   p.y+=elevation(shot,shot.t)*(mode===2?1:.55)
+   if(mode===1)back.applyAxisAngle(V(0,1,0),-.62*fade(shot.t,-.55,.12)*(1-fade(shot.t,shot.cross,shot.ground+.5)))
+   return
+  }
   const t=shot.t,u=clamp(t/flight,0,1)
   const blend=fade(t,-.51,.17)*(1-fade(t,1.02,recover))
   if(mode===2){p.y+=4*u*(1-u)*shot.rise;return}
   p.y+=blend*.32+4*u*(1-u)*shot.rise*.65
   back.applyAxisAngle(V(0,1,0),-1.34*blend)
  }
- return {keys:{KeyB:toggle,KeyJ:dunk,KeyX:cycleHandle,KeyK:cycleDunk},toggle,dunk,cycleDunk,advance,pose,bend,camera,stop,get busy(){return !!shot}}
+ return {keys:{KeyB:toggle,KeyJ:dunk,KeyU:()=>dunk('jump'),KeyL:()=>dunk('lay'),KeyX:cycleHandle,KeyK:cycleDunk},toggle,dunk,cycleDunk,advance,pose,bend,camera,stop,get showingHands(){return hands.visible},get busy(){return !!shot}}
 })()

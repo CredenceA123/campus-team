@@ -15,7 +15,7 @@ h2{margin:0 0 14px;display:flex;align-items:center;justify-content:space-between
 @media(pointer:coarse){#joy{display:flex}#help{display:none}}
 @media(max-width:490px){#north,#time,#overview,#tour,#home,#mapOpen{padding:0 7px}#home{display:none}}@media(max-width:820px),(max-height:520px){header{top:12px;left:12px;padding:7px 9px}strong{font-size:18px;letter-spacing:1px}small{letter-spacing:1px;font-size:9px}#mark{height:33px;width:33px}#mark svg{width:27px;height:27px}nav{top:12px;right:12px;gap:1px!important}nav button,footer button{padding:0 10px;height:36px}nav span{display:none}#mini{right:14px;bottom:85px}#mini canvas{height:86px;width:86px}footer{bottom:16px}footer button{font-size:12px;padding:0 9px}#places button{font-size:12px;padding:0 3px;gap:4px}dialog{padding:12px}#help{display:none}}
 @media(min-width:650px){#places{grid-template-columns:repeat(4,1fr)}}@media(max-width:380px){#tour{display:none}#places button{font-size:11px;padding:0;gap:2px}}#places button:nth-child(n+38) b{background:#ae4529}#dlg{overflow:auto}#dlg h2{position:sticky;top:0;background:#f8f6ec;z-index:2}#map{width:min(100%,46dvh)}@media(min-width:960px){#dlg[open]{display:grid;width:min(96vw,1100px);grid-template-columns:min(44vw,68vh) 1fr;gap:12px}#dlg h2{grid-column:1/-1;margin:0}#map{width:100%;max-height:none;align-self:center}#places{grid-template-columns:repeat(3,1fr);margin:0}#places button{font-size:13px;padding:0 3px}}footer button{transition:none}#places button:hover{background:#e2e8dd}#places button:focus-visible{outline:2px solid #286253}#map{object-fit:contain}@media(max-width:440px){nav{top:65px;right:12px}#map{width:100%;max-height:none}#places{grid-template-columns:repeat(2,1fr)}}
-#skills{left:24px;top:130px;padding:4px;gap:2px}
+#skills{max-width:calc(100vw - 48px);flex-wrap:wrap;left:24px;top:130px;padding:4px;gap:2px}
 #skills[hidden],#skills button[hidden]{display:none}
 #skills button{height:36px;padding:0 12px;font-weight:600;border-radius:12px;color:#813311}
 #skills button:hover{background:#f6dfcc}
@@ -34,20 +34,43 @@ h2{margin:0 0 14px;display:flex;align-items:center;justify-content:space-between
 #perf[hidden]{display:none}
 #crosshair{position:fixed;left:50%;top:50%;width:6px;height:6px;margin:-3px 0 0 -3px;border-radius:50%;background:#ffffffd0;box-shadow:0 0 4px #00000090;pointer-events:none;display:none}
 body.locked #crosshair{display:block}
-#leaves[aria-pressed=true]{background:#fff0be;color:#68440b} @media(max-width:600px){#gpu{display:none!important}#perf{left:12px!important;top:68px!important;font-size:10px!important;padding:5px!important}#leaves{position:absolute;right:0;top:calc(100% + 8px);background:#fff;border-radius:14px;padding:8px}#modes button{padding:6px}} </style>
+#pace{color:#285446;background:#dfeae0;white-space:nowrap}#pace[hidden]{display:none}
+@media(max-width:490px){#modes button{padding:0 6px;font-size:12px;gap:3px}#modes svg{width:16px}}
+@media(max-width:360px){#modes button{padding:0 4px;font-size:11px}#modes svg{display:none}}
+#leaves[aria-pressed=true]{background:#fff0be;color:#68440b} @media(max-width:600px){#gpu{display:none!important}#perf{left:12px!important;top:68px!important;font-size:10px!important;padding:5px!important}#leaves{position:absolute;right:0;top:calc(100% + 8px);background:#fff;border-radius:14px;padding:8px}#modes button{padding:6px}}
+#leafPanel{margin:0;inset:84px 18px auto auto;background:#fffcf5f7;color:#21473b;padding:18px 22px;border:0;border-radius:17px;box-shadow:0 8px 36px #152a3133;font:15px system-ui;max-height:65vh}
+#leafPanel label{display:block}#leafPanel label+label{margin-top:16px}#leafPanel output{float:right;font-variant-numeric:tabular-nums}
+#leafPanel input{accent-color:#224d42}#leafPanel input[type=range]{display:block;width:205px;margin:9px 0 0}
+</style>
 <header class="hud paper"><div id="mark"><svg viewBox="0 0 32 32"><path d="M3 26h26M5 23V13l7-1v11m9 0V13l6 1v9M13 23V5h6v18m-3-10v10M3 10l9-2m8 0 9 2"/><circle cx="16" cy="8.5" r="1.7"/></svg></div><div><strong>介休一中</strong><small id="loc">银杏广场</small></div></header>
 <div id="perf" class="hud paper" style="pointer-events:auto"><span id="fps">FPS --</span><span id="gpu">GPU 检测中…</span></div>
 <div id="crosshair"></div>
-<nav class="hud paper"><button id="leaves" title="切换地面落叶和随风飘叶">落叶</button><button id="time" title="切换晴天与晚霞"></button><button id="home" title="回到校门（H）"></button><button id="tour" title="自动导览"></button><button id="north" title="北区鸟瞰（N）"><svg viewBox="0 0 24 24"><path d="M12 2L3 21l9-4 9 4Z M12 2v15"/></svg><span>北区</span></button><button id="overview" title="全校鸟瞰"><svg viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5M9 9h6v6H9z"/></svg><span>全景</span></button><button id="mapOpen" title="校园地图（M）"></button></nav>
+<nav class="hud paper"><button popovertarget="leafPanel" id="leaves" title="草地可视距离和落叶设置">落叶</button><button id="time" title="切换晴天与晚霞"></button><button id="home" title="回到校门（H）"></button><button id="tour" title="自动导览"></button><button id="north" title="北区鸟瞰（N）"><svg viewBox="0 0 24 24"><path d="M12 2L3 21l9-4 9 4Z M12 2v15"/></svg><span>北区</span></button><button id="overview" title="全校鸟瞰"><svg viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5M9 9h6v6H9z"/></svg><span>全景</span></button><button id="mapOpen" title="校园地图（M）"></button></nav>
+<div id="leafPanel" popover>
+ <label>草地可视距离 <select id="grassRange" style="float:right;color:inherit;font:inherit;border:1px solid #99afa6;border-radius:6px;background:#fff">
+ <option value="16">近</option><option value="32">中</option><option value="56" selected>远</option><option value="80">极远</option></select></label>
+ <label><input type="checkbox" id="leafOn"> 显示落叶</label>
+ <label>空中落叶量 <output id="amountText"></output><input type="range" id="leafAmount" min="0" max="200" step="5" value="100"></label>
+ <label>飘落速度 <output id="speedText"></output><input type="range" id="leafSpeed" min="25" max="250" step="5" value="100"></label>
+</div>
 <footer class="hud paper" id="modes"></footer><div id="help" class="hud"></div>
 <button class="hud paper" id="mini" title="展开地图"><canvas id="radar" width="256" height="256"></canvas></button>
-<div id="skills" class="hud paper" hidden><button id="handle" title="切换运球动作"></button><button id="finish" title="切换扣篮动作"></button></div>
-<div id="actions" class="hud" hidden><button id="dunk" hidden>扣篮 · J</button><button id="dribble" hidden>运球 · B</button><button id="jump">跳跃 · 空格</button><button id="ride">骑车 · E</button><button id="heliBtn">直升机 · F</button><button id="boomBtn" hidden>引爆 · G</button></div>
+<div id="skills" class="hud paper" hidden><button id="handle" title="切换运球动作"></button><button id="shoot">跳投 · U</button><button id="layup">上篮 · L</button><button id="finish" title="切换扣篮动作"></button></div>
+<div id="actions" class="hud" hidden><button id="dunk" hidden>扣篮 · J</button><button id="dribble" hidden>运球 · B</button><button id="jump">跳跃 · 空格</button><button id="bell" hidden>响铃 · Q</button><button id="vehicle">电动车 · V</button><button id="ride">骑车 · E</button><button id="heliBtn">直升机 · F</button><button id="boomBtn" hidden>引爆 · G</button></div>
 <div id="joy"  class="hud"><div id="stick"></div></div>
 <dialog class="paper" id="dlg"><h2>校园地图<small>选一个地点，直接前往</small><button id="closeMap" aria-label="关闭">×</button></h2><canvas id="map" width="920" height="960"></canvas><div id="places"></div></dialog>
+<style>
+#weather{position:fixed;left:50%;transform:translateX(-50%);top:16px;display:flex;gap:3px;padding:4px;border-radius:19px;z-index:5}
+#weather button[hidden]{display:none}#weather button{font-size:14px;padding:8px 13px;border-radius:15px;white-space:nowrap}
+#weather button[aria-pressed=true]{background:#244942;color:white}
+@media(max-width:1480px){#weather{top:83px;left:auto;right:12px;transform:none}}
+@media(max-width:670px){#weather{top:122px}#weather button{padding:5px 8px;font-size:12px}#skills{top:168px}}
+@media(max-width:440px){#weather{top:166px}#skills{top:214px}}
+</style><div id="weather" class="paper" aria-label="校园版本"><button id="regular">常景</button><button id="snow">❄ 雪景</button><button id="intensity" title="点击切换小雪、中雪、大雪">大雪</button><button id="sound">声音开</button></div>
 <div id="load">正在走进介中 …</div>
 <script>/*THREE*/</script><script>
 window.onerror=(msg)=>{if(window.ready)return false;let e=document.getElementById('load');e.style.display='grid';e.textContent='校园加载失败。'+msg}
 </script><script>/*CODE*/</script></html>
+
 
 
