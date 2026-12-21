@@ -108,7 +108,8 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict')
    }
    return {scores,attempts,worstOffset,contact}
   })
-  assert.equal(result.scores,18*2*4)
+  assert.equal(result.attempts,17*2*4)
+  assert.equal(result.scores,result.attempts)
   assert(result.contact.every(([low,high])=>low>.12&&high<.212),JSON.stringify(result))
   await p.setViewportSize({width:390,height:844})
   await p.evaluate(()=>{go(10);tick()})

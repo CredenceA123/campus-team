@@ -26,7 +26,7 @@ gl_FragColor=vec4(col`)
 const winterMats=new Set()
 for(const root of [land,world])root.traverse(o=>{
  const m=o.material
- if(!m?.isMeshLambertMaterial||m.transparent||m===pane||m===pondSurface||winterMats.has(m))return
+ if(!m?.isMeshLambertMaterial||m.transparent||m===pane||m===pondSurface||m===poolWater||winterMats.has(m))return
  winterMats.add(m)
  const road=[wornRoad,dippedRoad,asphalt,brickWalk,paving].includes(m),leaf=m===leafMat||m===shrubMat
  const key=m.customProgramCacheKey(),prev=m.onBeforeCompile

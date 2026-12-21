@@ -665,8 +665,15 @@ function walkY(x,z){
  }
  if(x>72.41&&x<81.7&&z>=-238.3&&z<-227.3)return 3.79
  if(abs(z+378.5)<2.7){const d=x<0?-116-x:x-42;if(d>=0&&d<2.24)return d<1.48?.36:d<1.86?.24:.12}
- if(x>=-36.25&&x<=-20.68)for(let center of [-43,-92,-141]){
+ if(x>=-38.32&&x<=-20.68)for(let center of [-43,-92,-141]){
   const v=z-center
+  if(x< -34.76&&v>=7.16&&v<=10.08){
+   if(x>=-36.5)return .499
+   if(v>8.9)return .096+.403*(x+38.32)/1.82
+   if(x>=-37.42)return x< -36.96?.174:.334
+   return .096
+  }
+  if(x< -36.25)continue
   if(v>=8.88&&v<=8.94&&x<=-24.25)return .499
   if(v>=6.34&&v<=8.91&&x>=-27.12)return x< -21.6?.494:x< -21.14?.334:.174
   if(x<=-24.25&&v>=8.93-(x>=-34.76&&x<=-27.12?doorInset:0)&&v<=13.42)return v<12.51?.499:v<12.965?.344:.189
@@ -682,19 +689,26 @@ function walkY(x,z){
  let r=Math.hypot(x-fx,max(0,abs(z-fz)-42.18))
  return fieldLevel(x,z)+(r<=36.5?.073:r<46.7?.065:.044)
  }
+ if(abs(x-diningFlight.x)<diningFlight.width/2&&abs(z+318)>=dining.half&&abs(z+318)<diningFlight.end){
+  const {start,end,steps,rise}=diningFlight
+  const f=clamp((abs(z+318)-start)/(end-start),0,1)
+  return dining.height+.012+Math.ceil(f*steps)*rise/steps
+ }
  if(abs(abs(z+318)-18.6)<9.5&&x>=77.265&&x<=88)return .146+.137*min(6,Math.floor((x-77.265)/.42))
  if(abs(x)<=5.95&&abs(z+62)<=6.5)return .219+.16*min(3,Math.floor(min((5.95-abs(x))/.32,(6.5-abs(z+62))/.34)))
  const dist=Math.hypot(x-39,z+116.5)
  if(dist<lectureRadius+.95)return dist<lectureRadius+.5?.404:.284
- const libraryDepth=-(x-arcCenter)*cos(arcMin)-(z-tz)*sin(arcMin)
- if(libraryDepth>=1.4&&libraryDepth<=3&&abs((x-arcCenter)*sin(arcMin)-(z-tz)*cos(arcMin)-48.65)<=2.1)return .324
+ if(z< -155&&z> -255&&abs(x)<56)for(const {local,bay} of wingDoors){
+  const [radius,d]=local(x,z)
+  if(d>=1.4&&d<=3.95&&abs(radius-bay)<=2.425)return d<3.49?.324:.168
+ }
  const r=(x-arcCenter)*sin(.59)-(z-tz)*cos(.59)
  if(r>=55.8&&r<=57.5&&abs((x-arcCenter)*cos(.59)+(z-tz)*sin(.59))<6.5)return .124+.12*min(3,Math.floor((57.5-r)/.2))
  if(abs(z+318)<dining.half&&x>=dining.foot&&x<92.85){
   const k=min(dining.count,1+Math.floor((x-dining.foot)/dining.tread))
   return .012+k*dining.height/dining.count
  }
- if(abs(x-garageX)<4&&((z<=-19&&z>=-54)||(z>=-168&&z<=-133)))return garageLevel(x,z)+.036
+ if(abs(x-garageX)<garageHalf&&((z<=-19&&z>=-54)||(z>=-168&&z<=-133)))return garageLevel(x,z)+.036
  if(x>=-118&&x<=55&&z>=-330&&z<=-270)return max(.043,pavilionStepY(x,z)+.004)
  if(onRoad(x,z))return .111
  if(Math.hypot(x-cx,z-cz)<23)return .085
@@ -859,8 +873,13 @@ for(let i=0;i<8;i++){let a=1.04+.125*i;draw(arcCenter+56.53*sin(a),tz-56.53*cos(
 draw(px,pz,7,7,'#a54128')
 for(let [x,z,h,t,inForest] of trees){ctx.fillStyle=inForest?'#568658':'#96b487';ctx.beginPath();ctx.arc(x,z,2.4,0,tau);ctx.fill()}
 draw(-204,-98,126,161,'#70b6ac');draw(-204,-34.95,126,34.9,'#da9183');draw(-229.5,-67.9,75,31,'#da9183')
-for(let [x,z] of hoops)draw(x,z,15,28,x===-252?'#2766a1':'#529992')
-draw(-193,-11,27,10,'#7592a4');draw(garageX,-150.5,8,35,'#778184');draw(-252,-35,17,29,'#2766a1')
+for(let [x,z] of hoops)draw(x,z,15,28,'#529992')
+for(const [x,z] of westVolleyball){
+ draw(x,z,17,29,'#2766a1')
+ draw(x,z,9,18,'#4594bd')
+ draw(x,z,10,.8,'#ffffff')
+}
+draw(-193,-11,27,10,'#7592a4');draw(garageX,-150.5,2*garageHalf,35,'#778184')
 draw(fx,fz,122,188,'#cec5ab')
 ctx.beginPath();ctx.roundRect(fx-47,fz-89,94,178,46);ctx.fillStyle='#c77961';ctx.fill();draw(fx,fz,68,105,'#95ba76')
 for(const r of fieldExits)draw(r.x,r.z0+(r.t<0?7.25:-.5),r.width,r.t<0?14.5:28,'#fff9e9')
@@ -877,7 +896,8 @@ for(let r of fieldExits){
  ctx.stroke()
 }
 draw(-139.3,-330,10.8,162,'#858b88')
-draw(pondX,pondZ,13,13,'#4d9ca9');draw(garageX,-36.5,8,35,'#778184');draw(shedX,shedZ,shedW,shedD,'#f8f9f4')
+for(const z of plazaPools)draw(0,z,5.54,17.1,'#52b4c5')
+draw(pondX,pondZ,13,13,'#4d9ca9');draw(garageX,-36.5,2*garageHalf,35,'#778184');draw(shedX,shedZ,shedW,shedD,'#f8f9f4')
 for(let [x,z,r,c] of [[cx,cz,23,'#f6ebce'],[0,tz,hallRadius,'#689cc3'],[cx,cz,10.5,'#709464']]){ctx.beginPath();ctx.arc(x,z,r,0,tau);ctx.fillStyle=c;ctx.fill()}
 draw(cx,cz,3,22,'#f6ebce');draw(cx,cz,22,3,'#f6ebce')
 ctx.textAlign='center';ctx.fillStyle='#354e45';ctx.font='bold 11px Microsoft YaHei';ctx.fillText('↑ 北',132,-421)
@@ -986,7 +1006,7 @@ if(!safeMode){
   for(let i=0;i<count;i++){
    let x=x0+w*scatter(),z=z0+d*scatter()
    if(!enclosed(x,z,poly)||abs(z-grovePathZ(x))<1.4||links.some(u=>abs(x-u)<.78))continue
-   if(poly!==forestPlots[0]&&(onRoad(x,z,.25)||Math.hypot(x,z-tz)<hallPlaza+.3))continue
+   if(poly!==forestPlots[0]&&(wingApproach(x,z)||onRoad(x,z,.25)||Math.hypot(x,z-tz)<hallPlaza+.3))continue
    o.position.set(x,0,z);o.rotation.y=scatter()*tau
    o.scale.setScalar(.67+.47*scatter()+.14*sin(x*1.8+z*.68))
    o.updateMatrix();turf.setMatrixAt(n++,o.matrix)

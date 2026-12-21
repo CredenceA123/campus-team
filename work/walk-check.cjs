@@ -24,6 +24,12 @@ try{
  test(garageX===119&&shedX===99,'车库间距')
  go(30)
  for(let z of [-43,-92,-141]){
+  for(const v of [7.96,9.49]){
+   const up=travel(-42,z+v,.05,0,224)
+   const down=travel(-30.8,z+v,-.05,0,224)
+   test(up[0]>-31&&up[1]>.48&&up[3]<.22,['西门入厅',z,v,up])
+   test(down[0]<-41.9&&down[3]<.22,['西门出厅',z,v,down])
+  }
   const exit=travel(-30,z+7.96,.05,0,205)
   test(exit[0]>-20,['光荣榜右侧出口',z,exit])
   const entry=travel(-19.75,z+7.96,-.05,0,205)
@@ -41,6 +47,14 @@ try{
   test(abs(result[2]-end)<.1,['花园支路',x,t,result])
  }
  test(travel(-26,-178,-.083,.014,1000)[0]<-108.9,'花园主路')
+ for(const t of [-1,1]){
+  const climb=travel(diningFlight.x,-318,0,t*.04,211)
+  const back=travel(climb[0],climb[2],0,-t*.04,211)
+  test(climb[1]>6&&climb[3]<.19&&back[3]<.19&&abs(back[2]+318)<.08,['餐厅南北侧梯',t,climb,back])
+  const b=t<0?arcMin:arcMax
+  const front=travel(arcCenter+47.45*sin(b)+t*9*cos(b),tz-47.45*cos(b)+t*9*sin(b),-t*.04*cos(b),-t*.04*sin(b),155)
+  test(front[1]>.31&&front[3]<.22,['两翼门前',t,front])
+ }
  const lx=arcCenter+48.65*sin(arcMin),lz=tz-48.65*cos(arcMin)
  const library=travel(lx-4*cos(arcMin),lz-4*sin(arcMin),.04*cos(arcMin),.04*sin(arcMin),28)
  test(library[1]>.31,['图书馆入口',library])
@@ -56,7 +70,7 @@ try{
  for(const z of [-67.5,-116.5]){
   const passage=travel(-38,z-14,0,.05,560)
   const entryZ=z+(z===-67.5?-9.6:9.6)
-  const wall=travel(-42,z,.05,0,160)
+  const wall=travel(-43,z,.05,0,160)
   test(wall[0]<-40.3&&wall[0]>-41.1,['连廊西墙阻挡',z,wall])
   test(travel(-46,entryZ,.05,0,160)[0]>-38.1,['连廊西侧入口',entryZ])
   test(travel(-38,z,.05,0,80)[0]>-34.1,['连廊东侧通道',z])
@@ -186,13 +200,21 @@ try{
  const northRamp=travel(garageX,-173,0,.5,76)
  test(northRamp[2]<-139.6&&northRamp[1]<-3.6,'北车库底端')
  test(travel(garageX,-141,0,-.5,64)[2]<-172.95,'北车库上坡')
- test(!hoops.some(([x,z])=>x===-252&&z===-35)&&hit(-252,-50.5)&&hit(-252,-17.5)&&hit(-267,-35),'封闭足球场')
+ test(hit(-252,-50.5)&&hit(-252,-17.5)&&hit(-267,-35),'排球场围网')
+ for(const z of [-35,-66]){
+  test(!hoops.some(([x,v])=>abs(x+252)<8&&abs(v-z)<14),['排球场无篮球架',z])
+  test(hit(-252,z)&&!hit(-245.6,z)&&!hit(-252,z+7)&&!hit(-252,z-7),['排球网及两侧通道',z])
+ }
  test(travel(53,-130,0,.25,106)[2]>-104,'报告厅院落')
  test(!hit(-240,-53)&&hit(-240,-20)&&hit(-240,-35),'球场围网出入口')
  let ram=travel(garageX,-14,0,-.5,76)
  test(ram[2]>-47.4&&ram[1]<-3.6,'车库底端')
  test(travel(garageX,-46,0,.5,64)[2]>-14.05,'车库上坡')
- test(travel(garageX,-35,.68,0,12)[0]<garageX+4,'车库挡墙')
+ for(const z of [-35,-152]){
+  const right=travel(garageX,z,.05,0,116)
+  test(right[0]>garageX+3.8&&right[0]<garageX+garageHalf,['车库挡墙',z,right])
+  test(hit(eastFence,z)&&!hit(eastFence-.85,z),['东侧栅栏',z])
+ }
  test(travel(0,-13,0,-.68,36)[2]>-23,'绿化池')
  test(travel(-10,-27,.68,0,36)[0]<-5.6,'池侧防穿越')
  test(travel(-48,-28,0,-.68,33)[2]>-36,'楼身防穿越')
