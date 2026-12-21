@@ -15,9 +15,31 @@ try{
    for(let i=0;i<count;i++){let y=actor.position.y;move(dx,dz);maxStep=max(maxStep,abs(y-actor.position.y))}
    return [...actor.position.toArray(),maxStep]
  }
+ for(const [start,end] of westSteps.runs){
+  const z=(start+end)/2
+  const up=travel(-264,z,-.05,0,50),down=travel(-266.5,z,.05,0,50)
+  test(up[1]>.76&&up[3]<.23&&down[0]>-264.1&&down[3]<.23,['西侧台阶',z,up,down])
+ }
+ for(const z of [-131.8,-83.8])test(travel(-265,z,-.05,0,60)[0]<-267.9,['篮球场西门',z])
  test(garageX===119&&shedX===99,'车库间距')
  go(30)
- for(let x of links)test(travel(x,-189,0,.07,Math.ceil((189+grovePathZ(x))/.07))[2]>=grovePathZ(x)-.1,['花园支路',x])
+ for(let z of [-43,-92,-141]){
+  const exit=travel(-30,z+7.96,.05,0,205)
+  test(exit[0]>-20,['光荣榜右侧出口',z,exit])
+  const entry=travel(-19.75,z+7.96,-.05,0,205)
+  test(entry[0]<-29,['光荣榜右侧入口',z,entry])
+ }
+ for(const x of [-3,3]){
+  const stair=travel(x,statueFront+.5,0,-.05,85)
+  test(stair[1]>1&&stair[3]<.18,['孔子像登台',stair])
+ }
+ test(!trees.some(t=>clearEntrance(...t)),'图书馆与综合楼门前净空')
+ test(travel(29,-116.5,.05,0,48)[1]>.39,'报告厅踏步')
+ for(const x of links)for(const t of [-1,1]){
+  const start=t>0?-189:groveWalk, end=t>0?groveWalk:-189
+  const result=travel(x,start,0,t*.1,Math.round(abs(end-start)*10))
+  test(abs(result[2]-end)<.1,['花园支路',x,t,result])
+ }
  test(travel(-26,-178,-.083,.014,1000)[0]<-108.9,'花园主路')
  const lx=arcCenter+48.65*sin(arcMin),lz=tz-48.65*cos(arcMin)
  const library=travel(lx-4*cos(arcMin),lz-4*sin(arcMin),.04*cos(arcMin),.04*sin(arcMin),28)
@@ -83,7 +105,11 @@ try{
   test(!inside&&abs(actor.position.z-entry.z)<.1&&abs(actor.position.x-entry.x)<10,'出宿舍 '+i)
  }
  go(20)
- test(travel(60,-318,.1,0,292)[1]>1.74,'知辛阁正门')
+ for(const offset of [-2.7,0,2.7]){
+  const up=travel(66,-318+offset,.05,0,448),down=travel(88.4,-318+offset,-.05,0,448)
+  test(up[0]>88.3&&up[1]>=dining.height&&up[3]<.2,['餐厅上楼',offset,up])
+  test(down[0]<66.1&&down[3]<.2,['餐厅下楼',offset,down])
+ }
  for(let [x,z,dx,dz,n] of [[70,-318,0,.2,815],[70,-155,-.2,0,255],[128,-277,.2,0,82]]){
    let [u,,v]=travel(x,z,dx,dz,n)
    test(Math.hypot(u-x-dx*n,v-z-dz*n)<.05,['通道',x,z,u,v])
@@ -150,7 +176,12 @@ try{
   }
   test(!bad,bad)
  }
- test(travel(shedX,-38,0,-.5,64)[2]<-69,'车棚过道')
+ for(const t of [-1,1]){
+  const end=shedZ+t*shedD/2
+  test(t*(travel(shedX,end+2*t,0,-.25*t,Math.ceil((shedD+4)*4))[2]-shedZ)<-shedD/2,'车棚双向进出 '+t)
+  test(hit(shedX+t*(shedW/2-.26),shedZ),'车棚侧墙 '+t)
+  test(hit(shedX+2,end-.12*t)&&hit(shedX-2,end-.12*t),'车棚门两侧 '+t)
+ }
  test(travel(fx-57.55,fz-10.7,0,.25,86)[2]>fz+10.5,'主席台实体平台')
  const northRamp=travel(garageX,-173,0,.5,76)
  test(northRamp[2]<-139.6&&northRamp[1]<-3.6,'北车库底端')

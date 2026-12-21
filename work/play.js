@@ -5,7 +5,7 @@ const outdoor=[
  ['校门',0,14,0,-.08],['心声广场',11,-45,.51,-.16],['介子楼',-18,-18,.63,-.35],['林宗楼',-30,-66,-.05,-.35],['彦博楼',-30,-116,-.05,-.35],['行政楼',17,-18,-.77,-.21],['实验楼',17,-115,-.53,-.21],['礼堂正门',-5,-163,-.11,-.19],['综合楼①',30,-165,-.65,-.21],['钟楼',-107,-187,1.02,-.25],
  ['篮球场',-204,-102,0,.07],['田径场',-184,-304,1.14,.08],['时光路',-132,-227,0,.04],['小绵山 · 1区亭子',px+10,pz+.2,pi/2,-.176],['女生公寓1号',-125,-378.5,-pi/2,-.16],['银杏树下',-17,-43,.13,.25],['教学楼庭院',-57,-61,1.06,-.08],['女生公寓2号',-125,-378.5,-pi/2,-.16],['男生公寓1号',51,-378.5,pi/2,-.16],['男生公寓2号',51,-378.5,pi/2,-.16],
  ['知辛阁 · 旧食堂',60,-318,-pi/2,-.174],['允升堂',66,-227,-1.76,-.12],['澡堂',65,-378.5,-pi/2,-.14],['开水房',100,-378.5,-pi/2,-.14],['综合楼②',15,-68,-.58,-.19],['东校门',128,-277,-pi/2,-.135],
- ...fieldExits.slice(0,3).map(r=>[r.name,r.x,r.z0+r.t*6,r.t<0?pi:0,.09]),['南侧水池',-222,-197,1.02,.22],['主席台',fx-36,fz,pi/2,-.13],['升旗台',fx+37,fz,-pi/2,-.26],['地下车库',garageX,-14,0,.06],['电动车棚',shedX,-38,0,.01],['孔子像',0,-173.5,0,-.155],['球场群雕',-154,-98,-pi/2,-.21],['校训石',stoneX,stoneZ+5.4,0,.038],['光荣榜',64.15,-207,pi/2,0],['东看台',fx+38,fz+21,-pi/2,-.04],['庭院长椅',-77,-116.55,.2,.24],['西北口',-242,-430,pi,.09],['综合楼北门',38,-260,pi-.59,-.18],['操场东路',-139.3,-310,0,-.05],['彦博楼门廊',-31,-126,0,-.06]
+ ...fieldExits.slice(0,3).map(r=>[r.name,r.x,r.z0+r.t*6,r.t<0?pi:0,.09]),['南侧水池',-222,-197,1.02,.22],['主席台',fx-36,fz,pi/2,-.13],['升旗台',fx+37,fz,-pi/2,-.26],['地下车库',garageX,-14,0,.06],['电动车棚',shedX,shedZ+shedD/2+4,0,.01],['孔子像',0,statueFront+3.45,0,-.155],['球场群雕',-154,-98,-pi/2,-.21],['校训石',stoneX,stoneZ+5.4,0,.038],['光荣榜',64.15,-207,pi/2,0],['东看台',fx+38,fz+21,-pi/2,-.04],['庭院长椅',-77,-116.55,.2,.24],['西北口',-242,-430,pi,.09],['综合楼北门',38,-260,pi-.59,-.18],['操场东路',-139.3,-310,0,-.05],['彦博楼门廊',-31,-126,0,-.06]
 ]
 const spots=[...outdoor,['教室',1.86,4.19,.21,.11],['教学走廊',5.97,5.32,.08,.04],['宿舍内景',28,3.3,0,.05],['礼堂内景',-34,8,0,-.082]]
 let roomName=''
@@ -516,7 +516,7 @@ function drive(dt,dx,dz){
  actor.rotation.x=Math.atan2(wheelY(-.568)-wheelY(.568),1.136)
  if(n||steer)dirty=true
 }
-const buttons=['航拍','跟随','第一人称'].map((v,i)=>{let b=document.createElement('button');b.innerHTML=ico(paths[i])+' '+v;b.onclick=()=>{b.blur();switchMode(i)};$('modes').append(b);return b})
+const buttons=['航拍','第三人称','第一人称'].map((v,i)=>{let b=document.createElement('button');b.innerHTML=ico(paths[i])+' '+v;b.onclick=()=>{b.blur();switchMode(i)};$('modes').append(b);return b})
 let timePhase=1 // 0:清晨 1:晴午 2:晚霞 3:夜景
 const timeLabels=['清晨','晴午','晚霞','夜景']
 function light(){
@@ -601,8 +601,9 @@ for(let {area,base,g,m,inst} of batches.values()){
  let half=sphere?1:.5,hh=(abs(e[1])+abs(e[5])+abs(e[9]))*half
  let level=walkY(x,z)
  if(y+hh<level+.23||y-hh>level+1.79*humanScale)continue
+ if(area==='篮球场 · 西侧台阶')continue
  if(area.endsWith('公寓门厅')&&y+hh<.5)continue
-  if(area==='知辛阁 · 旧食堂'&&abs(z+318)<5.01&&x>70.79&&x<92.85&&y+hh<1.81)continue
+  if(area==='知辛阁 · 旧食堂'&&abs(z+318)<dining.half&&x>dining.foot&&x<92.85&&y+hh<=dining.height+.04)continue
  if(area==='小绵山 · 石径'||(area==='小绵山 · 亭子'&&y+hh<=level+.34))continue
  let w=Math.hypot(e[0],e[2]),d=Math.hypot(e[8],e[10])
  if(w<.025||d<.025)continue
@@ -615,15 +616,24 @@ for(let {area,base,g,m,inst} of batches.values()){
 }
 function walkY(x,z){
  if(inside)return .012
+ const west=westSteps.edge-x
+ if(west>=0&&west<westSteps.tread*westSteps.count){
+  const tier=Math.floor(west/westSteps.tread)
+  for(const [start,end] of westSteps.runs)if(z>=start+tier*.4&&z<=end-tier*.4)return .062+(tier+1)*westSteps.rise
+ }
+ const stair=statueFront-z
+ if(abs(x)<5.9&&stair>=0&&stair<5.6)return .012+.095*min(11,1+Math.floor(stair/.295))
  if(x>72.41&&x<76.56&&z>=-255.5&&z<-238.3){
   const u=z+255.5,k=u>=9.5?1:0
   return .057+1.8665*(k+min(14,1+Math.floor((u-k*9.5)*2))/14)
  }
  if(x>72.41&&x<81.7&&z>=-238.3&&z<-227.3)return 3.79
  if(abs(z+378.5)<2.7){const d=x<0?-116-x:x-42;if(d>=0&&d<2.24)return d<1.48?.36:d<1.86?.24:.12}
- if(x>=-36.25&&x<=-24.25)for(let center of [-43,-92,-141]){
+ if(x>=-36.25&&x<=-20.68)for(let center of [-43,-92,-141]){
   const v=z-center
-  if(v>=8.93-(x>=-34.76&&x<=-27.12?doorInset:0)&&v<=13.42)return v<12.51?.499:v<12.965?.344:.189
+  if(v>=8.88&&v<=8.94&&x<=-24.25)return .499
+  if(v>=6.34&&v<=8.91&&x>=-27.12)return x< -21.6?.494:x< -21.14?.334:.174
+  if(x<=-24.25&&v>=8.93-(x>=-34.76&&x<=-27.12?doorInset:0)&&v<=13.42)return v<12.51?.499:v<12.965?.344:.189
  }
  if(isFieldGround(x,z)){
  for(const surface of sportsFloors){
@@ -639,12 +649,15 @@ function walkY(x,z){
  if(abs(abs(z+318)-18.6)<9.5&&x>=77.265&&x<=88)return .146+.137*min(6,Math.floor((x-77.265)/.42))
  if(abs(x)<=5.95&&abs(z+62)<=6.5)return .219+.16*min(3,Math.floor(min((5.95-abs(x))/.32,(6.5-abs(z+62))/.34)))
  const dist=Math.hypot(x-39,z+116.5)
- if(dist<7.35)return dist<6.9?.404:.284
+ if(dist<lectureRadius+.95)return dist<lectureRadius+.5?.404:.284
  const libraryDepth=-(x-arcCenter)*cos(arcMin)-(z-tz)*sin(arcMin)
  if(libraryDepth>=1.4&&libraryDepth<=3&&abs((x-arcCenter)*sin(arcMin)-(z-tz)*cos(arcMin)-48.65)<=2.1)return .324
  const r=(x-arcCenter)*sin(.59)-(z-tz)*cos(.59)
  if(r>=55.8&&r<=57.5&&abs((x-arcCenter)*cos(.59)+(z-tz)*sin(.59))<6.5)return .124+.12*min(3,Math.floor((57.5-r)/.2))
- if(abs(z+318)<5.3&&x>69.445&&x<92.85)return x>=77.7?2.38:.136+.132*clamp(Math.floor((x-69.445)/.48),0,17)
+ if(abs(z+318)<dining.half&&x>=dining.foot&&x<92.85){
+  const k=min(dining.count,1+Math.floor((x-dining.foot)/dining.tread))
+  return .012+k*dining.height/dining.count
+ }
  if(abs(x-garageX)<4&&((z<=-19&&z>=-54)||(z>=-168&&z<=-133)))return garageLevel(x,z)+.036
  if(x>=-118&&x<=55&&z>=-330&&z<=-270)return max(.043,pavilionStepY(x,z)+.004)
  if(onRoad(x,z))return .111
@@ -786,6 +799,9 @@ for(let poly of forestPlots){
  ctx.beginPath();for(let [x,z] of poly)ctx.lineTo(x,z);ctx.closePath()
  ctx.fillStyle='#729e68';ctx.fill()
 }
+for(const x of links)draw(x,(groveWalk-191)/2,1.15,groveWalk+191,'#fff6d9')
+ctx.beginPath();ctx.strokeStyle='#c48b6e';ctx.lineWidth=2.4
+ctx.moveTo(-30,grovePathZ(-30));ctx.lineTo(-109,-164);ctx.stroke()
 for(let z=-329;z<-270;z+=1)for(let x=-117;x<55;x++){
  let y=hill(x,z)
  if(y>.05)draw(x,z,1,1,'hsl(83 33% '+(72-y*3)+'%)')
@@ -824,7 +840,7 @@ for(let r of fieldExits){
  ctx.stroke()
 }
 draw(-139.3,-330,10.8,162,'#858b88')
-draw(pondX,pondZ,13,13,'#4d9ca9');draw(garageX,-36.5,8,35,'#778184');draw(shedX,-55,10.5,28,'#4c7ea5')
+draw(pondX,pondZ,13,13,'#4d9ca9');draw(garageX,-36.5,8,35,'#778184');draw(shedX,shedZ,shedW,shedD,'#f8f9f4')
 for(let [x,z,r,c] of [[cx,cz,23,'#f6ebce'],[0,tz,hallRadius,'#689cc3'],[cx,cz,10.5,'#709464']]){ctx.beginPath();ctx.arc(x,z,r,0,tau);ctx.fillStyle=c;ctx.fill()}
 draw(cx,cz,3,22,'#f6ebce');draw(cx,cz,22,3,'#f6ebce')
 ctx.textAlign='center';ctx.fillStyle='#354e45';ctx.font='bold 11px Microsoft YaHei';ctx.fillText('↑ 北',132,-421)
@@ -886,6 +902,118 @@ function fly(t){let n=route.length-1,k=Math.min(n-1,Math.floor(t*n)),u=t*n-k
  target.set(...q.slice(0,3));yaw=q[3];pitch=q[4];dist=q[5];dirty=true}
 let last=performance.now(),lastMap=-1000,fpsFrames=0,fpsLast=performance.now()
 ;(()=>{try{let gl=render.getContext(),ext=gl.getExtension('WEBGL_debug_renderer_info');let r=ext?gl.getParameter(ext.UNMASKED_RENDERER_WEBGL):gl.getParameter(gl.RENDERER);$('gpu').textContent=r.replace(/^ANGLE \((?:[^,]+,\s*)?/,'').replace(/\s*Direct3D.*$/,'').slice(0,42);window.__gpuRenderer=r}catch(e){$('gpu').textContent='WebGL GPU'}})()
+// Curved, tapered blades with fixed roots and a shared travelling gust.
+const meadowTiles=[]
+if(!safeMode){
+ const blades=new T.BufferGeometry(),vertices=[],colors=[],indices=[]
+ for(let j=0;j<8;j++){
+  const a=j*2.4,x=.082*sin(a),z=.082*cos(a),w=.023*cos(a),d=.023*sin(a)
+  const h=.17+.17*scatter(),i=vertices.length/3
+  vertices.push(x-w,0,z+d,x+w,0,z-d,
+   1.22*x-.69*w,h*.56,1.22*z+.69*d,1.22*x+.69*w,h*.56,1.22*z-.69*d,
+   2.14*x,h,2.14*z)
+  indices.push(i,i+1,i+2,i+2,i+1,i+3,i+2,i+3,i+4)
+  colors.push(.044,.13,.015,.07,.19,.022,.24,.47,.045,.29,.52,.06,.72,.92,.16)
+ }
+ blades.setAttribute('position',new T.Float32BufferAttribute(vertices,3))
+ blades.setAttribute('color',new T.Float32BufferAttribute(colors,3))
+ blades.setIndex(indices);blades.computeVertexNormals()
+ const material=mat({side:T.DoubleSide,vertexColors:true})
+ material.onBeforeCompile=s=>{
+  s.uniforms.grassWind=uTime
+  s.vertexShader='uniform float grassWind;\n'+s.vertexShader.replace('#include <project_vertex>',`
+   #ifdef USE_INSTANCING
+   vec2 stem=instanceMatrix[3].xz;
+   float wave=sin(dot(stem,vec2(.87,.31))-grassWind*2.2)+.45*sin(stem.y*2.2-grassWind*3.6);
+   transformed.xz+=vec2(dot(instanceMatrix[0].xz,vec2(.8,.3)),dot(instanceMatrix[2].xz,vec2(.8,.3)))*position.y*position.y*wave;
+   #endif
+   #include <project_vertex>`)
+ }
+ function tile(x0,z0,w,d,poly){
+  const count=Math.ceil(w*d*22),turf=new T.InstancedMesh(blades,material,count),o=new T.Object3D()
+  let n=0
+  for(let i=0;i<count;i++){
+   let x=x0+w*scatter(),z=z0+d*scatter()
+   if(!enclosed(x,z,poly)||abs(z-grovePathZ(x))<1.4||links.some(u=>abs(x-u)<.78))continue
+   if(poly!==forestPlots[0]&&(onRoad(x,z,.25)||Math.hypot(x,z-tz)<hallPlaza+.3))continue
+   o.position.set(x,0,z);o.rotation.y=scatter()*tau
+   o.scale.setScalar(.67+.47*scatter()+.14*sin(x*1.8+z*.68))
+   o.updateMatrix();turf.setMatrixAt(n++,o.matrix)
+  }
+  turf.count=n;turf.receiveShadow=true;land.add(turf)
+  meadowTiles.push({o:turf,center:V(x0+w/2,0,z0+d/2),limit:32})
+ }
+ for(let k=0;k<9;k++)tile(-111+k*10,-187,10,28,forestPlots[0])
+ tile(-50,-240,27,20,[[-50,-222],[-43,-235],[-34,-240],[-23,-226],[-25,-220]])
+ tile(21,-179,23,22,[[21,-166],[29,-179],[43,-169],[32,-159],[23,-157]])
+}
+// One wind-driven batch, only within the local canopy.
+const drift=(()=>{
+ const c=litterMask.image.getContext('2d')
+ c.fillStyle='black';c.fillRect(0,0,512,512)
+ for(let [x,z] of leafSources){
+  let a=x+320,b=z+452,r=5+scatter()*4
+  const falloff=c.createRadialGradient(a,b,0,a,b,r)
+  falloff.addColorStop(0,'white');falloff.addColorStop(.43,'#ffffffdb');falloff.addColorStop(1,'#ffffff00')
+  c.fillStyle=falloff;c.fillRect(a-r,b-r,2*r,2*r)
+ }
+ litterMask.needsUpdate=true
+ const g=new T.BufferGeometry()
+ g.setAttribute('position',new T.Float32BufferAttribute([0,0,0,-.94,.58,0,-.63,.98,.12,-.1,1,.23,0,.64,.25,.18,1,.22,.69,.93,.11,.94,.52,0,-.04,-.65,0,.04,-.65,0],3))
+ g.setIndex([0,1,2,0,2,3,0,3,4,0,4,5,0,5,6,0,6,7,8,9,4]);g.computeVertexNormals()
+ const m=mat({side:T.DoubleSide})
+ m.onBeforeCompile=s=>{
+  s.uniforms.clockWind=uTime
+  s.vertexShader='uniform float clockWind;\n'+s.vertexShader.replace('#include <project_vertex>',`
+   float phase=instanceMatrix[3].x*19.+instanceMatrix[3].z*31.;
+   float t=clockWind*(.8+.24*sin(phase))+phase;
+   float age=fract(t*.138);
+   float f=sin(t*3.)*1.65;
+   transformed.yz=mat2(cos(f),sin(f),-sin(f),cos(f))*transformed.yz;
+   transformed.xy=mat2(cos(t),sin(t),-sin(t),cos(t))*transformed.xy;
+   transformed*=smoothstep(0.,.07,age)*(1.-smoothstep(.95,1.,age));
+   #include <project_vertex>
+   vec3 offset=vec3(2.7*age+sin(t*2.)*.48,-instanceMatrix[3].y*age+.15,.54*cos(t*1.7)+sin(clockWind*.85));
+   mvPosition+=modelViewMatrix*vec4(offset,0.);
+   gl_Position=projectionMatrix*mvPosition;`)
+ }
+ const mesh=new T.InstancedMesh(g,m,safeMode?192:960),obj=new T.Object3D()
+ mesh.frustumCulled=false;mesh.visible=false;land.add(mesh)
+ let px=Infinity,pz=Infinity
+ return p=>{
+  mesh.visible=foliageEnabled.value&&!inside&&p.y<24
+  if(!mesh.visible)return
+  if(Math.hypot(p.x-px,p.z-pz)>4){
+   px=p.x;pz=p.z
+   let n=0
+   for(let [x,z,h] of leafSources){
+    if(Math.hypot(x-px,z-pz)>30)continue
+    for(let i=0;i<17&&n<mesh.instanceMatrix.count;i++){
+     obj.position.set(x+6*scatter()-3,h*(.42+.33*scatter()),z+6*scatter()-3)
+     obj.scale.setScalar(.047+.044*scatter());obj.updateMatrix()
+     mesh.setMatrixAt(n,obj.matrix);mesh.setColorAt(n++,new T.Color(i%3?0xffce21:0xffe36a))
+    }
+   }
+   mesh.count=n;mesh.instanceMatrix.needsUpdate=true
+   if(n)mesh.instanceColor.needsUpdate=true
+  }
+  mesh.visible=mesh.count>0
+ }
+})()
+const leavesButton=$('leaves')
+function setLeaves(on){
+ foliageEnabled.value=on
+ leavesButton.setAttribute('aria-pressed',String(on))
+ leavesButton.textContent=on?'落叶 开':'落叶 关'
+ dirty=true
+}
+try{const pref=localStorage.getItem('campusLeaves');if(pref!==null&&!safeMode)foliageEnabled.value=pref==='true'}catch{}
+setLeaves(foliageEnabled.value)
+leavesButton.onclick=()=>{
+ setLeaves(!foliageEnabled.value)
+ try{localStorage.setItem('campusLeaves',String(foliageEnabled.value))}catch{}
+ leavesButton.blur()
+}
 function frame(now){
  if(failed)return
  if(document.hidden||$('dlg').open){last=now;fpsFrames=0;fpsLast=now;requestAnimationFrame(frame);return}
@@ -926,6 +1054,8 @@ function frame(now){
  if(mode!==2&&!riding&&!flying&&(keys.ArrowLeft||keys.ArrowRight)){yaw+=dt*((keys.ArrowLeft||0)-(keys.ArrowRight||0))*1.9;dirty=true}
  if(!mode&&(keys.ArrowUp||keys.ArrowDown)){if(mode)move(0,spd*((keys.ArrowDown||0)-(keys.ArrowUp||0)));else dist=clamp(dist*Math.exp(dt*((keys.ArrowDown||0)-(keys.ArrowUp||0))),10,1100);dirty=true}
  if(!inside&&cam.position.x/siteScale< -135&&cam.position.z/siteScale> -184&&cam.position.y/siteScale<35)dirty=true
+ if(!inside&&meadowTiles.some(t=>(t.center.x-cam.position.x/siteScale)**2+(t.center.z-cam.position.z/siteScale)**2+(cam.position.y/siteScale)**2<625))dirty=true
+ if(foliageEnabled.value&&!inside&&cam.position.y/siteScale<24&&leafSources.some(([x,z])=>Math.hypot(x-cam.position.x/siteScale,z-cam.position.z/siteScale)<34))dirty=true
  if(dirty){
  if(mode&&!inside&&!riding&&!flying){let label=nearby()?'上车 · E':'召车 · E';if($('ride').textContent!==label)$('ride').textContent=label;if($('heliBtn')&&typeof heliNear==='function'){let hl=heliNear()?'登机 · F':'直升机 · F';if($('heliBtn').textContent!==hl)$('heliBtn').textContent=hl}}
  basketball.advance(dt,run)
@@ -959,6 +1089,7 @@ function frame(now){
  $('mini').style.display=inside?'none':'block';$('loc').textContent=inside?roomName:!mode&&dist>176?(p.z<-220?'北区鸟瞰':'校园全景'):!mode&&abs(p.x)<11&&p.z>-142?'银杏广场':name}
  scene.fog.density=inside?.013:mode?.0023:clamp(.245/dist,.00034,.00212)
  scene.fog.density/=siteScale;if(!inside)for(const part of staticParts)part.o.visible=!mode||flying||part.center.distanceToSquared(cam.position)<part.limit*part.limit
- cam.position.multiplyScalar(siteScale);winterFrame(dt);updateDriveAudio();render.render(scene,cam);renderedWinterFrames++;dirty=false}
+ for(const tile of meadowTiles)tile.o.visible=!inside&&tile.center.distanceToSquared(cam.position)<tile.limit**2
+ drift(cam.position);cam.position.multiplyScalar(siteScale);winterFrame(dt);updateDriveAudio();render.render(scene,cam);renderedWinterFrames++;dirty=false}
  requestAnimationFrame(frame)}
 Promise.all(jxMaps).then(()=>{home();actor.position.set(0,walkY(0,14),14);yaw=0;pitch=.08;switchMode(1,false);last=fpsLast=performance.now();frame(last);$('load').style.display='none';window.ready=true})

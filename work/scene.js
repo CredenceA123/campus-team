@@ -1,4 +1,5 @@
 const priorScale=1.5625, enlargement=1.25, siteScale=priorScale*enlargement, humanScale=1/enlargement
+const lectureRadius=7.6
 const doorInset=5/siteScale
 const T=THREE, V=(...a)=>new T.Vector3(...a), C=c=>new T.Color(c), pi=Math.PI, tau=pi*2,{sin,cos,sqrt,abs,min,max,atan2}=Math, clamp=T.MathUtils.clamp
 let seed=56293;const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296),R=(a,b)=>a+rand()*(b-a),pick=a=>a[Math.floor(rand()*a.length)]
@@ -78,6 +79,63 @@ const paving=surface(`vec2 p=wp.xz*vec2(.91,1.82);p.x+=mod(floor(p.y),2.)*.5;
 vec2 grid=abs(fract(p)-.5)/max(fwidth(p),vec2(.001));
 outgoingLight*=.91+.12*hash(floor(p))+.06*noise(wp.xz*110.);
 outgoingLight*=1.-.26*(1.-smoothstep(.05,.75,min(grid.x,grid.y)))*(1.-smoothstep(26.,70.,distance(cameraPosition/${siteScale},wp)));`)
+// Independent seed keeps the campus layout stable when detail settings change.
+const campusLawn=surface('outgoingLight*=.9+.24*noise(wp.xz*2.);')
+const foliageEnabled={value:!safeMode},leafSources=[]
+let meadowSeed=173
+function scatter(){meadowSeed=(Math.imul(meadowSeed,1664525)+1013904223)>>>0;return meadowSeed/4294967296}
+const lawnMap=texture(1024,1024,c=>{
+ c.fillStyle='#556f24';c.fillRect(0,0,1024,1024)
+ for(let i=0;i<135000;i++){
+  const x=scatter()*1024,y=scatter()*1024,d=(scatter()-.5)*17+5*sin(x*.025+y*.05),h=3+scatter()*17
+  c.fillStyle=['#455f1e','#668724','#91b437','#bedc51','#749a2f','#95af34'][i%6]
+  c.beginPath();c.moveTo(x-1.7,y);c.lineTo(x+d,y-h);c.lineTo(x+1.7,y);c.fill()
+ }
+})
+const leafAtlas=texture(1024,1024,c=>{
+ for(let i=0;i<3500;i++){
+  let x=scatter()*1024,y=scatter()*1024,a=scatter()*tau,size=7+scatter()*10
+  for(let u of [x,x<25?x+1024:x-1024])for(let v of [y,y<25?y+1024:y-1024]){
+   if(u< -26||u>1050||v< -26||v>1050)continue
+   c.save();c.translate(u,v);c.rotate(a);c.scale(size,size*.87)
+   c.beginPath();c.moveTo(0,.66);c.lineTo(-.08,.06);c.lineTo(-.88,-.55)
+   c.quadraticCurveTo(-.59,-1.16,-.08,-1);c.lineTo(0,-.66);c.lineTo(.08,-1)
+   c.quadraticCurveTo(.65,-1.17,.91,-.52);c.lineTo(.04,.07);c.closePath()
+   c.fillStyle=['#ffe451','#eabc21','#d58317','#fee989','#f9c629','#b78023'][i%6]
+   c.fill();c.lineWidth=.042;c.strokeStyle='#84511a';c.stroke()
+   for(let j=-2;j<=2;j++){c.beginPath();c.moveTo(0,0);c.lineTo(j*.29,-.79);c.strokeStyle='#fff09699';c.stroke()}
+   c.restore()
+  }
+ }
+})
+const litterMask=texture(512,512,()=>{})
+litterMask.flipY=false
+const litterCode=`
+if(showLeaves&&wp.y>=-.01&&wp.y<.16){
+ vec2 q=wp.xz;
+ float cover=texture2D(litterMask,(q+vec2(320.,452.))/512.).r;
+ float clump=(wp.y<.01?.54:1.18)*cover*(.45+noise(q*.72)+.4*noise(q*3.1));
+ vec4 fan=texture2D(leafAtlas,q/4.5);
+ vec4 under=texture2D(leafAtlas,vec2(-q.y,q.x)/5.13);
+ vec3 sunlit=vec3(.96+.6*min(outgoingLight.g,1.))*(1.-.8*uNight);
+ outgoingLight=mix(outgoingLight,under.rgb*sunlit*.78,under.a*smoothstep(.53,.85,clump));
+ outgoingLight=mix(outgoingLight,fan.rgb*sunlit*1.32,fan.a*smoothstep(.08,.68,clump));
+}`
+function botanical(m,lawn=false){
+ const compile=m.onBeforeCompile,key=m.customProgramCacheKey()
+ m.customProgramCacheKey=()=>key+'-ginkgo'
+ m.onBeforeCompile=s=>{
+  compile(s)
+  Object.assign(s.uniforms,{showLeaves:foliageEnabled,leafAtlas:{value:leafAtlas},litterMask:{value:litterMask},lawnMap:{value:lawnMap}})
+  s.fragmentShader='uniform bool showLeaves; uniform sampler2D leafAtlas,litterMask,lawnMap;\n'+s.fragmentShader.replace('#include <opaque_fragment>',(lawn?`
+ if(abs(wp.y)<.008){
+  vec2 g=wp.xz;
+  vec3 t=texture2D(lawnMap,g/3.45).rgb;
+  float m=fb(g*.37)+.21*noise(g*5.);
+  outgoingLight*=mix(vec3(.26,.53,.32),vec3(1.15,1.64,.57),smoothstep(.2,.96,m))*(.57+1.95*t);
+ }`:'')+litterCode+'\n#include <opaque_fragment>')
+ }
+}
 const grass=surface(`outgoingLight*=.69+.46*fb(wp.xz*.18)+.18*noise(wp.xz*39.);`)
 const lit=new T.MeshBasicMaterial(),cube=new T.BoxGeometry(),plane=new T.PlaneGeometry(),cylinder=new T.CylinderGeometry(1,1,1,12),ball=new T.IcosahedronGeometry(1,1),cone=new T.ConeGeometry(1,1,10)
 const white=0xf4f2e8,con=0xc5c6c2,roof=0x707984,ink=0x27323b,grey=0x949697,blue=0x35627d,gold=0xffbf45,red=0xd52225,green=0x52762f,pink=0xd6bda8
@@ -313,7 +371,7 @@ function shiftZone(s,x,z){
  for(let t of trees.slice(s.tr)){t[0]+=x;t[1]+=z}
 }
 patchGround(-65,-182,2100,1600,0x819575,-.22,grass)
-patchGround(-65,-219,440,438,0x859d50,0,grass)
+patchGround(-65,-219,440,438,0x859d50,0,campusLawn)
 function road(x,z,w,d){patchGround(x,z,w+3.2,d+3.2,0xffffff,.014,brickWalk);patchGround(x,z,w,d,0x676869,.022,wornRoad)}
 road(-65,19,820,24);road(119,-123,8,118);road(128,-313,7,220)
 // 转角两侧连续收边，避免斜路端点悬在草地上。
@@ -333,7 +391,9 @@ brickRect(-268.65,-218,1.72,429,.047)
 
 // Model coordinates below remain in the original survey grid. World lengths are metres.
 const carriageWidth=9/1.25,roads9=[],roadRadius=carriageWidth*.5
+botanical(campusLawn,true);botanical(paving)
 const asphalt=surface(`float sand=noise(wp.xz*95.);outgoingLight*=.82+.17*fb(wp.xz*.48)+.22*sand;`)
+botanical(asphalt)
 const savedRoadArea=area
 area='② · 11.25米沥青路'
 function roadRibbon(nodes,link=false){
@@ -864,7 +924,10 @@ for(let s of [-1,1]){
  let x=t<0?83:93,z=(t<0?-58:-49)+j*2.81
  ground(x,z,6.3,.088,white,.043)
  if(j===10||j%3===2||(t>0&&z< -39))continue
- B(x,.63,z+1.37,4.45,1.08,1.94,pick([white,ink,grey,white,0x536371]))
+ // Keep the paint draw so clearing the shed approach leaves other seeded scenery unchanged.
+ const paint=pick([white,ink,grey,white,0x536371])
+ if(t>0)continue
+ B(x,.63,z+1.37,4.45,1.08,1.94,paint)
  B(x,1.24,z+1.37,2.9,.49,1.84,0x33424a,0,pane);B(x,1.53,z+1.37,2.52,.13,1.73,white)
  for(let u of [-1,1]){
   B(x+u*2.234,.55,z+1.37,.08,.13,1.86,0x37434b)
@@ -915,26 +978,27 @@ for(let s of [-1,1]){
    for(let i=0;i<15;i++)B(hut+t*12.01,4.03+i*.027,mid,.08,.054+i*.054,15-i,0x87939b)
   }
   B(hut,4.98,mid,24.6,.13,.21,white)
-  Y(rx,2.35,mid,6.4,4.7,0xb3b0a8,cyl32);block(rx,mid,11.8,12.8)
-  Y(rx,4.9,mid,6.55,.55,0xc2bfb7,cyl32)
-  Y(rx,.14,mid,7.35,.28,con,cyl32);Y(rx,.28,mid,6.9,.24,0xcbc8c0,cyl32)
+  Y(rx,2.35,mid,lectureRadius,4.7,0xb3b0a8,cyl32)
+  blocks.push({x:rx,z:mid,w:lectureRadius,d:lectureRadius,c:1,s:0,round:true})
+  Y(rx,4.9,mid,lectureRadius+.15,.55,0xc2bfb7,cyl32)
+  Y(rx,.14,mid,lectureRadius+.95,.28,con,cyl32);Y(rx,.28,mid,lectureRadius+.5,.24,0xcbc8c0,cyl32)
   for(let k=-3;k<=3;k++){
    const a=k*.31
-   B(rx+6.42*cos(a),2.4,mid+6.42*sin(a),.1,2.52,.49,0x233b46,-a,pane)
+   B(rx+(lectureRadius+.02)*cos(a),2.4,mid+(lectureRadius+.02)*sin(a),.1,2.52,.49,0x233b46,-a,pane)
   }
   for(let k=-2;k<=2;k++){
    let a=pi+k*.26
-   B(rx+6.45*cos(a),2.35,mid+6.45*sin(a),.18,2.75,.55,0x223642,-a,pane)
+   B(rx+(lectureRadius+.05)*cos(a),2.35,mid+(lectureRadius+.05)*sin(a),.18,2.75,.55,0x223642,-a,pane)
   }
   for(let side of [-1,1]){
    B(rx-1.2,2.1,mid+side*10.4,4.2,4.2,8.4,0x8b9299);block(rx-1.2,mid+side*10.4,4.2,8.4)
    grid(rx-3.35,1.85,mid+side*10.4,7.2,3.3,6,1,-pi/2,0x243b47)
    B(rx-4.4,3.95,mid+side*10.4,2.8,.14,9.2,0x7da2ad,0,pane)
   }
-  Y(rx-1.2,4.15,mid,8.4,.14,0x7da2ad,cyl32,pane)
-  for(let k=-4;k<=4;k++){let a=pi+k*.24;line([rx+6.2*cos(a),4.82,mid+6.2*sin(a)],[rx-1.2+8.2*cos(a),4.2,mid+8.2*sin(a)],.045,0x6e7880)}
+  Y(rx-1.2,4.15,mid,lectureRadius+2,.14,0x7da2ad,cyl32,pane)
+  for(let k=-4;k<=4;k++){let a=pi+k*.24;line([rx+(lectureRadius-.2)*cos(a),4.82,mid+(lectureRadius-.2)*sin(a)],[rx-1.2+(lectureRadius+1.8)*cos(a),4.2,mid+(lectureRadius+1.8)*sin(a)],.045,0x6e7880)}
   // 正门弧形檐口上方「报告厅」三个金色大字
-  sign('报 告 厅',rx-6.58,5.55,mid,5.2,1.25,'#ffd24c',-pi/2)
+  sign('报 告 厅',rx-lectureRadius-.18,5.55,mid,5.2,1.25,'#ffd24c',-pi/2)
   // Approximate roof association from the V3 overhead view. Keep it editable on its own.
   area='东侧银色穹顶 · 暂定位'
   const xD=70.5
@@ -1006,7 +1070,7 @@ for(let s of [-1,1]){
   B(u,(h+3.8)/2,z,13,h-3.8,17.8,0xc3c4c0)
   B(u,1.9,z-doorInset/2,13,3.8,17.8-doorInset,0xc3c4c0)
   block(u,z-doorInset/2,13,17.8-doorInset)
-  for(const [a,b] of [[-36.5,-34.76],[-27.12,-23.5]]){
+  for(const [a,b] of [[-36.5,-34.76]]){
    B((a+b)/2,1.9,z+back+doorInset/2,b-a,3.8,doorInset,0xc3c4c0)
   }
   B(-30.94,.245,z+back+doorInset/2,7.65,.49,doorInset+.02,0x706c66)
@@ -1014,10 +1078,8 @@ for(let s of [-1,1]){
   for(let dx of [-33.8,-31,-28.2])Y(dx,3.7,z+back+1.38,.14,.055,0xffedb9,cylinder,lit)
  }
  if(s<0){
-  const tile=0xadb2b4,frame=0x71838b,shadow=0x203542
-  const tiled=mat({map:texture(256,256,g=>{g.fillStyle='#f2f3f5';g.fillRect(0,0,256,256);g.fillStyle='#b0b5b6';for(let i=0;i<256;i+=16){g.fillRect(0,i,256,1);g.fillRect(i,0,1,256)}})})
-  tiled.map.repeat.set(3,18)
-  B(-25.56,h/2,z+10.34,3.01,h,2.85,tile,0,tiled)
+  const tile=0xc3c4c0,frame=0x71838b
+  B(-25.56,h/2,z+10.34,3.01,h,2.85,tile)
   grid(-30.89,(h+4)/2,z+11.47,7.66,h-4.12,5,12,0,0x47728d)
   for(let k=1;k<5;k++)B(-30.92,k*3.8+.17,z+11.62,7.74,.2,.48,0x919796)
   for(let x of [-35.17,-26.93])B(x,(h+4)/2,z+10.1,.36,h-4,2.67,tile)
@@ -1025,19 +1087,24 @@ for(let s of [-1,1]){
   B(-35.4,(h+1.58)/2,z+10.04,1.07,h+1.58,3.15,0xe4ded1)
   grid(-35.41,h*.51,z+11.67,.68,h-.16,1,9,0,0x314f61)
   // Glazed stair tower wraps onto the return elevation.
-  B(-23.54,h*.53,z,3.64,h*1.06,15.8,shadow)
-  grid(-23.54,h*.53,z+7.97,3.65,h*1.06,3,14,0,0x245273)
-  grid(-21.66,h*.53,z,15.92,h*1.06,10,14,pi/2,0x244b65)
-  block(-23.54,z,3.77,16)
+  // Leave the ground floor open to the east, under the stair tower.
+  const top=h*1.06, tall=top-3.8
+  B(-23.54,3.8+tall/2,z,3.64,tall,15.8,tile)
+  grid(-23.54,3.8+tall/2,z+7.97,3.65,tall,3,12,0,0x245273)
+  grid(-21.66,3.8+tall/2,z,15.92,tall,10,12,pi/2,0x244b65)
+  B(-23.54,1.9,z-.8,3.64,3.8,14.2,tile)
+  grid(-21.66,1.9,z-.8,14.2,3.8,9,2,pi/2,0x244b65)
+  block(-23.54,z-.8,3.77,14.2)
+  B(-24.36,.245,z+7.62,5.52,.49,2.56,0x706c66)
+  B(-24.36,3.74,z+7.62,5.52,.12,2.56,frame)
+  for(let i=0;i<2;i++)B(-21.37+i*.46,.165-i*.08,z+7.62,.46,.33-i*.16,2.56,0x777774)
+  Y(-24,3.66,z+7.62,.15,.055,0xffedb9,cylinder,lit)
   B(-25.56,h*.5+1.25,z+11.8,.07,h-2.6,.05,0x9b9d9e)
   sign(name,-25.61,h-5.05,z+11.863,1.35,8.87,'#ffda78',0,true)
   B(-30.07,3.95,z+10.68,12.4,.34,3.95,0xd8d4ca)
   B(-30.07,3.76,z+10.68,12.33,.065,3.87,frame)
   for(let dx of [-33.8,-31,-28.2])Y(dx,3.7,z+11.48,.14,.055,0xffedb9,cylinder,lit)
   const wall=z+8.9-doorInset
-  B(-30.94,2.09,wall+.032,7.63,3.26,.054,0x978979)
-  for(let i=1;i<7;i++)B(-34.76+i*1.09,2.09,wall+.062,.009,3.25,.005,0x716457)
-  for(let y of [1.33,2.18,3.03])B(-30.94,y,wall+.062,7.62,.009,.005,0x716457)
   const board=texture(2048,576,(g,w,h)=>{
    g.fillStyle='#931c12';g.fillRect(0,0,w,h)
    g.fillStyle='#ffda52';g.beginPath();g.roundRect(20,82,w-40,h-103,22);g.fill()
@@ -1056,28 +1123,28 @@ for(let s of [-1,1]){
    panel(x,y,wall+.128,w,h,0xffffff,0,mat({map}))
   }
   // Paired glass doors to the left of the directory, viewed from the courtyard.
-  const dx=-33.8
-  B(dx,1.92,wall+.104,1.76,2.84,.08,0x172833)
+  const doorWidth=5.12, dx=-34.65+doorWidth/2, span=(doorWidth-.06)/2
+  B(dx,2.025,wall+.104,doorWidth,3.05,.08,0x172833)
   for(let side of [-1,1]){
-   const leaf=dx+side*.424
-   B(leaf,1.69,wall+.154,.797,2.22,.035,0x355569,0,pane)
-   B(leaf,3.07,wall+.154,.797,.39,.035,0x527084,0,pane)
-   B(leaf,.624,wall+.183,.797,.137,.027,0x77838a)
+   const leaf=dx+side*span/2
+   B(leaf,1.79,wall+.154,span-.052,2.42,.035,0x355569,0,pane)
+   B(leaf,3.28,wall+.154,span-.052,.48,.035,0x527084,0,pane)
+   B(leaf,.624,wall+.183,span-.052,.137,.027,0x77838a)
    const handle=dx+side*.086
    B(handle,1.63,wall+.262,.032,.67,.035,0xe1e1d8)
    for(let y of [1.35,1.91])B(handle,y,wall+.216,.032,.035,.09,0x859198)
   }
-  for(let x of [dx-.85,dx,dx+.85])B(x,1.92,wall+.17,.06,2.84,.06,0xadb6b9)
-  for(let y of [.533,2.84,3.31])B(dx,y,wall+.172,1.76,.066,.062,0xaeb9bd)
-  notice(-29.45,2.02,4.34,1.48,board)
-  notice(-32.01,2.02,.63,1.48,texture(256,576,(g,w,h)=>{
+  for(let x of [dx-span,dx,dx+span])B(x,2.025,wall+.17,.06,3.05,.06,0xadb6b9)
+  for(let y of [.533,3.01,3.52])B(dx,y,wall+.172,doorWidth,.066,.062,0xaeb9bd)
+  notice(-25.91,2.02,4.34,1.48,board)
+  notice(-28.47,2.02,.63,1.48,texture(256,576,(g,w,h)=>{
    g.fillStyle='#bb311c';g.fillRect(0,0,w,h);g.fillStyle='#ffdd93';g.font='bold 30px sans-serif';g.fillText('楼层索引',23,54)
    for(let i=0;i<5;i++){
     g.fillStyle='#421f1c';g.font='bold 38px Arial';g.fillText((5-i)+'F',15,154+i*94)
     for(let k=0;k<3;k++){g.fillStyle='#e9b45e';g.fillRect(85+51*k,121+i*94,43,46)}
    }
   }))
-  sign('禁止吸烟',-32.61,1.88,wall+.11,.44,.231,'#922013',0,false,'#fff1ca')
+  sign('禁止吸烟',-29.15,1.88,wall+.11,.44,.231,'#922013',0,false,'#fff1ca')
   B(-27.92,.618,wall+.55,1.52,.26,.94,0x726958)
   B(-27.92,.77,wall+.55,1.59,.065,1.02,0xb1a490)
   B(-30.25,.25,z+10.44,12,.49,3.12,0x706c66)
@@ -1311,10 +1378,11 @@ area='综合楼北门'
 }
 
 area='礼堂 · 剧场'
-Y(0,.046,tz,29,.046,0xd8c9b7,cyl64)
-const hallRadius=21.6
-for(let r of [23.1,24.6,27.5])ring(0,tz,r,.38,grey,.098,0,tau,160)
-Y(0,6.3,tz,hallRadius,12.6,0x898681,cyl64);Y(0,12.64,tz,21.99,.48,roof,cyl64);Y(0,14,tz,19.6,2.52,white,cyl64);Y(0,15.33,tz,19.84,.24,0x4f9bc8,cyl64)
+const hallRadius=25.2, hallPlaza=hallRadius+7.4, drum=hallRadius-2, blueRoof=drum+.24
+Y(0,.046,tz,hallPlaza,.046,0xd8c9b7,cyl64)
+const statueFront=tz+hallRadius-15.85+22.15+.157
+for(let r of [hallRadius+1.5,hallRadius+3,hallRadius+5.9])ring(0,tz,r,.38,grey,.098,0,tau,160)
+Y(0,6.3,tz,hallRadius,12.6,0x898681,cyl64);Y(0,12.64,tz,hallRadius+.39,.48,roof,cyl64);Y(0,14,tz,drum,2.52,white,cyl64);Y(0,15.33,tz,blueRoof,.24,0x4f9bc8,cyl64)
 
 const jxMaps=[]
 function jxPhoto(data){
@@ -1326,15 +1394,15 @@ function jxPhoto(data){
 
  return mat({map:tex})
 }
-for(let i=0;i<33;i++){let a=i*tau/33;block(19.6*sin(a),tz+19.6*cos(a),4.2,4,a)}
-for(let y of [2.6,5.9,9.4,11.86])Y(0,y,tz,21.624,.185,0xd2d2ce,cyl64)
+for(let i=0;i<40;i++){let a=i*tau/40;block(drum*sin(a),tz+drum*cos(a),4.2,4,a)}
+for(let y of [2.6,5.9,9.4,11.86])Y(0,y,tz,hallRadius+.024,.185,0xd2d2ce,cyl64)
 
-for(let i=-47;i<=47;i++){let x=i*.42;B(x,15.47,tz,.044,.081,2*sqrt(19.81**2-x*x),0x91c7dd)}
+for(let i=-Math.floor(blueRoof/.42);i<=Math.floor(blueRoof/.42);i++){let x=i*.42;B(x,15.47,tz,.044,.081,2*sqrt(blueRoof**2-x*x),0x91c7dd)}
 for(let t of [-1,1])for(let i=0;i<5;i++){
  let a=t*(.61+i*.13);B(hallRadius*sin(a),6,tz+hallRadius*cos(a),.95,8.5,.22,0x283947,a,pane)
 }
 block(0,tz+hallRadius,13,3)
-for(let i=0;i<12;i++){let a=1+i*.393; if(a>5.4)break;if(a<1.25)continue;plant(22.6*sin(a),tz+22.6*cos(a),1.44,0x6a8d32)}
+for(let i=0;i<12;i++){let a=1+i*.393; if(a>5.4)break;if(a<1.25)continue;plant((hallRadius+1)*sin(a),tz+(hallRadius+1)*cos(a),1.44,0x6a8d32)}
 // A separate octagonal garden figure uses the same casting method but no inscribed name.
 function jxStoneFigure(x,y,z,a,scale,bronze,scholar){
  const c=cos(a),s=sin(a),origin=(u,v,w)=>[x+scale*(u*c+w*s),y+scale*v,z+scale*(w*c-u*s)]
@@ -1433,11 +1501,11 @@ function jxStoneFigure(x,y,z,a,scale,bronze,scholar){
  let [x,z]=rv(0,19.45)
  jxStoneFigure(x,2.66,z,a,.94,0x627579,true)
 
- let [bx,bz]=rv(0,19.4);block(bx,bz,12.1,5.91,a)
+ block(0,rv(0,19.59)[1],3.02,2.31)
  for(let i=0;i<36;i++){
   let u=tau*i/36
   if(cos(u)>.88)continue
-  B(21.62*sin(u),11.46,tz+21.62*cos(u),.55,.36,.086,0x414549,u)
+  B((hallRadius+.02)*sin(u),11.46,tz+(hallRadius+.02)*cos(u),.55,.36,.086,0x414549,u)
  }
 }
 
@@ -1459,7 +1527,7 @@ for(let z=-327;z<-248;z+=6.25){
  for(let x of [-42.4,-31.8,56.3])if(x!==56.3?z<-229:abs(z+260)>9&&abs(z+194)>12)trees.push([x,z,R(7.4,11.5),0])
 }
 for(let z of [-244,-290])for(let j=0;j<9;j++)if(j!==2&&j!==6){if(!onRoad(-117+19*j,z-4.3-88,.67))lamp(-117+19*j,z-4.3)}
-for(let z=-332;z<-159;z+=18)if(abs(z+260)>7&&abs(z+189)>8&&abs(z+290.5)>5&&abs(z+169)>3)lamp(67.55,z)
+for(let z=-332;z<-159;z+=18)if(abs(z+260)>7&&abs(z+189)>8&&abs(z+290.5)>5&&abs(z+169)>3)lamp(67.55,z===-224?-218:z)
 for(let j=0;j<2;j++)for(let i=0;i<2;i++){
  let x=i?6:-80,z=-267-47*j
  area=(i?'男生':'女生')+'公寓'+(j+1)+'号楼'
@@ -1531,109 +1599,161 @@ function sideFront(x,z,fn,side=-1){
  for(let b of blocks.slice(start)){let xx=b.x;b.x=x+side*b.z;b.z=z-side*xx;[b.w,b.d]=[b.d,b.w]}
 }
 area='知辛阁 · 旧食堂'
+// Local +Z faces the forecourt. Keep the steps and walk surface on the same profile.
+const dining={foot:70.8,half:3.8,count:26,height:3.77,tread:.33}
 sideFront(101.6,-230,()=>{
- ground(0,1,60,47,0xc7b4a2,.031,paving)
+ const {foot,half,count,height,tread}=dining
+ const toe=101.6-foot,landing=toe-count*tread
+ const stone=0xb39a80,ivory=0xddd2bb,wall=0xc7bfae,metal=0x887e6d
+ ground(0,5,60,57,0xb6a18f,.041,paving)
+ ground(0,32.19,56,2.75,0xab8070,.057,paving)
  building(0,-6,56,30,3,0xd3d5d2,10)
  B(0,14.08,-18.1,56.2,.41,5.8,con)
  for(let i=-6;i<=6;i++){B(i*4.22,13.12,-17,.37,2.21,.41,white);B(i*4.22,14.36,-18.2,3,.23,2.47,roof)}
- for(let s of [-1,1]){
- let xx=s*18.6
- B(xx,7.48,14,18.9,9.03,11,white);block(xx,14,18.9,11)
- grid(xx,9.65,19.63,14,3.35,9,2,0,0x244458)
- B(xx,7.37,20.7,19.34,.24,3.13,roof)
- grid(xx,5.92,21.52,18.85,2.77,12,2,0,0x2d4e64)
- for(let a of [3.96,7.54])B(xx,a,21.76,19,1.27,.21,0x9d2118)
- sign(s<0?'全 心 全 意':'服 务 师 生',xx,3.95,21.91,14,1.18,'#ffda76')
- for(let j of [-1,0,1])B(xx+8.6*j,1.99,20.54,.46,3.89,.46,white)
- for(let k=0;k<7;k++)B(xx,.069+k*.137,24.1-k*.42,19,.146,.47,con)
- B(xx,.48,14.33,19,.95,14.38,con)
+ for(let i=0;i<count;i++){
+  const top=(i+1)*height/count,z=toe-(i+.5)*tread
+  B(0,top/2,z,2*half,top,tread,stone)
+  B(0,top-.014,z+.005,2*half,.028,tread+.013,0xd1bda3)
+  B(0,top-.044,z+tread/2+.002,2*half,.018,.012,0x766050)
+  for(let j=-1;j<=1;j++)B(j*2.1+(i%2?.53:-.53),top+.002,z,.009,.004,tread,metal)
  }
- block(0,9.61,7.4,.27);grid(0,6.42,9.29,18.3,10.68,12,5,0,0x2e4e60)
- // Open grid on the leading edge and a coffered central roof with two actual openings.
- for(let s of [-1,1]){
-  B(3.03*s,8.12,15.22,3.11,.4,12.78,0xd2cabc)
-  B(6.43*s,8.16,16.78,.35,.51,16,white)
-  B(4.61*s,8.12,16.78,.27,.54,16,white)
-  B(2.08*s,8.09,16.78,.18,.53,16,0xddd6cb)
-  for(let i=0;i<6;i++)B(5.48*s,8.12,9.16+i*3.08,2.11,.37,.27,white)
-  for(let v of [11.56,19.76,24.17]){
-   let xx=(v>23?6.39:4.59)*s
-   B(xx,4,v,.68,8,.66,0xdeceba)
-   block(xx,v,.68,.66)
-   for(let i=1;i<8;i++)B(xx,i,v,.69,.024,.676,0xb9aa97)
-   B(xx,7.79,v,.89,.45,.88,0xf0e7d6)
+ B(0,height/2,(9+landing)/2,2*half,height,landing-9,0xb19c89)
+ shade(0,15.35,11.8,18,height+.007)
+ for(let i=0;i<12;i++)B(0,height+.002,10+i*1.12,7.6,.004,.014,metal)
+ // Recessed entrance, shaded transom and glazed doors.
+ B(0,6.3,10.1,12,5.2,1.7,0x493a33)
+ B(0,5.46,11.02,9.2,3.42,.09,0x1e2526)
+ for(const side of [-1,1]){
+  grid(side*3.32,4.99,11.09,2.23,2.44,2,2,0,0x132d35)
+  B(side*3.81,5.16,11.29,.59,1.45,.045,0x88231b)
+  for(let j=0;j<5;j++)B(side*3.81,5.56-j*.14,11.32,.37,.025,.01,0xe8c590)
+ }
+ for(let i=-1;i<=1;i++){
+  B(i*1.44,4.99,11.18,1.43,2.44,.12,0x172023)
+  for(const k of [-1,0,1])B(i*1.44+k*.72,4.99,11.26,.038,2.44,.06,0x989281)
+  B(i*1.44,6.21,11.26,1.44,.073,.07,ivory)
+  for(let t of [-1,1])B(i*1.44+t*.09,4.86,11.32,.036,.69,.065,ivory)
+ }
+ block(0,11.2,9.3,.26)
+ B(0,6.94,14.52,9.68,.68,.41,0x501b14)
+ B(0,7.36,12.63,9.68,.25,4.18,0x634936)
+ B(0,7.91,17.1,9.78,.55,.31,0x82241b)
+ for(let i=0;i<3;i++){
+  const z=13.42+i*4.21
+  B(0,8.51,z,1.94,.115,2.36,0x765940)
+  B(0,8.43,z,1.73,.06,2.15,0xf6d99c,0,lit)
+  B(0,8.39,z,.04,.024,2.1,metal)
+ }
+ for(const t of [-1,1]){
+  // Recess the lower storey beneath the projecting tiled wings.
+  const x=t*18.6
+  B(x,6.43,14.8,18.9,12.1,11.6,wall)
+  block(x,14.8,18.9,11.6)
+  B(x,.48,14.33,19,.95,14.38,con)
+  for(let k=0;k<7;k++)B(x,.069+k*.137,24.1-k*.42,19,.146,.47,con)
+  grid(x,2.41,20.69,18.65,2.86,14,2,0,0x1d3640)
+  for(let j=-1;j<=1;j++)B(x+8.84*j,2.53,21.35,.54,3.14,.68,wall)
+  B(x,6.38,21.79,18.94,4.95,2.44,wall)
+  B(x,4.28,23.16,18.98,1.33,.26,0xb11e17)
+  B(x,3.57,22.04,18.97,.12,2.59,0x756958)
+  const slogan=t<0?'全心全意':'服务师生'
+  for(let k=0;k<4;k++)sign(slogan[k],x+(k-1.5)*5.02,4.29,23.32,1.24,1.2,'#ffcf51')
+  // Cladding, narrow service windows and notice panels below the red fascia.
+  B(t*9.76,2.26,21.71,.49,1.67,.044,0x13869e)
+  for(let k=0;k<7;k++)B(t*9.76,2.83-k*.135,21.74,.35,.042,.014,0xefe5c8)
+  B(t*10.48,1.37,22.18,.85,.91,.1,0xa82012,0,basic,-.2)
+  for(let k=0;k<3;k++)B(t*10.48,1.58-k*.19,22.2+.038*k,.63,.044,.028,0xffbe5b,0,basic,-.2)
+  B(t*9.57,12.76,19.66,.53,.51,.29,0x3a3b37)
+  B(t*9.57,12.76,19.83,.43,.32,.061,0x778793)
+  grid(x,6.35,23.09,18.66,2.69,17,1,0,0x2799cf)
+  B(x,5.77,23.23,18.8,.062,.07,ivory)
+  grid(x,10.1,20.7,17.6,1.57,14,1,0,0x358cc1)
+  grid(t*9.08,10.04,15.16,10.51,2.34,8,2,-t*pi/2,0x32627d)
+  B(t*9.1,6.24,20.05,.19,5.3,6.27,wall)
+  for(let v of [19.22,21.48])grid(t*8.94,6.05,v,.72,1.56,1,1,-t*pi/2,0x334e59)
+  for(let y of [8.8,12.19,12.51])B(x,y,20.67,18.96,.111,.22,ivory)
+  // Red side flights behind the screens.
+  for(let i=0;i<16;i++){
+   const z=11.1+i*.7,y=6.3-i*.31
+   B(t*7.41,y,z,2.72,.34,.73,0x9a291e)
+   for(let u of [-1,1])if(i%2===0)B(t*7.41+u*1.32,y+.68,z,.046,1.08,.046,white)
   }
-  for(let i=0;i<15;i++){
-   let x=7.68*s,z=11.1+i*.744,y=4.86-i*.277
-   B(x,y,z,2.5,.319,.777,0xa0372a)
-   for(let u of [-1,1]){
-    if(i%2===0)B(x+u*1.19,y+.67,z,.042,1.06,.042,white)
-    if(i===0)for(let v of [-.28,.08,.47,.94])line([x+u*1.19,5.06+v,z],[x+u*1.19,1.18+v,21.52],.029,v<0?red:white)
+  for(let u of [-1,1])for(let y of [.16,.71,1.18]){
+   const a=t*7.41+u*1.32
+   line([a,6.3+y,11.1],[a,1.65+y,21.6],.039,ivory)
+  }
+  block(t*7.41,16.4,2.72,11.3)
+  // Square piers with projecting capitals stand behind the planter walls.
+  for(let v of [12.3,18.46,23.28]){
+   const a=t*4.41
+   B(a,4.32,v,.94,8.64,.96,v>20?0xcbb495:0x84715f)
+   block(a,v,.94,.96)
+   B(a,8.41,v,1.16,.43,1.19,ivory)
+   for(let y of [4.1,6.68,8.12])B(a,y,v,.957,.036,.977,metal)
+  }
+  B(t*(half+.08),height/2,(9+landing)/2,.16,height,landing-9,stone)
+  block(t*(half+.08),(9+landing)/2,.16,landing-9)
+  for(let i=0;i<4;i++){
+   const d=(toe-landing)/4,z=toe-(i+.5)*d,a=t*(half+.98),y=1.03+i*.92
+   B(a,y/2,z,1.96,y,d,0x90877b)
+   B(a,y,z,2.01,.108,d+.025,0xc1b5a3)
+   if(i===0){
+    B(a,.61,toe+.025,.91,.375,.053,ivory)
+    sign('请勿停放车辆',a,.61,toe+.06,.84,.27,'#ffedc4',0,false,'#ac2417','Microsoft YaHei')
+   }
+   for(let j=0;j<2;j++){
+    const b=z-.49+j*.93
+    B(t*4.46,y+.29,b,1.01,.49,.92,0x385825,0,grass)
+    E(t*4.46,y+.53,b,.61,.33,.58,0x537839,ball,grass)
+    for(let k=0;k<8;k++){
+     const theta=k*2.4+i*3,light=k%3?0x496c2d:0x668537
+     E(t*4.46+.44*cos(theta),y+.59+.074*sin(k*11),b+.37*sin(theta),.22,.18,.23,light,ball,grass)
+    }
    }
   }
-  block(7.68*s,16.47,2.5,11.6)
-  for(let j=0;j<5;j++){
-   let h=.56+j*.35,z=29.32-j*1.73
-   B(s*6.16,h*.5,z,2.04,h,1.74,0xaea69c);B(s*6.16,h,z,2.06,.13,1.78,0xe2dbcf)
-   plant(s*6.16,z,.72,0x548239,h+.12)
+  block(t*(half+.98),(toe+landing)/2,1.96,toe-landing)
+  // Narrow side trellises with a sloping top and diagonal braces.
+  for(let j=0;j<=4;j++){
+   const z=22.92+j*1.7,a=t*5.37
+   B(a,3.28,z,.205,6.56,.205,0xd7bd88)
+   line([a,6.55,z],[t*3.17,7.22,z],.133,metal,basic,cube)
+   line([a,5.87,z],[t*4.53,6.81,z],.087,ivory,basic,cube)
   }
-  block(s*6.16,25.92,2.06,8.73)
-  for(let v of [24.2,26.4,28.6,30.8]){
-   let x=s*7.55
-   B(x,2.9,v,.34,5.8,.34,0xd6ccbc)
-   line([x,5.2,v],[x-s*1.55,5.9,v],.12,0xbfb7a8,basic,cube)
-   B(x-s*1.55,5.9,v,.76,.14,.45,ink);B(x-s*1.55,5.82,v,.7,.03,.39,0xffde94,0,lit)
-   block(x,v,.36,.36)
+  for(let j=0;j<4;j++)B(t*(5.37-j*.72),6.58+j*.22,26.32,.133,.157,6.99,ivory)
+  line([5.37*t,6.55,29.64],[6.09*t,8.65,26.48],.076,metal,basic,cube)
+  Y(5.37*t,6.62,29.64,.14,.13,metal)
+  // Racks of flasks along the edges of the apron.
+  for(let j=0;j<2;j++){
+   const a=t*(7.17+j*.53)
+   B(a,.18,27.97,.46,.092,5.08,0x72716b)
+   for(let z of [26,28,30])B(a,.09,z,.37,.18,.056,metal)
+   for(let k=0;k<13;k++){
+    if((k+j+2*t)%5===0)continue
+    const z=25.83+k*.36,h=.4+.09*cos(3*k+j)
+    Y(a,.22+h/2,z,.113,h,[0x477577,0x9b3340,0x414650,0xc5b394,0x437f9a][(k+2*j+2*t+5)%5])
+    Y(a,.25+h,z,.09,.064,0x474441)
+    B(a+t*.14,.25+h*.5,z,.042,.22,.035,metal)
+   }
   }
  }
- for(let [z,d] of [[10.17,2.68],[15.22,3],[20.21,2.79]])B(0,8.12,z,3.12,.4,d,0xd2cabc)
- for(let z of [11.5,13.72,16.72,18.8,21.56])B(0,7.99,z,9.31,.42,.26,0xeee7d9)
- B(0,8.11,24.67,13.14,.68,.47,white)
- for(let i of [-1,0,1]){
-  let x=i*2.85
-  for(let s of [-1,1]){
-   B(x+s*.48,9.15,24.71,.05,2.05,.08,roof)
-   line([x+s*.48,9.58,24.71],[x+s*.48,8.32,23.15],.04,grey)
-  }
-  sign('知辛阁'[i+1],x,9.55,24.98,2.45,2.25,'#36434a')
- }
- for(let k=0;k<18;k++)B(0,.066+k*.132,31.9-k*.48,10.6,.14,.51,0xc9b99f)
- for(let side of [-1,1])block(side*5.34,18.8,.15,19.1)
- B(0,1.19,16.5,10.6,2.38,14.8,con)
- // B11 / B12. Independent framed characters, side glazing and coffered entry.
- for(let i=-1;i<=1;i++)for(let dx of [-.42,.42]){
-  let u=2.45*i+dx
-  B(u,9.3,24.78,.055,1.9,.061,0x858889)
-  if(dx>0)B(2.45*i,10.16,24.78,.96,.062,.061,0x858889)
- }
- for(let i=-2;i<=2;i++){
-  let u=i*1.46
-  grid(u,3.235,9.63,1.41,2.96,1,2,0,0x24475a)
-  for(let t of [-1,1])B(u+t*.557,3.04,9.81,.034,.69,.046,white)
- }
- B(0,5.14,9.63,8.28,.86,.21,0x823123)
- sign('知辛阁',0,5.15,9.76,2.7,.68,'#f9da92')
- for(let z of [12.04,18.15,22.5])for(let t of [-1,1]){
-  Y(t*2.59,7.83,z,.183,.127,grey);Y(t*2.59,7.756,z,.154,.026,0xfff2ce,cylinder,lit)
- }
+ // A deep soffit with a central strip of inset skylights.
  for(let t of [-1,1]){
-  grid(18.48*t,2.14,10.08,18.3,2.48,12,2,0,0x294255)
-  for(let k=0;k<12;k++)B(t*18.6,1.026,10.91+k*.84,18.92,.026,.043,0x898781)
-  for(let j=0;j<5;j++){
-   let y=.56+.35*j,z=29.32-j*1.73
-   for(let u of [-.47,.47])B(t*6.16+u,y*.5,z+.876,.023,y,.014,0x827b73)
-   for(let i=0;i<3;i++){
-    let x=t*6.16+(i-1)*.42
-    E(x,y+.305,z,.49,.407,.51,0x517739,ball,grass)
-   }
-   if(j===2||j===4)for(let m=0;m<7;m++){
-    let x=t*6.16+.11*(m-3),depth=6+Math.round(3*sin(m*2))
-    for(let k=0;k<depth;k++)E(x+.041*sin(2.4*k),y+.33-k*.097,z+.904,.082,.106,.074,k%3?0x45752d:0x799938)
-   }
-  }
-  if(t===1)for(let i=0;i<18;i++)B(0,.141+i*.132,32.09-i*.48,9.95,.01,.034,0x887e71)
+  B(t*3.38,8.82,17.78,5.17,.42,17.72,0xcab089)
+  for(let x of [1.09,3.17,5.68])B(t*x,8.58,17.78,.22,.43,17.72,0xb6a387)
  }
-
+ for(let i=0;i<6;i++){
+  const z=10.52+i*2.91
+  B(0,8.51,z,11.79,.29,.23,0xb69f82)
+  B(0,8.83,z,1.65,.13,2.87,i%2?0xb2cada:ivory)
+  for(let t of [-1,1])Y(t*2.1,8.32,z,.14,.1,0xffefc5,cylinder,lit)
+ }
+ B(0,8.94,26.53,12.16,.82,.55,ivory)
+ B(0,8.49,26.52,12.1,.085,.45,0x907962)
+ for(let i=-4;i<=4;i++)B(i*1.28,8.94,26.815,.019,.81,.024,metal)
+ for(let t of [-1,1]){
+  for(let u of [-.32,.32])B(t*1.62+u,9.94,26.43,.034,1.31,.045,metal)
+  sign(t<0?'餐':'厅',t*1.62,10.17,26.83,1.56,1.79,'#ffd04a')
+ }
 })
 area='允升堂餐厅'
 sideFront(102-10/siteScale,-138.5,()=>{
@@ -1918,21 +2038,21 @@ for(let i=0;i<23;i++)B(garageX,-3.72+.147*i,-53.81,7.5,.103,.09,0x38444c)
 B(garageX,-.44,-47.51,7.94,.13,.11,0xf2bc43)
 block(garageX,-50.8,8.2,7.24)
 const roofPanel=mat({transparent:true,opacity:.66,depthWrite:false,side:T.DoubleSide,color:0xffffff})
-function barrelCanopy(x,z,w,d,h,rise,n,tint){
+function barrelCanopy(x,z,w,d,h,rise,n,tint,solid=false){
  let arc=(i,zz)=>[x+w*(i/14-.5),h+rise*(1-(i/7-1)**2),zz]
  for(let i=0;i<14;i++){
  let p=arc(i,z),q=arc(i+1,z)
- put(cube,roofPanel,tint,(p[0]+q[0])*.5,(p[1]+q[1])*.5,z,Math.hypot(p[0]-q[0],p[1]-q[1])+.005,.045,d,0,0,atan2(q[1]-p[1],q[0]-p[0]))
- if(!(i%2))B(p[0],p[1]-.071,z,.076,.1,d,0x536b77)
+ put(cube,solid?basic:roofPanel,tint,(p[0]+q[0])*.5,(p[1]+q[1])*.5,z,Math.hypot(p[0]-q[0],p[1]-q[1])+.005,.045,d,0,0,atan2(q[1]-p[1],q[0]-p[0]))
+ if(!(i%2))B(p[0],p[1]-.071,z,.076,.1,d,solid?0xd3dadd:0x536b77)
  }
  for(let j=0;j<=n;j++){
  let zz=z+d*(j/n-.5)
- for(let i=0;i<14;i++)line(arc(i,zz),arc(i+1,zz),.099,0x486074,basic,cube)
+ for(let i=0;i<14;i++)line(arc(i,zz),arc(i+1,zz),.099,solid?0xd3dadd:0x486074,basic,cube)
  for(let s of [-1,1]){
  let xx=x+s*(w/2-.26)
- B(xx,h*.5,zz,.155,h,.17,0x344f65);block(xx,zz,.18,.18)
- line([xx,h-.8,zz],[xx-s*1.12,h+.24,zz],.116,0x496174,basic,cube)
- if(!j)B(xx,h-.05,z,.2,.2,d,0x2d536e)}
+ B(xx,h*.5,zz,.155,h,.17,solid?0xd3dadd:0x344f65);block(xx,zz,.18,.18)
+ line([xx,h-.8,zz],[xx-s*1.12,h+.24,zz],.116,solid?0xd3dadd:0x496174,basic,cube)
+ if(!j)B(xx,h-.05,z,.2,.2,d,solid?0xd3dadd:0x2d536e)}
  if(j%2===1)B(x,h+rise-.19,zz,2,.06,.135,0xfff8da,0,lit)
  }}
 barrelCanopy(garageX,-34,8.63,29,3.36,1.18,7,0x94b7be)
@@ -1946,11 +2066,44 @@ for(const [key,b] of [...batches]){
 }
 for(const o of blocks.slice(garageStart.bl))blocks.push({...o,x:2*garageX-o.x,z:-187-o.z})
 area='东南 · 电动车棚'
-const shedX=99
-patchGround(shedX,-55,11.6,29,0xaaa8a1,.045,paving)
-
-barrelCanopy(shedX,-55,10.4,28,3.08,1.38,7,0x5986a5)
-B(shedX,3.23,-40.99,5,.65,.15,0x1e5360);sign('电动车停放处',shedX,3.23,-40.9,4.28,.43,'#ffffff',0,false,'','Microsoft YaHei')
+const shedX=99,shedZ=-55,shedW=11.8,shedD=31,shedDoor=2.2
+{
+ const paint=0xf9faf7,trim=0xb7c4ca,steel=0x506977,h=3.08,rise=1.38
+ const side=shedW/2-.26,gate=shedDoor/2,head=2.46
+ patchGround(shedX,shedZ,shedW+.9,shedD+.8,0xaaa8a1,.045,paving)
+ barrelCanopy(shedX,shedZ,shedW,shedD,h,rise,8,0xffffff,true)
+ // Match the fourteen roof facets and close the arch above each doorway.
+ const profile=new T.Shape()
+ profile.moveTo(-shedW/2,h)
+ for(let i=1;i<=14;i++)profile.lineTo(shedW*(i/14-.5),h+rise*(1-(i/7-1)**2))
+ profile.closePath()
+ const arch=new T.ExtrudeGeometry(profile,{depth:.16,bevelEnabled:false})
+ for(const t of [-1,1]){
+  const x=shedX+t*side,z=shedZ+t*(shedD/2-.12)
+  B(x,h/2,shedZ,.15,h,shedD,paint)
+  block(x,shedZ,.15,shedD)
+  B(x+t*.08,.19,shedZ,.035,.3,shedD,trim)
+  put(arch,basic,paint,shedX,0,z-.08,1,1,1)
+  B(shedX,(h+head)/2,z,2*side,h-head,.16,paint)
+  for(const k of [-1,1]){
+   const mid=shedX+k*(side+gate)/2
+   B(mid,head/2,z,side-gate,head,.16,paint)
+   block(mid,z,side-gate,.16)
+   B(mid,.19,z+t*.09,side-gate,.3,.04,trim)
+   B(shedX+k*(gate+.045),head/2,z,.09,head,.24,steel)
+  }
+  // The sliding leaf rests beside the opening, clear of the centre aisle.
+  const door=shedX+t*(gate*2+.13)
+  B(shedX+t*gate,head+.055,z+t*.17,2*shedDoor+.56,.11,.14,steel)
+  B(door,head/2+.02,z+t*.175,shedDoor,head-.06,.09,trim)
+  B(door,head/2+.02,z+t*.23,shedDoor-.1,head-.16,.03,paint)
+  B(door,1.67,z+t*.25,1.68,.73,.035,steel)
+  B(door,1.67,z+t*.275,1.58,.63,.025,0x89aabb,0,pane)
+  B(door-t*.89,1.12,z+t*.30,.055,.45,.085,steel)
+  B(shedX,3.24,z+t*.16,4.9,.73,.17,0x1e5360)
+  sign('电动车停放处',shedX,3.24,z+t*.26,4.18,.46,'#ffffff',t>0?0:pi,false,'','Microsoft YaHei')
+ }
+}
 const racks=[];const tyre=new T.TorusGeometry(.245,.046,6,18)
 for(let s of [-1,1]){
  let x=shedX+s*3.12
@@ -2057,18 +2210,20 @@ for(let side of [-1,1]){
  B(cx+side*1.91,11.47,cz-1.94,.76,22.08,.72,0xe8e5dd)
  B(cx+1.94,11.47,cz+side*1.91,.72,22.08,.76,0xe8e5dd)
 }
-grid(cx-.69,11.03,cz+2.27,3.18,20.98,2,11,0,0x24445b)
-grid(cx-2.27,11.03,cz+.69,3.18,20.98,2,11,-pi/2,0x24445b)
-for(let j=0;j<=11;j++){
- const y=.54+j*1.907
- B(cx-.69,y,cz+2.33,3.27,.084,.09,0xd5d7d4)
- B(cx-2.33,y,cz+.69,.09,.084,3.27,0xd5d7d4)
+// Projected corner bay, with two glazed returns and a capped top.
+{
+ const edge=2.98,width=3.85,mid=edge-width/2
+ B(cx-mid,11.03,cz+mid,width,21.02,width,0x1e3442)
+ grid(cx-mid,11.03,cz+edge, width,21,2,11,0,0x365972)
+ grid(cx-edge,11.03,cz+mid,width,21,2,11,-pi/2,0x365972)
+ grid(cx+.87,11.03,cz+2.32,1.32,21,1,11,pi/2,0x28495f)
+ grid(cx-2.32,11.03,cz-.87,1.32,21,1,11,pi,0x28495f)
+ B(cx-edge-.08,11.03,cz+edge+.08,.14,21.11,.14,white)
+ B(cx-mid,21.62,cz+mid,4.16,.19,4.16,0x908174)
+ B(cx-mid,21.74,cz+mid,3.94,.08,3.94,0xb3a794)
+ B(cx-mid,.29,cz+mid,4.13,.51,4.13,grey)
+ block(cx-mid,cz+mid,4.13,4.13)
 }
-for(let i=0;i<3;i++){
- B(cx-2.33+i*1.61,11.03,cz+2.33,.095,21.08,.095,white)
- if(i)B(cx-2.33,11.03,cz+2.33-i*1.61,.095,21.08,.095,white)
-}
-B(cx-.69,21.62,cz+.69,3.36,.17,3.36,0x918880)
 B(cx,25.23,cz,4.8,5.53,4.8,0xeeeae1)
 B(cx,28,cz,4.62,.12,4.62,roof)
 line([cx,28,cz],[cx+.51,30.53,cz-.41],.041,0x777c80)
@@ -2768,10 +2923,17 @@ for(let j=0;j<2;j++)for(let i=2;i<(j?5:9);i++){
  for(let t=0;t<6;t++)B(x,2.43-t*.149,z,10,.032,.027,t?ink:white)
  block(x,z,10,.11)}
 area='篮球场 · 菱形围网'
-const wireMat=mat({side:T.DoubleSide,alphaTest:.34,map:texture(512,512,(g,w,h)=>{
- g.strokeStyle='#effff4';g.lineWidth=3.1;g.beginPath()
- for(let i=-16;i<=16;i++){g.moveTo(i*32,0);g.lineTo(i*32+512,512);g.moveTo((i+16)*32,0);g.lineTo(i*32,512)}g.stroke()
-})})
+// Keep fractional wire coverage in mipmaps so distant panels stay see-through.
+const meshScreen=map=>mat({side:T.DoubleSide,map,transparent:true,depthWrite:false,forceSinglePass:true})
+const wireMat=meshScreen(texture(1024,640,(g,w,h)=>{
+ g.strokeStyle='#ffffff';g.lineWidth=2.7
+ for(let i=-1;i<=16;i++)for(let j=-1;j<=10;j++){
+  const u=i*64,v=j*64
+  g.beginPath();g.moveTo(u,v+32);g.lineTo(u+29,v+2);g.lineTo(u+35,v+2)
+  g.lineTo(u+64,v+32);g.lineTo(u+35,v+62);g.lineTo(u+29,v+62)
+  g.closePath();g.stroke()
+ }
+}))
 function courtFence(x,z,n,dx,dz){
  let w=Math.hypot(dx,dz),a=atan2(-dz,dx)
  for(let j=0;j<=n;j++){
@@ -2844,6 +3006,19 @@ for(let t of [-1,1])for(let i=-60;i<=60;i+=5){
  if(abs(z+132)>5&&abs(z+84)>5)trees.push([-204+t*65,z,7.2,0])
  if(abs(i)>4&&!(i>6&&i<26))trees.push([-204+i,-99+t*83,8,0])
 }
+// Tiered west sideline, with the west entrances kept at court level.
+area='篮球场 · 西侧台阶'
+const westSteps={edge:-264.38,tread:.59,rise:.18,count:4,runs:[[-177.6,-134.6],[-129,-86.6],[-81,-51.2]]}
+for(const [start,end] of westSteps.runs){
+ const {edge,count,tread,rise}=westSteps
+ for(let i=0;i<count;i++){
+  const x=edge-(i+.5)*tread,top=.05+(i+1)*rise,z=(start+end)/2,d=end-start-i*.8
+  B(x,top/2,z,tread,top,d,0x9d978b)
+  B(x,top-.024,z,tread+.012,.048,d,0xd4cec0)
+  B(x+tread/2-.06,top+.002,z,.028,.004,d,0x756f65)
+  for(let k=start+3;k<end-1.3;k+=3)B(x,top+.002,k,tread,.004,.014,0x938f86)
+ }
+}
 // 东侧偏北的门洞。上方固定网，门扇在各自的铰链轴上转动。
 const courtDoors=[],pitchDoors=[],gateTie=new T.Group()
 let pitchDoorManual=0,pitchDoorOpen=0
@@ -2854,7 +3029,7 @@ let pitchDoorManual=0,pitchDoorOpen=0
   const a=tau*i/72,r=1+.044*sin(9*a)+.028*cos(17*a)+.035*sin(23*a)
   return [.683+.171*cos(a)*r,.5+.438*sin(a)*r]
  }
- const mesh=(cols,rows,torn=false)=>mat({side:T.DoubleSide,alphaTest:.21,map:texture(cols*28,rows*28,(g,w,h)=>{
+ const mesh=(cols,rows,torn=false)=>meshScreen(texture(cols*28,rows*28,(g,w,h)=>{
   g.strokeStyle='#fff';g.lineWidth=1.52
   for(let j=0;j<=rows;j++)for(let i=0;i<=cols;i++){
    const a=i*28+2*sin(i*3+j*.85),b=j*28+1.75*sin(i*1.23+j*4)
@@ -2866,7 +3041,7 @@ let pitchDoorManual=0,pitchDoorOpen=0
    for(let i=0;i<72;i++){const [u,v]=tornEdge(i);g.lineTo(w*u,h*v)}
    g.closePath();g.fill()
   }
- })})
+ }))
  for(const s of [-1,1])line([x,.05,z+s*2.15],[x,4.19,z+s*2.15],.053,steel)
  for(const h of [2.24,4.16])line([x,h,z-2.16],[x,h,z+2.16],.038,steel)
  panel(x,3.2,z,4.3,1.92,steel,-pi/2,mesh(36,17))
@@ -3426,8 +3601,18 @@ for(let i=0;i<11;i++)for(let j=0;j<3;j++){let x=68+R(-33,33),z=[-66,-116,-162][j
 for(let s of [-1,1]){
  for(let i=0;i<8;i++){
  let z=-21-i*16.5
- if(i!==2&&i!==5)hedge(s*21.24,z,1.28,11,.8)
- for(let k=0;k<6;k++)plant(s*20.92,z+k*1.75-4.38,R(.47,.92),pick([0x435927,0x808635,0x54332f]))
+ const opening=s<0?[-35.38,-84.38,-133.38].find(c=>abs(c-z)<5.5):null
+ if(i!==2&&i!==5){
+  if(opening){
+   const start=z-5.5,end=opening-1.8
+   hedge(s*21.24,(start+end)/2,1.28,end-start,.8)
+   ground(-20.58,opening,3.72,2.65,0xbfa58c,.078,paving)
+  }else hedge(s*21.24,z,1.28,11,.8)
+ }
+ for(let k=0;k<6;k++){
+  let v=z+k*1.75-4.38,r=R(.47,.92),c=pick([0x435927,0x808635,0x54332f])
+  if(!opening||v<opening-1.8-r)plant(s*20.92,v,r,c)
+ }
  }
  for(let i=0;i<33;i++){
  let z=-231-i*5.85;if(abs(z+247)<7||abs(z+410)<7)continue
@@ -3622,7 +3807,7 @@ const bedRoadOutline=[];const timeBeds=[-92,-71.5,-50.4]
  const edge=bedRoadOutline
  for(let i=18;i>=-15;i--)edge.push([cx+23*cos(i*tau/80),cz+23*sin(i*tau/80)])
  edge.push([-122,-230],[-118,-227],[-108,-220],[-99,-218.5],[-56,-218.5],[-55,-216.5],[-54,-215.4],[-52,-214.9],[-32,-214.9])
- for(let i=-4;i<=5;i++)edge.push([-29*cos(i*tau/80),tz+29*sin(i*tau/80)])
+ for(let i=-4;i<=5;i++)edge.push([-hallPlaza*cos(i*tau/80),tz+hallPlaza*sin(i*tau/80)])
  edge.push([-28.7,-193.3],[-30.4,-192.5],[-31.5,-191.4],[-32,-190],[-31.9,-188.5],[-31.4,-187],[-41,-192],[-96,-192],[-102,-191],[-108,-187],[-113,-182],[-120,-179.6],[-128.4,-176.6])
  const shape=new T.Shape(edge.map(([x,z])=>new T.Vector2(x,-z)))
  put(new T.ShapeGeometry(shape),asphalt,0x54585a,0,.123,0,1,1,1,0,-pi/2)
@@ -3651,9 +3836,10 @@ const bedRoadOutline=[];const timeBeds=[-92,-71.5,-50.4]
 const grovePathZ=x=>-178-(x+26)*14/83,links=[-42,-54,-67,-80,-96]
 // End below the raised kerbs. The road ribbons clip each crossing to their curved edges.
 path([[-30,grovePathZ(-30)],[-109,-164]],2.4,0xb87e60,.089,paving)
-for(let x of links)path([[x,grovePathZ(x)],[x,-191]],1.15,0xdaceb2,.081,paving)
+const groveWalk=-153.5
+for(let x of links)path([[x,groveWalk],[x,-191]],1.15,0xdaceb2,.081,paving)
 function onNewPath(x,z){
- return (x>-111&&x<-24&&(abs(z-grovePathZ(x))<1.8||z<grovePathZ(x)&&z>-193&&links.some(u=>abs(x-u)<1.15)))||
+ return (x>-111&&x<-24&&(abs(z-grovePathZ(x))<1.8||z<groveWalk+.5&&z>-193&&links.some(u=>abs(x-u)<1.15)))||
   (abs(x+38)<2.6&&(abs(z+67.5)<17.5||abs(z+116.5)<17.5))||
   (abs(x-34.2)<2.6&&z>-84&&z<-50)||abs(x+268.65)<1.15
 }
@@ -3704,6 +3890,7 @@ for(let [index,poly] of forestPlots.entries()){
   if(forestOccupied.some(([u,v])=>(x-u)**2+(z-v)**2<.85))continue
   let c=pick([0x385531,0x62813f,0x516536,0x709043]),h=R(.22,.58)
   if((x>16&&x<75&&abs(z+155)<6.4)||(abs(x-70)<5.1&&z<-155))continue
+  if(Math.hypot(x,z-tz)<hallPlaza+1.53*h)continue
   if(index===0&&(x< -84||onNewPath(x,z)))continue;  E(x,h*.54,z,h*1.53,h*.87,h*1.41,c,ball,grass)
  }
 }
@@ -3892,10 +4079,14 @@ for(let i=trees.length-1;i>=0;i--){
  const [x,z]=trees[i]
  if(x>-142&&x<-133&&abs(z+131.8)<2.55)trees.splice(i,1)
 }
+function clearEntrance(x,z){
+ return (x>-53&&x< -23&&z< -214.9&&z> -244)||(x>19&&x<41&&z< -156&&z> -180)
+}
+for(let i=trees.length-1;i>=0;i--)if(clearEntrance(...trees[i]))trees.splice(i,1)
 for(let tree of trees){
  let [x,z,h,t,inForest]=tree
  // 行道树根部留出方形土面，四边窄石压边。
- if(!inForest&&onRoad(x,z,2.16)&&!onRoad(x,z,.56)&&hill(x,z)<.02){
+ if(!inForest&&!onNewPath(x,z)&&onRoad(x,z,2.16)&&!onRoad(x,z,.56)&&hill(x,z)<.02){
   ground(x,z,1.02,1.02,0x604734,.096,grass)
   for(const side of [-1,1]){
    B(x+side*.52,.107,z,.075,.05,1.115,0xa08a73)
@@ -3935,14 +4126,17 @@ for(let tree of trees){
   h=tree[2]=min(h,4.85+.055*gap*gap)
   spread=min(spread,.88)
  }
- if(Math.hypot(x-26.24,z+4.45)<3.5||onNewPath(x,z))continue
+ if(clearEntrance(x,z)||Math.hypot(x-26.24,z+4.45)<3.5||onNewPath(x,z))continue
  if(tree[5]===4)h=tree[2]=15
  // Maintain the approach sightlines without changing trunk positions.
  if(x>eastX-6&&x<eastX+5&&z>eastZ+3&&z<eastZ+19)h=tree[2]=min(h,3.7)
  if(x>50&&x<68&&z>-254&&z<-222)h=tree[2]=min(h,x<65?7:5.5)
  const r=h*(avenue?.016+.007*jitter():.018),bark=pick([0x4d4138,0x493a2e,0x493e35,0x53493c])
- const col=autumn?pick([0xb59230,0xbe8332,0x9c9c3c,0xb7a648]):pine?0x325a3a:pick([0x507639,0x668438,0x456a34,0x70943d,0x385e31,0x7c983f,0x628035])
- const w=spread*h*(tree[5]===2?.573:pine?.209:avenue?.426:wild?.342:.359)
+ if(!pine&&(t===1||plot||tree[5]===4||avenue&&sin(x+z)>.15)&&foot<.1)leafSources.push([x,z,h])
+ const col=(autumn||plot&&!pine&&abs(z-grovePathZ(x))<5)?pick([0xffce31,0xf1a921,0xe4b42c,0xf6d644]):pine?0x325a3a:pick([0x507639,0x668438,0x456a34,0x70943d,0x385e31,0x7c983f,0x628035])
+ const crownWidth=spread*h*(tree[5]===2?.573:pine?.209:avenue?.426:wild?.342:.359)
+ // Keep a break in the canopy above each cross-path.
+ const w=x> -106&&x< -35&&z> -191&&z<groveWalk?min(crownWidth,max(1.05,(min(...links.map(u=>abs(u-x)))-.58)*.84)):crownWidth
  if(tree[5]===2){
   let s=x<-139?1:-1
   for(let a of [-1,1]){
