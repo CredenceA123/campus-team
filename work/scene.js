@@ -2341,7 +2341,7 @@ function outline(x,z,w,d,y=.086,c=white){for(let s of [-1,1]){ground(x+s*w/2,z,.
  const meter=1/siteScale
  function parapet(a,b,top=0,trim=0){
   const [x,z]=a,[u,v]=b,L=Math.hypot(u-x,v-z),A=atan2(z-v,u-x),X=(u+x)/2,Z=(z+v)/2
-  B(X,(deck+top+meter)/2,Z,L+.026,top+meter-deck,.235,0xdddcd5,A)
+  B(X,(deck+top+meter)/2,Z,L+.026,top+meter-deck,.18,0xdddcd5,A)
   B(X,top+meter-.033,Z,L+.027,.066,.284,0xf2eee4,A)
   block(X,Z,L+.024,.26,A)
   const n=Math.ceil((L-trim)/2.88),k=1-trim/L
@@ -2463,10 +2463,10 @@ function outline(x,z,w,d,y=.086,c=white){for(let s of [-1,1]){ground(x+s*w/2,z,.
  const arc=42.18,turfRadius=36.5,edge=turfRadius+8*1.22
  // Red run-off follows the seats, with a rectangular cut-out for each gate landing.
  for(const {s,t} of fieldExits){
-  const points=[[0,0],[47.69,0],[47.69,straightEnd],[stairFoot+.02,straightEnd],[stairFoot+.02,turnZ+.02],[gateInner,turnZ+.02]]
+  const points=[[0,0],[47.65,0],[47.65,straightEnd],[stairFoot+.02,straightEnd],[stairFoot+.02,turnZ+.02],[gateInner,turnZ+.02]]
   for(let j=24;j>=0;j--){
    const a=arcEnd*j/24
-   points.push([47.7*sin(a),arc+47.7*cos(a)])
+   points.push([47.65*sin(a),arc+47.65*cos(a)])
   }
   const apron=new T.Shape(points.map(([u,v])=>new T.Vector2(s*u,-t*v)))
   put(new T.ShapeGeometry(apron).rotateX(-pi/2),grass,0x9e4744,fx,deck+.005,fz,1,1,1)
@@ -2612,7 +2612,7 @@ function outline(x,z,w,d,y=.086,c=white){for(let s of [-1,1]){ground(x+s*w/2,z,.
     seat(...pt(r0+tread/2,b,deck+h),b,i+5*j+id)
    }
    for(let t of [-1,1])for(let v=0;v<2;v++)
-    put(wedge(r0+v*tread/2,r0+(v+1)*tread/2,h-((h-tier(j-1))/2)*(1-v),-.007,.007,2),basic,0xe5e2dc,fx,deck,z,1,1,1,a+t*(half+.007))
+    put(wedge(r0+v*tread/2,r0+(v+1)*tread/2,h-((h-tier(j-1))/2)*(1-v),-.0065,.0065,2),basic,0xe5e2dc,fx,deck,z,1,1,1,a+t*(half+.007))
   }
   sportsFloors.push((X,Z)=>{
    let u=Math.hypot(X-fx,Z-z)-47.66
@@ -2624,7 +2624,7 @@ function outline(x,z,w,d,y=.086,c=white){for(let s of [-1,1]){ground(x+s*w/2,z,.
  // Finish the curve with a short fan of seats parallel to the gate return.
  for(const {s,t} of fieldExits){
   for(let j=0;j<3;j++)bank(t,s,j*arcEnd/3,(j+1)*arcEnd/3,j)
-  const start=r=>[r*sin(arcEnd),42.18+r*cos(arcEnd)]
+  const start=r=>[r*sin(arcEnd+.001),42.18+r*cos(arcEnd+.001)]
   const stop=r=>[gateInner-.08,gateZ+r-51.5]
   for(let j=0;j<rows;j++){
    const r=47.66+tread*j,h=tier(j)
@@ -2652,14 +2652,14 @@ function outline(x,z,w,d,y=.086,c=white){for(let s of [-1,1]){ground(x+s*w/2,z,.
     const x=fx+s*(47.66+(j+.5)*tread),h=tier(j)
     B(x,deck+h/2,z,tread,h,span,j%2?terrace:0xd3d4cc)
     if(j===0){
-     B(fx+s*47.66,deck+.18,z,.036,.36,span,0xb58551)
-     B(fx+s*47.66,deck+.405,z,.056,.09,span,0x83a9ba)
+     B(fx+s*(47.66-.018),deck+.185,z,.036,.35,span-.02,0xb58551)
+     B(fx+s*(47.66-.028),deck+.405,z,.056,.09,span-.02,0x83a9ba)
     }
     const n=Math.floor(span/.545)
     for(let k=0;k<n;k++)seat(x,deck+h,z+span*((k+.5)/n-.5),s*pi/2,k+j*3)
     for(let edge of [-1,1])for(let v of [0,1]){
      const rise=h-(1-v)*(h-tier(j-1))/2
-     B(x+s*(v-.5)*tread/2,deck+rise/2,z+edge*(length-.72)/2,tread/2,rise,.72,0xe3e0db)
+     B(x+s*(v-.5)*tread/2,deck+rise/2,z+edge*(length-.72)/2,tread/2,rise,.71,0xe3e0db)
     }
    }
    sportsFloors.push((X,Z)=>{
@@ -2667,7 +2667,7 @@ function outline(x,z,w,d,y=.086,c=white){for(let s of [-1,1]){ground(x+s*w/2,z,.
     if(u>=0&&u<3.84&&v<=length/2)return terraceY(u,v>span/2)
    })
   }
-  section([[0,0],[s*3.84,0],[s*3.84,.49-deck],[0,firstRise]],.22,fx+s*47.66,deck,fz+t*straightEnd)
+  section([[0,0],[s*3.84,0],[s*3.84,.49-deck],[0,firstRise]],.22,fx+s*47.66,deck,fz+t*(straightEnd+.11))
  }
  area='田径场 · 西看台'
  block(fx-53.44,fz,4.08,18.48)
@@ -2685,16 +2685,16 @@ function outline(x,z,w,d,y=.086,c=white){for(let s of [-1,1]){ground(x+s*w/2,z,.
     seat(x,h,fz+t*offset,-pi/2,k+j)
    }
   }
-  B(fx-51.55,deck/2,z,.18,-deck,len,terrace)
-  B(fx-58.02,1.415,z,.25,2.83,len+.22,white)
+  B(fx-51.55,deck/2-.005,z,.18,-deck-.01,len-.02,terrace)
+  B(fx-58.04,1.415,z,.25,2.83,len+.22,white)
   for(const end of [upperStart,upperEnd]){
-   if(end===upperStart){section([[0,0],[-4.05,0],[-4.05,1.94],[0,.34]],.22,fx-51.5,0,fz+t*end);continue}
-   section([[0,0],[-6.52,0],[-6.52,2.83],[0,.34]],.22,fx-51.5,0,fz+t*end)
-   rod([fx-51.5,.34,fz+t*end],[fx-58.02,2.83,fz+t*end],.045,post)
+   if(end===upperStart){section([[0,0],[-4.05,0],[-4.05,1.94],[0,.34]],.22,fx-51.5,0,fz+t*(end-.115));continue}
+   section([[0,0],[-6.52,0],[-6.52,2.83],[0,.34]],.22,fx-51.5,0,fz+t*(end+.115))
+   rod([fx-51.5,.34,fz+t*(end+.115)],[fx-58.04,2.83,fz+t*(end+.115)],.045,post)
   }
-  block(fx-58.02,z,.25,len+.22)
-  block(fx-53.525,fz+t*upperStart,4.05,.22)
-  block(fx-54.76,fz+t*upperEnd,6.52,.22)
+  block(fx-58.04,z,.25,len+.22)
+  block(fx-53.525,fz+t*(upperStart-.115),4.05,.22)
+  block(fx-54.76,fz+t*(upperEnd+.115),6.52,.22)
   sportsFloors.push((X,Z)=>{
    const u=fx-X-51.5
    if(u>=0&&u<6.4&&abs(Z-z)<=len/2)return .004+upperRise*(1+Math.floor(u/.64))
