@@ -828,7 +828,10 @@ for(let s of [-1,1]){
  let x=t<0?83:93,z=(t<0?-58:-49)+j*2.81
  ground(x,z,6.3,.088,white,.043)
  if(j===10||j%3===2||(t>0&&z< -39))continue
- B(x,.63,z+1.37,4.45,1.08,1.94,pick([white,ink,grey,white,0x536371]))
+ // Keep the paint draw so clearing the shed approach leaves other seeded scenery unchanged.
+ const paint=pick([white,ink,grey,white,0x536371])
+ if(t>0)continue
+ B(x,.63,z+1.37,4.45,1.08,1.94,paint)
  B(x,1.24,z+1.37,2.9,.49,1.84,0x33424a,0,pane);B(x,1.53,z+1.37,2.52,.13,1.73,white)
  for(let u of [-1,1]){
   B(x+u*2.234,.55,z+1.37,.08,.13,1.86,0x37434b)
@@ -1026,28 +1029,28 @@ for(let s of [-1,1]){
    panel(x,y,wall+.128,w,h,0xffffff,0,mat({map}))
   }
   // Paired glass doors to the left of the directory, viewed from the courtyard.
-  const dx=-33.37
-  B(dx,2.025,wall+.104,2.56,3.05,.08,0x172833)
+  const doorWidth=5.12, dx=-34.65+doorWidth/2, span=(doorWidth-.06)/2
+  B(dx,2.025,wall+.104,doorWidth,3.05,.08,0x172833)
   for(let side of [-1,1]){
-   const leaf=dx+side*.625
-   B(leaf,1.79,wall+.154,1.198,2.42,.035,0x355569,0,pane)
-   B(leaf,3.28,wall+.154,1.198,.48,.035,0x527084,0,pane)
-   B(leaf,.624,wall+.183,1.198,.137,.027,0x77838a)
+   const leaf=dx+side*span/2
+   B(leaf,1.79,wall+.154,span-.052,2.42,.035,0x355569,0,pane)
+   B(leaf,3.28,wall+.154,span-.052,.48,.035,0x527084,0,pane)
+   B(leaf,.624,wall+.183,span-.052,.137,.027,0x77838a)
    const handle=dx+side*.086
    B(handle,1.63,wall+.262,.032,.67,.035,0xe1e1d8)
    for(let y of [1.35,1.91])B(handle,y,wall+.216,.032,.035,.09,0x859198)
   }
-  for(let x of [dx-1.25,dx,dx+1.25])B(x,2.025,wall+.17,.06,3.05,.06,0xadb6b9)
-  for(let y of [.533,3.01,3.52])B(dx,y,wall+.172,2.56,.066,.062,0xaeb9bd)
-  notice(-28.2,2.02,4.34,1.48,board)
-  notice(-30.76,2.02,.63,1.48,texture(256,576,(g,w,h)=>{
+  for(let x of [dx-span,dx,dx+span])B(x,2.025,wall+.17,.06,3.05,.06,0xadb6b9)
+  for(let y of [.533,3.01,3.52])B(dx,y,wall+.172,doorWidth,.066,.062,0xaeb9bd)
+  notice(-25.91,2.02,4.34,1.48,board)
+  notice(-28.47,2.02,.63,1.48,texture(256,576,(g,w,h)=>{
    g.fillStyle='#bb311c';g.fillRect(0,0,w,h);g.fillStyle='#ffdd93';g.font='bold 30px sans-serif';g.fillText('楼层索引',23,54)
    for(let i=0;i<5;i++){
     g.fillStyle='#421f1c';g.font='bold 38px Arial';g.fillText((5-i)+'F',15,154+i*94)
     for(let k=0;k<3;k++){g.fillStyle='#e9b45e';g.fillRect(85+51*k,121+i*94,43,46)}
    }
   }))
-  sign('禁止吸烟',-31.57,1.88,wall+.11,.44,.231,'#922013',0,false,'#fff1ca')
+  sign('禁止吸烟',-29.15,1.88,wall+.11,.44,.231,'#922013',0,false,'#fff1ca')
   B(-27.92,.618,wall+.55,1.52,.26,.94,0x726958)
   B(-27.92,.77,wall+.55,1.59,.065,1.02,0xb1a490)
   B(-30.25,.25,z+10.44,12,.49,3.12,0x706c66)
