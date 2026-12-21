@@ -229,11 +229,13 @@ function agedFinish(g,c,w,h,d){
  if(g.type==='TorusGeometry'&&c===red)return oldSteel
  return basic
 }
+let deskTransform=null
 function put(g,m,c,x,y,z,w,h,d,a=0,b=0,k=0){
  if(m===basic)m=base===room&&area.startsWith("教室")?classPaint:agedFinish(g,c,w,h,d)
  obj.position.set(x,y,z);obj.scale.set(w,h,d)
  if(a?.isQuaternion)obj.quaternion.copy(a);else obj.rotation.set(b,a,k,'YXZ')
  obj.updateMatrix()
+ if(deskTransform)obj.matrix.premultiply(deskTransform)
  let key=[area,g.id,m.id].join('/'),q=batches.get(key)
  if(!q)batches.set(key,q={area,base,g,m,inst:[]})
  q.inst.push([obj.matrix.clone(),C(c)])
@@ -1597,6 +1599,40 @@ function jxPhoto(data){
 
  return mat({map:tex})
 }
+// 647班实物的局部纹理坐标，按照片左上角归一化
+function artifact(m,x,y,z,w,h,a,uv,flat=false,ribs=0,mask=0){
+ const g=new T.PlaneGeometry(w,h,80,16),{position:p,uv:t}=g.attributes
+ for(let i=0;i<t.count;i++){
+  const u=t.getX(i),v=1-t.getY(i)
+  t.setXY(i,(1-v)*(uv[0]+u*(uv[2]-uv[0]))+v*(uv[4]+u*(uv[6]-uv[4])),1-uv[1]-v*(uv[3]-uv[1]))
+  if(ribs)p.setZ(i,.018*cos(u*tau*ribs))
+ }
+ if(mask){
+  m=m.clone()
+  m.customProgramCacheKey=()=> '647mask'+mask
+  m.onBeforeCompile=shader=>{
+   const test=mask===1?'abs(local647.x)+abs(local647.y)>1.0':'dot(local647,local647)>1.0'
+   shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
+   vec2 local647=(vMapUv-vec2(${(uv[0]+uv[2])/2},${1-(uv[1]+uv[3])/2}))/vec2(${(uv[2]-uv[0])/2},${(uv[3]-uv[1])/2});
+   if(${test})discard;`)
+  }
+ }
+ g.computeVertexNormals()
+ put(g,m,0xffffff,x,y,z,1,1,1,a,flat?-pi/2:0)
+}
+function crop647(l,t,r,b){return [l,t,r,b,l,t,r,b]}
+// 校园围栏内侧的彩钢画板
+{
+ const x=-269.73,z=-15
+ B(x,1.48,z,.11,2.48,1.88,0x178fc2)
+ artifact(jxPhoto('ATLAS_ref4e61'),x+.077,1.48,z,1.87,2.47,pi/2,crop647(.005,.15,.994,.743),false,10)
+ B(x,.15,z,.36,.3,2.04,0x99958b)
+ B(x,2.77,z,.54,.084,2.02,0xbfbfb4)
+ for(let k=-1;k<=1;k++)B(x+.12,2.721,z+k*.81,.33,.045,.031,0x776f68)
+ block(x,z,.35,1.91,0)
+}
+
+
 for(let i=0;i<40;i++){let a=i*tau/40;block(drum*sin(a),tz+drum*cos(a),4.2,4,a)}
 for(let y of [2.6,5.9,9.4,11.86])Y(0,y,tz,hallRadius+.024,.185,0xd2d2ce,cyl64)
 
@@ -2913,6 +2949,17 @@ function outline(x,z,w,d,y=.086,c=white){for(let s of [-1,1]){ground(x+s*w/2,z,.
   const inkMat=new T.MeshBasicMaterial({map:decal,side:T.DoubleSide,transparent:true,depthWrite:false,alphaTest:.025})
   panel(fx-55.54,3.79,fz+(i-4.5)*1.531,1.45,2.16,0xffffff,-pi/2,inkMat)
  }
+ // 主席台后侧最后两格留言玻璃
+ const messages=jxPhoto('ATLAS_ref1700')
+ messages.transparent=true;messages.depthWrite=false;messages.side=T.DoubleSide
+ messages.onBeforeCompile=shader=>{
+  shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
+  vec3 rgb=diffuseColor.rgb;
+  float shade647=dot(rgb,vec3(.299,.587,.114));
+  diffuseColor.a*=0.94*(1.-smoothstep(.025,.18,shade647));`)
+ }
+ artifact(messages,fx-55.54,3.79,fz+5*1.531,3.008,1.43,-pi/2,crop647(.03,.015,.98,.94))
+
  const topRow=upperRise*10
  B(fx-56.81,topRow/2,fz,2.67,topRow,2*upperStart,0xe8e6df)
  B(fx-58.02,2.69,fz,.25,.28,2*upperStart,white)
@@ -4425,7 +4472,30 @@ const occlusion=texture(2048,2048,(g,w,h)=>{
 })
 occlusion.flipY=false;occlusion.colorSpace=T.NoColorSpace;occlusion.wrapS=occlusion.wrapT=T.ClampToEdgeWrapping
 // 三处独立室内参考空间，仅约束内部尺寸，不绑定楼层和校园建筑坐标。
-const rearExtension=5.5,rearDoor=9.06,chipCount=18
+const roomFans=[]
+function rotatingBlades(x,y,z,wallFan,speed){
+ const rotor=new T.Group()
+ rotor.position.set(x,y,z)
+ const finish=mat({color:wallFan?0x555653:0x9ea8b6})
+ for(let i=0;i<3;i++){
+  const a=tau*i/3
+  const blade=new T.Mesh(cube,finish)
+  if(wallFan){
+   blade.scale.set(.021,.194,.08)
+   blade.position.set(0,.124*cos(a),.124*sin(a))
+   blade.rotation.x=a
+  }else{
+   blade.scale.set(.684,.018,.109)
+   blade.position.set(.448*cos(a),0,-.448*sin(a))
+   blade.rotation.set(.115,a,0,'YXZ')
+  }
+  rotor.add(blade)
+ }
+ room.add(rotor)
+ roomFans.push({rotor,axis:wallFan?'x':'y',speed})
+}
+const spacing647=1.3, rowGrowth=7*.876*(spacing647-1), extra647=rowGrowth-1
+const rearExtension=5.5+extra647,rearDoor=9.06+extra647,chipCount=18
 const classRows=[7,8,7],classDesks=[],classAC=[-.27,2.65]
 const classPaint=surface(`
  vec3 face=abs(inverseTransformDirection(normal,viewMatrix));
@@ -4447,7 +4517,37 @@ const honeyWood=surface(`
  vec3 view=normalize(cameraPosition/${siteScale}-wp);
  outgoingLight+=vec3(.095,.077,.046)*pow(max(0.,dot(view,normalize(vec3(1.,.61,.14)))),8.)*face.y;
 `)
-function interiorHit(x,z,camera=false){
+const rostrum={left:-3.79,right:3.93,back:-4.85,front:-2.81,top:.152,entry:1.36}
+const lectern={x:-2.54,z:-3.23,w:1.7,d:.71}
+function classroomFloor(x,z){
+ const r=rostrum
+ if(x>r.right-r.entry)return .012
+ return x>=r.left&&x<=r.right&&z>=r.back&&z<=r.front?r.top+.007:.012
+}
+const glassTarget=new T.WebGLCubeRenderTarget(safeMode?64:256,{generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter})
+const windowGlass=new T.MeshPhongMaterial({color:0xcbe6ea,transparent:true,opacity:.145,depthWrite:false,side:T.DoubleSide,envMap:glassTarget.texture,combine:T.MixOperation,reflectivity:.58,shininess:90})
+windowGlass.onBeforeCompile=shader=>{
+ shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
+ diffuseColor.a += .39*pow(1.-abs(dot(normal,normalize(vViewPosition))),3.);
+ #include <opaque_fragment>`)
+}
+let glassReady=false
+function captureClassroom(){
+ if(glassReady||!room.visible||abs(actor.position.x)>9)return
+ const probe=new T.CubeCamera(.08,55,glassTarget)
+ probe.position.set(0,2.16,2.7).multiplyScalar(siteScale)
+ const visible=actor.visible
+ actor.visible=false;windowGlass.visible=false
+ try{probe.update(render,scene);glassReady=true}
+ finally{actor.visible=visible;windowGlass.visible=true}
+}
+const classroomDoors=[]
+function doorHit(d,x,z,r,a=d.pivot.rotation.y){
+ const dx=x-4.01,dz=z-d.z
+ const u=dx*cos(a)-dz*sin(a),v=dx*sin(a)+dz*cos(a)
+ return Math.hypot(u-clamp(u,-1.24,0),v)<r+.055
+}
+function interiorHit(x,z,camera=false,eyeY=null){
   const pad=(camera?.135:.306)*humanScale
   function rect(cx,cz,w,d){return abs(cx-x)<w*.5+pad&&abs(cz-z)<d*.5+pad}
   if(x < -10){
@@ -4466,10 +4566,16 @@ function interiorHit(x,z,camera=false){
   if(x < -3.72+pad||x>7.14-pad||z< -6.28+pad||z>(x<4?4.79+rearExtension:6.28+rearDoor-3.45)-pad)return true
   if(x<4.12+pad&&(z< -4.79+pad||z>4.79+rearExtension-pad))return true
   if(abs(x-4.02)<.142+pad&&min(abs(z+3.45),abs(z-rearDoor))>.65-pad)return true
-  for(const s of [-1,1])if(rect(4.66,s<0?-4.083:rearDoor+.633,1.31,.104))return true
-  if(rect(4.29,2.15,.39,.61))return true
-  if(rect(-2.92,3.84,1.02,.46)||rect(0,4.62+rearExtension,6.18,.52)||rect(3.681,7.91,.39,.87)||rect(0,-3.87,1.71,.71))return true
-  for(const [x,z,inverted] of classDesks)if(rect(x,z+(inverted?0:.207),.59,inverted?.45:.927))return true
+  for(const d of classroomDoors)if(doorHit(d,x,z,pad))return true
+  if(camera&&eyeY>1.55)return false
+
+  if(rect(2.86,10.02+extra647,.516,.404)||rect(-2.92,3.84+rowGrowth,1.02,.46)||rect(-.65,4.62+rearExtension,6.18,.52)||rect(3.681,7.91+extra647,.39,.87)||rect(lectern.x,lectern.z,lectern.w,lectern.d))return true
+  const radius=camera?pad:.17
+  for(const [cx,cz,inverted,sx,sz,c,s] of classDesks){
+   if(abs(cx-x)>.55||abs(cz-z)>.95)continue
+   if(Math.hypot(max(0,abs((cx-x)*c-(cz-z)*s)-.29),max(0,abs((cx-x)*s+(cz-z)*c)-.22))<radius)return true
+   if(!inverted&&Math.hypot(x-sx,z-sz)<radius+.147)return true
+  }
   return false
 }
 ;(()=>{
@@ -4477,15 +4583,37 @@ function interiorHit(x,z,camera=false){
  const wall=0xf1ebdf,pale=0xf6f5e9,metal=0x929999,edge=0x707d7b,wood=0xe3bb7a,oak=0xa45d32,board=0x193d39,strip=0x83352c,
   canvas=(w,h,fn)=>new T.MeshBasicMaterial({map:texture(w,h,fn)}),
   print=(x,y,z,w,h,m,a=0)=>panel(x,y,z,w,h,0xffffff,a,m)
- const tile=mat({map:texture(512,512,(g,w,h)=>{
-   g.fillStyle='#dbd1b9';g.fillRect(0,0,w,h);g.strokeStyle='#9c9283';g.lineWidth=2
-   for(let j=0;j<12;j++)for(let k=-1;k<7;k++)g.strokeRect((k+.5*(j%2))*w/6,j*h/12,w/6,h/12)
- })})
+ const newDoor=jxPhoto('ATLAS_refb141'),oldDoor=jxPhoto('ATLAS_ref23a0')
+ // 304门左侧的横砖与竖砖。各砖以独立UV拼接，避免拉宽长墙。
+ const tile=newDoor.clone()
+ tile.color.setRGB(1.27,1.21,1.12)
  function tiled(x,z0,z1){
-   const count=Math.ceil((z1-z0)/1.48),step=(z1-z0)/count
-   for(let j=0;j<count;j++)panel(x,.655,z0+(j+.5)*step,step,1.294,white,x>6?-pi/2:pi/2,tile)
-   B(x,1.32,(z1+z0)/2,.037,.044,z1-z0,0xbfae92)
-   B(x,.061,(z1+z0)/2,.047,.11,z1-z0,0x776858)
+  const face=x>6?-1:1,baseX=x+face*.004
+  const vertices=[],uv=[],idx=[]
+  function row(y,h,w,offset,vertical){
+   for(let u=z0-offset,k=0;u<z1;u+=w,k++){
+    const l=max(z0,u),r=min(z1,u+w),n=vertices.length/3
+    if(r-l<.001)continue
+    const t=vertical?.469:.526+.001*sin(k*3+y)
+    const b=t+(vertical?.044:.009)
+    const a=vertical?.014:.012,d=vertical?.026:.049
+    const u0=a+d*(l-u)/w,u1=a+d*(r-u)/w
+    vertices.push(baseX,y,l,baseX,y+h-.002,l,baseX,y+h-.002,r-.002,baseX,y,r-.002)
+    uv.push(u0,1-b,u0,1-t,u1,1-t,u1,1-b)
+    idx.push(n,n+1,n+2,n,n+2,n+3)
+   }
+  }
+  B(x, .99,(z0+z1)/2,.005,1.8,z1-z0,0x846f5a,0,classPaint)
+  row(.09,.22,.078,0,true)
+  for(let i=0;i<17;i++)row(.31+i*.08,.08,.24,i%2*.12,false)
+  row(1.67,.22,.078,0,true)
+  const g=new T.BufferGeometry()
+  g.setAttribute('position',new T.Float32BufferAttribute(vertices,3))
+  g.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
+  g.setIndex(idx);g.computeVertexNormals()
+  tile.side=T.DoubleSide
+  put(g,tile,0xffffff,0,0,0,1,1,1)
+  B(x,.048,(z1+z0)/2,.047,.096,z1-z0,0x493c34)
  }
  function barlight(x,z,y=3.18){
    for(let u of [-1,1])Y(x+u*.512,(y+3.64)*.5,z,.008,3.64-y,ink)
@@ -4494,7 +4622,20 @@ function interiorHit(x,z,camera=false){
    for(let i=0;i<34;i++)B(x-.66+i*.04,y-.041,z,.004,.005,.226,metal)
    for(let s of [-1,1])B(x,y-.046,z+s*.034,1.341,.032,.043,0xfffce7,0,lit)
  }
+ function sashes(x,z,w,low,rail,high,count){
+  const span=w/count
+  for(let k=0;k<count;k++){
+   const u=z+span*(k+.5),xx=x+(k%2?.011:-.011)
+   for(const [a,b] of [[low,rail],[rail,high]])
+    put(plane,windowGlass,0xffffff,xx,(a+b)/2,u,span-.018,b-a-.018,1,pi/2)
+   const edge=u+(k%2?-1:1)*(span/2-.051)
+   B(xx,(low+rail)/2,edge,.037,.119,.019,0x535f61,0,classPaint)
+   B(xx,(low+rail)/2,u-span/2+.021,.022,rail-low,.008,0x505b5c,0,classPaint)
+  }
+  for(const h of [low,rail,high])B(x,h,z+w/2,.053,.014,w,0x748282,0,classPaint)
+ }
  function frame(x,z,step,y0,y1,count){
+   sashes(x,z,step,y0,y1-.62,y1,count)
    for(let i=0;i<=count;i++)B(x,(y0+y1)/2,z+step*i/count,.08,y1-y0,.047,0xd8dddb)
    for(const y of [y0,y1-.62,y1])B(x,y,z+step/2,.08,.052,step,0xe5e4dc)
  }
@@ -4513,18 +4654,31 @@ function interiorHit(x,z,camera=false){
  `)
  B(0,-.055,ext/2,8.26,.12,10.21+ext,0xd9d6cd,0,terrazzo)
  B(0,3.71,ext/2,8.3,.14,10.2+ext,pale)
- B(4.024,1.82,5.555,.178,3.64,5.61,wall)
- B(3.918,.527,5.555,.042,1.05,5.61,0xa5aaa7)
- B(3.906,.06,5.555,.057,.115,5.61,strip)
- B(-4.03,.477,7.72,.194,.954,5.56,metal)
- B(-4.03,3.39,7.72,.18,.58,5.56,pale)
- B(-3.975,.961,7.72,.343,.074,5.56,0xded4c2)
- for(const z of [4.9,7.65]){
-  frame(-4.026,z,2.75,.982,3.089,4)
-  B(-4.03,2,z+2.75,.211,2.26,.185,wall)
+ // 后门前的走廊窗与前窗同高。壁扇和挂钩留在实墙上。
+ const end647=rearDoor-.70,mid647=(2.75+end647)/2,len647=end647-2.75
+ B(4.024,1.049,mid647,.178,2.102,len647,wall)
+ B(3.918,.527,mid647,.042,1.05,len647,0xa5aaa7)
+ B(3.906,.06,mid647,.057,.115,len647,strip)
+ B(4.024,2.104,mid647,.178,.093,len647,0xb0b8b0)
+
+ for(const [a,b] of [[2.75,2.95],[4.43,4.75],[6.28,7.57],[end647-.27,end647]])
+  B(4.024,2.62,(a+b)/2,.178,.955,b-a,pale)
+ for(const [a,b] of [[2.95,4.43],[4.75,6.28],[7.57,end647-.27]]){
+  const w=b-a,z=(a+b)/2
+  for(let k=0;k<=2;k++)B(4.05,2.62,a+k*w/2,.064,.954,.038,metal)
+  B(4.05,2.98,z,.066,.038,w,metal)
+  sashes(4.066,a,w,2.15,2.98,3.093,2)
+ }
+ const bay=ext/3
+ B(-4.03,.477,4.97+ext/2,.194,.954,ext+.06,metal)
+ B(-4.03,3.39,4.97+ext/2,.18,.58,ext+.06,pale)
+ B(-3.975,.961,4.97+ext/2,.343,.074,ext+.06,0xded4c2)
+ for(const z of [4.9,4.9+bay,4.9+2*bay]){
+  frame(-4.026,z,bay,.982,3.089,4)
+  B(-4.03,2,z+bay,.211,2.26,.185,wall)
  }
  B(0,3.51,5.02,8.12,.25,.21,pale)
- for(const x of [-2,2])for(const z of [5.83,8.21])barlight(x,z,2.97)
+ for(const x of [-2,2])for(const z of [5.83,8.02,10.19])barlight(x,z,2.97)
  outside(-8.12,8,2.08)
  for(const s of [-1,1]){
    B(0,1.82,5*s+(s>0?ext:0),8.24,3.64,.16,wall)
@@ -4583,9 +4737,9 @@ function interiorHit(x,z,camera=false){
   B(j*2,1.71,4.77+ext,1.966,1.434,.039,board)
   if(j!==-1)B(j*2+.4,1.79,4.743+ext,.215,.308,.009,j?pale:0xffaca5)
  }
- B(0,.485,4.603+ext,6.18,.935,.49,0x26383a)
+ B(-.65,.485,4.603+ext,6.18,.935,.49,0x26383a)
  for(let i=0;i<9;i++)for(let j=0;j<3;j++){
-  const x=(i-4)*.678,y=.18+j*.295
+  const x=-.65+(i-4)*.678,y=.18+j*.295
   B(x,y,4.34+ext,.643,.265,.03,0x435250)
   for(let k=0;k<1+mix647()*4;k++)B(x+jitter(.18),y-.103+.034*k,4.31+ext,.32,.03,.048,colour())
   B(x,y+.09,4.28+ext,.072,.024,.02,enamel)
@@ -4616,9 +4770,29 @@ function interiorHit(x,z,camera=false){
  B(3.407,2.919,-4.775,.273,.263,.12,pale)
  E(3.322,2.836,-4.707,.013,.013,.008,0x49adff,ball,lit)
  for(let i=0;i<6;i++)for(let k=0;k<22;k++)B(3.45+i*.033+.024*sin(k*.28),2.32+k*.015,-4.673,.01,.009,.006,edge)
- E(3.42,2.18,-4.76,.065,.081,.065,pale)
+ Y(3.598,2.239,-4.756,.058,.048,cream)
+ E(3.598,2.18,-4.756,.077,.073,.077,pale)
+ E(3.573,2.16,-4.692,.035,.033,.024,ink)
+ E(3.568,2.16,-4.673,.017,.017,.009,0x0c1a27)
  line([3.58,2.7,-4.76],[3.69,3.53,-4.76],.009,ink)
- B(0,.47,-3.87,1.56,.92,.61,oak);B(0,.96,-3.87,1.7,.085,.71,wood,0,honeyWood)
+ // 黑板至第一排之间的通长木台
+ const {left,right,back,front,top}=rostrum
+ const span=right-left,cx=(left+right)/2,depth=front-back
+ const cut=rostrum.entry,edgeX=right-cut,edgeZ=front-cut
+ function timberPanel(x,z,w,d,n){
+  B(x,(top-.028)/2,z,w,top-.028,d,0x89532e,0,honeyWood)
+  for(let i=0;i<n;i++){
+   B(x,top-.014,z-d/2+(i+.5)*d/n,w,.028,d/n-.003,[0xc18a50,0xc8955b,0xc79152,0xbb864c,0xc59055][i%5],0,honeyWood)
+  }
+ }
+ timberPanel((left+edgeX)/2,(front+back)/2,span-cut,depth,12)
+ B((left+edgeX)/2,top-.023,front+.002,span-cut,.046,.012,0x995f33,0,honeyWood)
+ B(edgeX+.002,top-.023,(front+back)/2,.012,.046,depth,0x995f33,0,honeyWood)
+ B((right+edgeX)/2,.007,(front+back)/2,cut, .004,depth,0xcabfaf,0,paving)
+ const {x:lx,z:lz}=lectern
+ B(lx,top+.46,lz,1.56,.92,.61,oak,0,honeyWood)
+ B(lx,top+.938,lz,lectern.w,.046,lectern.d,0x69452d,0,honeyWood)
+ B(lx,top+.982,lz,lectern.w,.0415,lectern.d,0x296fa8,0,new T.MeshStandardMaterial({roughness:.55}))
  // 白钢架课桌和方凳
  const sheet=canvas(384,512,(g,w,h)=>{
   g.fillStyle='#fffdf0';g.fillRect(0,0,w,h);g.fillStyle='#585558';g.font='bold 16px SimSun';g.fillText('高三英语综合训练',113,30)
@@ -4637,23 +4811,140 @@ function interiorHit(x,z,camera=false){
   }
   for(const i of [-1,1])B(x+i*.145*cos(a),y+t*.298,z-i*.145*sin(a),.019,.02,.225,metal,a)
  }
- const memo=canvas(640,380,(g,w,h)=>{
-  g.fillStyle='#f4c4ae';g.fillRect(0,0,w,h);g.fillStyle='#fffbeb';g.fillRect(35,23,428,84)
-  g.fillStyle='#44403c';g.font='36px KaiTi';g.fillText('不要为自己开脱',61,79)
-  g.fillStyle='#a62425';g.font='bold 29px SimHei';g.fillText('2026 高考 50 天倒计时',36,154)
-  g.font='21px SimSun';for(let i=0;i<50;i++){let x=51+i%10*43,y=187+Math.floor(i/10)*39;g.beginPath();g.arc(x,y,17,0,tau);g.stroke();g.fillText(50-i,x-10,y+7)}
-  g.fillStyle='#fffde3';g.fillRect(484,11,119,312);g.fillStyle='#45434a';g.font='35px KaiTi';g.fillText('七选五',490,68)
- })
+ // 参考桌面照片里的绿皮教辅、牛皮纸资料袋、练习册和活页本
+ const subjects=['生物','化学','数学','英语','物理','语文']
+ const topics=['遗传与进化','化学反应原理','函数与导数','Reading & Writing','力与运动','古诗文阅读']
+ const palette=['#33864a','#bc8b53','#387898','#655988','#b44936','#2e7270']
+ const books=subjects.map((subject,k)=>canvas(384,512,(g,w,h)=>{
+  g.fillStyle=k===1?'#cba875':'#f1ebd5';g.fillRect(0,0,w,h)
+  const col=palette[k]
+  g.fillStyle=col;g.fillRect(0,0,10,h)
+  g.font='bold 33px SimHei';g.fillStyle='#26221d'
+  g.fillText(k===1?'天舟高考':'高三  ·  一轮复习',30,53)
+  g.fillStyle=k===1?'#efeada':col;g.fillRect(16,85,361,k===1?142:362)
+  g.fillStyle=k===1?'#202427':'white';g.font='bold 64px SimHei';g.fillText(subject,42,166)
+  g.font='22px SimSun';g.fillText(topics[k],45,211)
+  if(k!==1){
+   g.strokeStyle='#fffffe77'
+   for(let n=0;n<15;n++){g.beginPath();g.ellipse(227,330,115,40+n*3,n*.1+k,0,tau);g.stroke()}
+  }
+  g.fillStyle='#353329';g.font='16px SimSun';g.fillText('班级 __________     姓名 __________',35,484)
+ }))
+ const pages=Array.from({length:18},(_,k)=>canvas(384,512,(g,w,h)=>{
+  const subject=k%6,style=Math.floor(k/6),col=palette[subject]
+  g.fillStyle=['#faf9f0','#fffdf6','#f5f5ea'][style];g.fillRect(0,0,w,h)
+  g.fillStyle=col;g.font='bold 18px SimHei';g.fillText(subjects[subject]+'　'+topics[subject],32,31)
+  g.fillRect(26,42,332,2)
+  g.font='13px KaiTi'
+  const formulas=['Aa × Aa     AA : Aa : aa = 1 : 2 : 1','2H₂ + O₂ → 2H₂O','f′(x) = 3x² − 2x + 1','Read the passage and answer the questions.','F = ma      v² − v₀² = 2ax','长风破浪会有时，直挂云帆济沧海。']
+  for(let r=0;r<26;r++){
+   let y=65+16*r
+   if(r%7===0){g.fillStyle='#293843';g.fillText((r/7+1)+'.  '+formulas[subject],29,y);continue}
+   g.fillStyle=style===2?'#a4bace':'#c2bcb4';g.fillRect(29,y+3,327,1)
+   if(style===2&&r%3)continue
+   g.strokeStyle=style?'#4e6489':'#545555'
+   for(let n=0;n<28+(r+k)%13;n++){
+    let x=30+n*8
+    g.beginPath();g.moveTo(x,y);g.lineTo(x+2,y-4-3*sin(n*r+k));g.lineTo(x+4,y-1);g.lineTo(x+7,y-4+3*cos(k*n+r));g.stroke()
+   }
+   if((r+k)%6===0){g.strokeStyle='#c44236';g.beginPath();g.ellipse(72+9*k,y-4,29,7,-.07,0,tau);g.stroke()}
+  }
+  if(style===2)for(let r=0;r<22;r++){g.fillStyle='#5f6469';g.fillRect(5,15+22*r,8,4)}
+ }))
+ const opened=new T.PlaneGeometry(1,1,32,10)
+ const pos=opened.attributes.position
+ for(let i=0;i<pos.count;i++){
+  const u=pos.getX(i)+.5,v=pos.getY(i)
+  pos.setZ(i,.013*sin(pi*u)+.012*u**6*(v+.5)**3)
+ }
+ opened.computeVertexNormals()
  const label647=canvas(512,160,(g,w,h)=>{
   g.fillStyle='#d73934';g.fillRect(0,0,w,h);g.fillStyle='#fff2d9';g.fillRect(9,8,494,144)
   g.fillStyle='#27322c';g.font='bold 54px SimHei';g.fillText('多柠檬茶',17,96)
   g.fillStyle='#276536';g.fillRect(280,16,210,60);g.fillStyle='white';g.font='32px SimHei';g.fillText('东方树叶',313,59)
   g.fillStyle='#ae6855';g.font='27px SimHei';g.fillText('LEMONTEA   果味饮料',164,135)
  })
+ const yin=jxPhoto('ATLAS_ref60a4'),clips=jxPhoto('ATLAS_refb906')
+ function personal(x,z,id){
+  const base=.784
+  function box(u,v,d,w,h,l,c,a=0){B(x+u,base+v,z+d,w,h,l,c,a)}
+  function round(u,v,d,r,h,c){Y(x+u,base+v,z+d,r,h,c)}
+  function bead(u,v,d,w,h,l,c){E(x+u,base+v,z+d,w,h,l,c)}
+  const red=0xc3272a,blue=0x179ab7,pink=0xf3a1bd
+  if(id<=2){
+   artifact(id===1?yin:clips,x,.7846,z,.576,.431,0,id===1?[.138,.323,.861,.936,.008,0,.957]:[.138,.333,.796,.782,.01,0,.91],true)
+   for(const u of id===1?[-.227,.228]:[-.235]){
+    round(u,.048,-.166,.032,.096,id===1?red:metal)
+    round(u,.096,-.166,.0325,.003,steel)
+    round(u,.098,-.166,.03,.002,ink)
+    if(id===1)artifact(yin,x+u,.832,z-.134,.056,.087,0,crop647(.839,.247,.896,.346))
+    for(let k=-2;k<=2;k++)line([x+u+k*.008,.88,z-.166],[x+u+k*.015,.94+.009*cos(k*4),z-.166+.02*sin(k)],.0038,[ink,red,0xeab83d,cream,ink][k+2])
+   }
+   if(id===1){
+    box(.227,.018,.01,.1,.034,.29,0x1b1d27,-.05)
+    box(.228,.036,.01,.003,.003,.285,steel,-.05)
+    bead(-.171,.021,-.15,.019,.021,.02,red);bead(-.171,.05,-.15,.022,.02,.018,0xee9e48)
+    for(let k of [-1,1])bead(-.171+k*.009,.055,-.134,.003,.003,.003,ink)
+    box(0,.005,-.194,.335,.009,.044,pale)
+    print(x+.107,.846,z-.193,.099,.124,sheet)
+    return
+   }
+   box(-.077,.086,-.21,.397,.17,.009,0xf0ab95)
+   artifact(clips,x-.077,.87,z-.204,.39,.166,0,crop647(.157,.1,.468,.335))
+   for(let k=0;k<13;k++){
+    const u=-.263+k*.043
+    box(u,0,.216,.04,.016,.026,k===2?blue:ink)
+    for(let side of [-1,1]){
+     const p=[x+u+side*.016,.79,z+.225],q=[x+u+side*.009,.758,z+.251]
+     line(p,q,.0013,metal);line(q,[x+u,.754,z+.252],.0013,metal)
+    }
+   }
+   box(.153,.008,.018,.243,.014,.35,cream)
+   artifact(clips,x+.153,.8,z+.018,.243,.35,0,[.569,.36,.785,.751,.63,0,.992],true)
+   box(.013,.005,.015,.026,.009,.21,ink);box(.013,.015,.009,.044,.014,.045,0x333333)
+   box(-.17,.013,-.162,.052,.026,.043,pale)
+   return
+  }
+  put(plane,pages[id*3],white,x-.086,.787,z+.038,.222,.306,1,.09,-pi/2)
+  if(id===3){
+   round(-.013,.093,-.145,.044,.186,0x19151e);round(-.013,.203,-.145,.046,.036,pink)
+   sign('可口可乐',x-.013,.875,z-.099,.03,.129,'#ee8bad',0,true)
+   box(.126,.106,-.162,.178,.212,.008,blue)
+   print(x+.126,.89,z-.156,.177,.21,canvas(400,480,g=>{
+    g.fillStyle='#149acc';g.fillRect(0,0,400,480);g.fillStyle='white';g.fillRect(7,5,386,225)
+    g.font='18px KaiTi';g.textAlign='center'
+    for(let k=0;k<49;k++){let u=9+k%7*54,v=14+Math.floor(k/7)*30;g.strokeRect(u,v,54,30);g.fillStyle='#363744';g.fillText(['英语','自习','语文','数学','物理','生物','化学'][k*5%7],u+27,v+22)}
+    for(let k=0;k<31;k++){let u=34+k%7*55,v=260+Math.floor(k/7)*45;g.fillStyle='#cee473';g.beginPath();g.arc(u,v,21,0,tau);g.fill();g.fillStyle='#117977';g.fillText(k+1,u,v+6)}
+   }))
+   for(let k=0;k<12;k++)bead(.125+.018*cos(k),.211+.014*sin(k),-.147,.011,.011,.01,0xb09acc)
+   for(let k=0;k<5;k++){
+    let u=-.04+k*.058
+    bead(u,.015,-.068,.022,.015,.019,[white,0x4e3063,0xc6e991,0xeadea7,blue][k])
+    bead(u,.035,-.068,.017,.016,.016,k===4?0xffc38b:cream)
+    for(let s of [-1,1])bead(u+s*.007,.037,-.054,k?.002:.008,.004,.003,ink)
+   }
+  }else{
+   box(.18,.024,-.116,.19,.046,.077,0x222333,.08)
+   round(.125,.019,.012,.032,.038,steel);round(.125,.065,.012,.027,.06,0x60288e)
+   for(let s of [-1,1]){
+    bead(.125+s*.026,.117,.012,.03,.031,.03,pale)
+    bead(.125+s*.027,.119,.04,.006,.006,.005,ink)
+    put(ball,classPaint,0x888994,x+.125+s*.028,.948,z-.008,.014,.054,.003,0,-.35,-s*.42)
+   }
+   for(let k=0;k<10;k++)line([x+.125-k*.004,.892-k*.004,z+.027+k*.009],[x+.121-k*.004,.888-k*.004,z+.036+k*.009],.005,k%2?ink:red)
+  }
+ }
+
  for(let i=0;i<9;i++)for(let j=0;j<classRows[Math.floor(i/3)];j++){
-  const x=(Math.floor(i/3)-1)*2.72+(i%3-1)*.604+jitter(.012),z=-2.51+j*.876+jitter(.052)
-  classDesks.push([x,z,i===8&&j===6])
-  const flip=j>=3&&(i===0||i===8||j===4&&i===4)
+  const group=Math.floor(i/3),col=i%3-1
+  const x=(group-1)*2.768+col*(.586+.069*spacing647)+.048*sin(5*j+group*2)+jitter(.018)
+  const z=-2.51+j*.876*spacing647+(j?jitter(.183):.036+jitter(.096))
+  const angle=.112*sin(i*4.3+j*9.1)
+  const turnDesk=new T.Matrix4().makeRotationY(angle)
+  turnDesk.setPosition(x-x*cos(angle)-z*sin(angle),0,z+x*sin(angle)-z*cos(angle))
+  deskTransform=turnDesk
+
+  const flip=j>=3&&((i===0||i===8)&&j%2===0||j===4&&i===4)
   B(x,.748,z,.586,.04,.444,enamel);B(x,.774,z,.58,.019,.438,0xe3b772,0,honeyWood)
   B(x,.5,z,.532,.026,.397,metal);B(x,.623,z-.189,.533,.232,.025,edge)
   for(const t of [-1,1]){
@@ -4664,51 +4955,111 @@ function interiorHit(x,z,camera=false){
     Y(x+t*.253,.785,z+d*.183,.007,.004,0x67523c)
    }
   }
-  stool(x+jitter(.114),flip?z:z+.404+jitter(.13),flip,jitter(flip?.24:.59))
+  const sx=flip?x:x+jitter(.236)
+  const sz=flip?z:z+((i+j)%4===0?.24:j===6&&group!==1?.54:.452)+jitter(.104)
+  deskTransform=null
+  classDesks.push([x,z,flip,sx,sz,cos(angle),sin(angle)])
+  stool(sx,sz,flip,jitter(flip?.56:1.49))
+  deskTransform=turnDesk
   for(let k=0,n=Math.floor(mix647()*7);k<n;k++)B(x+jitter(.122),.527+k*.028,z+.035,.316,.025,.302,colour(),jitter(.16))
   shade(x,z+.09,.94,.86,.009)
   if(flip)continue
+  const id=['2/1','4/7','5/3','6/1'].indexOf(i+'/'+j)+1
+  if(id){personal(x,z,id);continue}
   const n=(i+j)%5===1?0:Math.floor(mix647()*10),side=i%2?1:-1
   if((i+j)%3===1)put(plane,label647,white,x+.116,.786,z+.12,.258,.079,1,jitter(.11),-pi/2)
-  if(i===5&&j===5||i===2&&j===2){
-   B(x,.923,z-.203,.452,.262,.014,0xe9aa88)
-   print(x,.923,z-.193,.448,.259,memo)
-  }
+  const variant=(i*7+j*11)%18
+  const openBook=(i+2*j)%4===0
   if((i+2*j)%4===2){
    const a=jitter(.9)
-   for(let r=0;r<5;r++)put(plane,sheet,white,x-side*.096+jitter(.068),.792+r*.002,z+.04+jitter(.071),.222,.312,1,a+jitter(.53),-pi/2)
+   for(let r=0;r<5;r++)put(plane,pages[(variant+r)%18],white,x-side*.096+jitter(.068),.792+r*.002,z+.04+jitter(.071),.222,.312,1,a+jitter(.53),-pi/2)
   }
-  for(let k=0;k<n;k++){
+  for(let k=0;k<n&&!openBook;k++){
    const X=x+side*.112+jitter(.069),a=jitter(.48)
    B(X,.794+k*.024,z,.243,.021,.314,k%3?pale:colour(),a)
    B(X,.806+k*.024,z,.246,.003,.316,colour(),a)
+   if(k===n-1)put(plane,books[variant%6],white,X,.808+k*.024,z,.245,.315,1,a,-pi/2)
   }
-  put(plane,sheet,white,x-side*.115,.79,z+.028,.213,.315,1,jitter(.83),-pi/2)
+  if(openBook){
+   B(x,.791,z,.414,.014,.292,0xe9e4cf)
+   for(const t of [-1,1])put(opened,pages[(variant+(t>0?6:0))%18],white,x+t*.103,.799,z,.206,.291,1,0,-pi/2)
+  }else put(plane,pages[variant],white,x-side*.115,.79,z+.028,.213,.315,1,jitter(.6),-pi/2)
   if(mix647()<.75)B(x-side*.11,.811,z+.06,.011,.01,.16,ink,jitter(1.4))
   if(mix647()<.52){
    Y(x-side*.202,.889,z-.165,.039,.204,colour())
    Y(x-side*.202,1.002,z-.165,.041,.022,edge)
   }
-  if(n&&mix647()<.44)B(x+side*.112,.834+n*.024,z+.049,.193,.052,.069,0x23334c,jitter(.55))
+  if(!openBook&&n&&mix647()<.44)B(x+side*.112,.834+n*.024,z+.049,.193,.052,.069,0x23334c,jitter(.55))
   if(mix647()<.38){
    B(x,.221,z+.174,.259,.396,.167,0x1a2535)
    B(x,.176,z+.267,.222,.242,.049,0x29384b)
   }
  }
- stool(-3.22,3.75,false,.59)
- stool(-2.62,3.92,false,-.21)
- for(let k=0;k<12;k++)B(-2.62+jitter(.061),.49+k*.013,3.92+jitter(.02),.294,.012,.246,cream,jitter(.37))
- B(3.69,.368,8.063,.296,.631,.49,0x676968)
- for(let i=0;i<11;i++)B(3.535,.367,7.845+i*.043,.018,.588,.013,0xb6b7b2)
- for(const s of [-1,1]){
-  B(3.747,.815,8.063+s*.078,.016,.317,.016,steel)
-  for(const t of [-1,1])E(3.69+t*.113,.045,8.063+s*.19,.031,.043,.033,ink)
-  B(3.69,.368,8.063+s*.223,.319,.652,.018,edge)
+ deskTransform=null
+ stool(-3.22,3.75+rowGrowth,false,.59)
+ stool(-2.62,3.92+rowGrowth,false,-.21)
+ for(let k=0;k<12;k++)B(-2.62+jitter(.061),.49+k*.013,3.92+rowGrowth+jitter(.02),.294,.012,.246,cream,jitter(.37))
+ // 门扇末端遮住桶身的一部分，后柜向窗侧让位
+ const bx=2.86,bz=10.02+extra647
+ const blackBin=new T.MeshStandardMaterial({roughness:.62})
+ B(bx,.026,bz,.49,.04,.38,0x090a0d,0,blackBin)
+ for(const side of [-1,1]){
+  B(bx+side*.236,.284,bz,.018,.538,.38,0x191b20,0,blackBin)
+  B(bx,.284,bz+side*.181,.46,.538,.018,0x181a1e,0,blackBin)
+  B(bx+side*.242,.55,bz,.032,.04,.404,0x25282e,0,blackBin)
+  B(bx,.55,bz+side*.186,.466,.04,.032,0x25282e,0,blackBin)
+  B(bx+side*.247,.457,bz,.009,.04,.132,0x090a0d,0,blackBin)
  }
- B(3.747,.97,8.063,.037,.034,.207,ink)
- E(3.69,.194,7.573,.172,.193,.214,0x877151)
- put(new T.TorusGeometry(.105,.013,6,24),basic,oak,3.69,.368,7.573,1,1,1,pi/2)
- for(let i=0;i<14;i++)B(-.494+jitter(.077),1.06+i*.021,-3.9,.336,.02,.388,i%4?pale:colour(),jitter(.25))
+ B(3.69,.368,8.063+extra647,.296,.631,.49,0x676968)
+ for(let i=0;i<11;i++)B(3.535,.367,7.845+extra647+i*.043,.018,.588,.013,0xb6b7b2)
+ for(const s of [-1,1]){
+  B(3.747,.815,8.063+extra647+s*.078,.016,.317,.016,steel)
+  for(const t of [-1,1])E(3.69+t*.113,.045,8.063+extra647+s*.19,.031,.043,.033,ink)
+  B(3.69,.368,8.063+extra647+s*.223,.319,.652,.018,edge)
+ }
+ B(3.747,.97,8.063+extra647,.037,.034,.207,ink)
+ E(3.69,.194,7.573+extra647,.172,.193,.214,0x877151)
+ put(new T.TorusGeometry(.105,.013,6,24),basic,oak,3.69,.368,7.573+extra647,1,1,1,pi/2)
+ // 讲桌物品相对于蓝色桌面摆放
+ const deskY=top+1.003
+ for(let i=0;i<14;i++)B(lx-.494+jitter(.077),deskY+.01+i*.021,lz-.03,.336,.02,.388,i%4?pale:colour(),jitter(.25))
+ for(let k=0;k<4;k++)put(plane,pages[3+k],white,lx+.13,deskY+.001+k*.002,lz+.01,.218,.313,1,k*.17,-pi/2)
+ B(lx+.45,deskY+.023,lz-.12,.16,.046,.067,0xddd5c3,.2)
+ B(lx+.58,deskY+.023,lz+.05,.16,.046,.067,0xb9b2a4,-.39)
+ for(let k=0;k<7;k++)E(lx+.46+k*.009,deskY+.028,lz-.01+.02*sin(k),.061,.028,.05,0xad1540)
+ B(lx-.17,deskY+.032,lz+.21,.125,.064,.091,0x9e2325)
+ for(let k=0;k<16;k++)Y(lx-.21+k%5*.02,deskY+.055,lz+.185+Math.floor(k/5)*.017,.007,.084+.012*sin(k),cream)
+ for(let k=0;k<12;k++)line([lx+.1,deskY+.024,lz-.06],[lx+.174,deskY+.04+.03*sin(k*tau/12),lz-.06+.03*cos(k*tau/12)],.005,white)
+ E(lx+.097,deskY+.024,lz-.06,.017,.017,.017,cream)
+ for(let k=0;k<3;k++)B(lx+.275+.018*k,deskY+.008,lz+.112,.009,.01,.147,k?red:ink,-.41)
+ // 后黑板
+ print(2,1.72,4.741+ext,1.94,1.4,canvas(960,690,g=>{
+  g.fillStyle='#193936';g.fillRect(0,0,960,690)
+  ;['模块检测','第二章测评','期中综合测评'].forEach((t,k)=>{
+   const x=25+k*302;g.font='39px KaiTi';g.fillStyle='#c4bf87';g.fillText(t,x,228)
+   g.font='italic 31px KaiTi';g.fillStyle='#e2e1cc'
+   ;['11,13','15,16,19','20,22','23,24','25'].forEach((n,j)=>g.fillText('P'+([132,119,125][k]+j)+'   '+n,x,282+j*46+5*sin(k+j)))
+  })
+ }),pi)
+ for(let i=0;i<4;i++)print(.21-i*.37,1.71,4.727+ext,.273,.381,sheet,pi)
+ B(3.147,2.137,-4.851,.626,.397,.081,enamel)
+ print(3.147,2.137,-4.806,.603,.373,canvas(800,500,g=>{
+  g.fillStyle='#e4e5dd';g.fillRect(0,0,800,500);g.fillStyle='#1165b2';g.fillRect(14,60,772,423)
+  g.textAlign='center';g.font='bold 38px SimHei';g.fillStyle='black';g.fillText('介 休 市 第 一 中 学',400,49)
+  g.fillStyle='white';g.fillText('知行合一　惟精惟一',400,103)
+  g.fillText('公历  2026 年 6 月 5 日　28 ℃',400,162)
+  g.fillText('距离高考仅剩　　　天',400,345);g.fillText('祝高三考生金榜题名',400,438)
+  g.fillStyle='#211a28';g.fillRect(172,183,456,92);g.fillRect(500,286,82,75)
+  g.fillStyle='#ff6035';g.shadowColor='red';g.shadowBlur=14;g.font='bold 78px monospace';g.fillText('19:15:33',400,254);g.fillText('2',541,348)
+ }))
+ for(let k=0;k<2;k++)B(3.31,1.79-.16*k,-4.79,.44,.12,.063,0x536585)
+ B(3.31,1.715,-4.846,.52,.385,.051,metal)
+ print(3.36,1.24,-4.835,.22,.32,sheet)
+ B(3.87,2,6.48,.055,1.4,.32,0x17212b)
+ E(3.855,2.44,6.48,.05,.328,.216,ink)
+ sign('VICTOR',3.796,2.18,6.48,.113,.69,'white',-pi/2,true,'#182231','Arial')
+ B(3.857,2.041,7.075,.09,.79,.42,0x1b2538)
+ B(3.849,2.532,7.075,.115,.31,.44,red)
  // 窗帘、分体空调、吊扇、壁扇
  const fabric=mat({side:T.DoubleSide,map:texture(512,512,(g,w,h)=>{
   for(let x=0;x<w;x++){
@@ -4717,7 +5068,7 @@ function interiorHit(x,z,camera=false){
   }
   g.fillStyle='#37312639';for(let y of [12,157,467])g.fillRect(0,y,w,13)
  })})
- for(const z of [-3.21,0,3.21,6.24,8.97]){
+ for(const z of [-3.21,0,3.21,5.97,8.08,10.19]){
   for(const s of [-1,1]){
    const width=z>2?.25:z<0?1.24:.85
    const g=new T.PlaneGeometry(width,2.29,60,8)
@@ -4737,22 +5088,24 @@ function interiorHit(x,z,camera=false){
   B(-3.616,3.216,z,.045,.014,1.065,enamel)
   line([-3.81,3.162,z-.62],[-3.81,3.162,z-1.51],.018,cream)
  }
- for(const z of [-3.18,-.36,2.64,6.98]){
+ for(const z of [-.36,2.64,6.98]){
   Y(0,3.334,z,.023,.61,steel);Y(0,3.084,z,.067,.156,enamel)
   Y(0,2.967,z,.136,.09,0x909baa);E(0,2.916,z,.115,.046,.115,enamel)
-  for(let j=0;j<3;j++){
+  if(z===6.98||z===-.36)rotatingBlades(0,2.982,z,false,z===6.98?7.6:6.2)
+  else for(let j=0;j<3;j++){
    const a=j*tau/3+z
    put(cube,basic,0x9ea8b6,.448*cos(a),2.982,z-.448*sin(a),.684,.018,.109,a,.115)
   }
  }
  const grille=new T.TorusGeometry(1,.014,4,44)
  // Mount brackets on the solid end walls and window mullions.
- for(const z of [-4.47,-.91,2.53,4.59,7.4]){
+ for(const z of [-.91,2.53,4.59,7.4]){
   if(z===2.53)B(4.024,2.61,z,.18,1.02,.285,wall)
   B(3.878,2.811,z,.124,.296,.152,cream)
   line([3.88,2.756,z],[3.562,2.875,z],.039,steel)
   E(3.601,2.839,z,.119,.082,.082,metal)
-  for(let i=0;i<3;i++){
+  if(z===-.91||z===4.59)rotatingBlades(3.496,2.82,z,true,z===4.59?13:15)
+  else for(let i=0;i<3;i++){
    const a=i*tau/3
    put(cube,basic,0x555653,3.496,2.82+.124*cos(a),z+.124*sin(a),.021,.194,.08,0,a)
   }
@@ -4785,27 +5138,31 @@ function interiorHit(x,z,camera=false){
   g.fillStyle=shade;g.fillRect(0,0,w,h)
  }))
  const tube=new T.CylinderGeometry(1,1,1,32,1,true)
- B(3.878,2.128,-1.825,.318,.056,1.659,0xe6e2d9)
- for(let i=0;i<chipCount;i++){
-  const z=-2.546+i*.085,x=3.821+.009*sin(i*5)
-  put(tube,cans[(i*7+Math.floor(i/5))%4],white,x,2.277,z,.039,.232,.039,.18*sin(i*1.84))
-  Y(x,2.16,z,.04,.008,metal)
-  Y(x,2.398,z,.041,.013,cream)
-  Y(x,2.406,z,.037,.003,0xc5c3b9)
- }
- area='教学走廊 · 砖带与点阵屏'
+ let canIndex=0
+ ;[2,2,1,1,2,1,2,2,1,1,2,1].forEach((n,k)=>{
+  for(let j=0;j<n;j++){
+   const x=3.986,z=-2.49+k*.119,y=2.1505+j*.252
+   put(tube,cans[canIndex++%4],white,x,y+.124,z,.039,.232,.039,.18*sin(k*1.84))
+   Y(x,y+.004,z,.04,.008,metal)
+   Y(x,y+.246,z,.041,.012,cream)
+  }
+ })
+ if(canIndex!==chipCount)throw Error('窗台数量')
+ area='教学走廊 · 砖带与门窗'
+
  const extendHall=rearDoor-3.45
- // 门槛高程与教室连续，两个门扇向廊内展开。
+ // 门槛高程与教室连续，两扇门从走廊向教室内部打开。
  B(5.665,-.056,extendHall/2,3.09,.122,12.77+extendHall,0xcabfaf,0,paving)
  B(5.665,3.71,extendHall/2,3.09,.14,12.77+extendHall,wall)
  B(4.024,1.049,0,.178,2.102,5.5,wall);B(4.024,.497,0,.193,.993,5.5,metal)
  B(4.024,3.368,extendHall/2,.178,.551,12.78+extendHall,pale)
- B(4.025,2.104,0,.203,.093,5.51,0xb0b8b0)
- tiled(4.13,-2.75,2.75)
+ B(4.024,2.104,0,.178,.093,5.51,0xb0b8b0)
+ tiled(4.13,-2.75,end647)
  for(let j=0;j<3;j++){
    let z=-2.75+j*1.84
    B(4.025,2.606,z,.166,.981,.246,pale)
-   for(let k=0;k<2;k++)B(4.025,2.606,z+.137+k*.79,.083,.951,.046,metal)
+   for(let k=0;k<2;k++)B(4.079,2.606,z+.137+k*.79,.034,.951,.046,metal)
+   sashes(4.073,z+.137,1.58,2.15,2.979,3.093,2)
    B(4.025,2.979,z+.902,.088,.04,1.768,metal)
  }
  for(let s of [-1,1]){
@@ -4814,15 +5171,39 @@ function interiorHit(x,z,camera=false){
    tiled(4.13,s>0?dz+4.07:-6.445,s>0?dz+6.445:-4.07)
    B(4.021,2.338,dz+3.45*s,.198,.107,1.391,oak)
    for(let j of [-1,1])B(4.021,1.545,dz+3.45*s+.667*j,.195,3.092,.09,oak)
-   B(4.027,2.729,dz+3.45*s,.068,.693,1.191,0x91aeb8,0,pane)
-   sign('647班',4.667,2.072,dz+s*4.083-s*.046,.367,.132,'#452817',s>0?pi:0,false,'#e5c674','SimHei')
-   B(4.667,1.131,dz+4.083*s,1.24,2.262,.082,0x8d472a)
+   const doorGlass=mat({transparent:true,opacity:.16,depthWrite:false})
+   B(4.027,2.729,dz+3.45*s,.068,.693,1.191,0x91aeb8,0,doorGlass)
+   const center=dz+s*3.45,door=dz+s*4.083,front=s<0
+   const paper=front?newDoor:oldDoor
+   artifact(paper,4.071,2.73,center,.924,.262,pi/2,front?crop647(.33,.245,.66,.306):crop647(.299,.181,.699,.259))
+   sign('304',4.13,2.34,center,.144,.048,'#ffc576',pi/2,false,'#9b2420','Arial')
    for(let j of [-1,1]){
-     B(4.677,1.738,dz+s*4.083+.044*j,.446,.38,.018,0x52737f,0,pane)
-     E(5.127,1.006,dz+s*4.083+.089*j,.062,.062,.05,gold)
+    const l=front?(j<0?.79:.123):(j<0?.879:.017)
+    artifact(paper,4.138,1.495,center+j*.858,.287,1.716,pi/2,crop647(l+.006,front?.391:.357,l+(front?.098:.104),front?.756:.813))
    }
-   B(4.343,2.607,dz+4.277*s,.471,.168,.035,0x325665)
-   sign('647班',4.341,2.608,dz+s*4.277-s*.021,.369,.122,'#ecf4ee',s>0?pi:0,false,'','SimHei')
+   const pivot=new T.Group(),leaf=new T.Group()
+   pivot.position.set(4.01,0,door);leaf.position.set(-4.01,0,-door)
+   pivot.add(leaf);room.add(pivot)
+   classroomDoors.push({pivot,z:door,s,step:0,target:0})
+   const prevArea=area
+   base=leaf;area='教室 · '+(front?'前门':'后门')
+   // 观察窗四周拼合实木门扇
+   for(const [x,y,w,h] of [[3.39,.78,1.24,1.532],[3.39,2.096,1.24,.332],[2.968,1.738,.396,.384],[3.812,1.738,.396,.384]])
+     B(x,y,door,w,h,.082,0x743729,0,classPaint)
+   B(3.39,1.738,door,.45,.385,.013,0x99b3bb,0,doorGlass)
+   for(let j of [-1,1]){
+    const a=j<0?pi:0
+    for(let k of [-1,1]){
+     B(3.39+k*.225,1.738,door+.044*j,.028,.406,.018,oak)
+     B(3.39,1.738+k*.19,door+.044*j,.456,.026,.018,oak)
+    }
+    artifact(paper,3.39,2.074,door+.048*j,.411,.16,a,front?crop647(.43,.425,.575,.465):crop647(.4,.398,.603,.45),false,0,2)
+    if(j===-s)artifact(paper,3.39,1.062,door+.049*j,.77,.792,a,front?crop647(.366,.524,.635,.678):crop647(.319,.522,.665,.714),false,0,1)
+    B(2.881,.978,door+.058*j,.046,.21,.035,0x493a2d)
+    B(2.881,.978,door+.091*j,.023,.17,.025,metal)
+   }
+
+   base=room;area=prevArea
    B(5.657,.575,dz+6.35*s,3.127,1.15,.153,wall)
    B(5.657,3.35,dz+6.35*s,3.127,.606,.153,pale)
    for(let j=0;j<5;j++)B(4.15+j*.752,2.078,dz+6.35*s,.061,1.956,.085,metal)
@@ -4831,30 +5212,16 @@ function interiorHit(x,z,camera=false){
    B(5.629,1.676,dz+s*6.138,3.022,.057,.053,edge)
    B(5.642+s*1.105,.011,extendHall/2,.08,.009,12.56+extendHall,0x7c675a)
  }
- B(7.255,.606,extendHall/2,.179,1.211,12.77+extendHall,0xb99f85);B(7.255,3.362,extendHall/2,.179,.565,12.77+extendHall,pale)
+ B(7.255,.945,extendHall/2,.179,1.89,12.77+extendHall,0xb99f85);B(7.255,3.362,extendHall/2,.179,.565,12.77+extendHall,pale)
  tiled(7.153,-6.37,6.37+extendHall)
  for(let j=0;j<7;j++){
    let z=-6.27+j*(12.54+extendHall)/6
    B(7.255,2.026,z,.222,2.116,.228,wall)
-   if(j<6)frame(7.255,z+.132,(12.54+extendHall)/6-.264,1.269,3.078,4)
+   if(j<6)frame(7.255,z+.132,(12.54+extendHall)/6-.264,1.89,3.078,4)
  }
  for(const z of [-4.1,0,4.1,7.4,10.6])barlight(5.669,z,3.403)
  outside(12.07,0,2.428)
- B(4.171,1.961,-1.448,.109,1.03,2.273,0x202227)
- const led=canvas(768,336,(g,w,h)=>{
-   g.fillStyle='#251a1f';g.fillRect(0,0,w,h);g.textAlign='center';g.fillStyle='#ff5133';g.font='bold 78px SimHei,sans-serif'
-   for(let [i,t] of ['高三加油','高考加油','介中加油'].entries())g.fillText(t,w/2,95+i*93)
-   for(let x=7;x<w;x+=12){g.fillRect(x,9,7,6);g.fillRect(x,h-16,7,6)}
-   for(let y=9;y<h;y+=12){g.fillRect(9,y,6,7);g.fillRect(w-16,y,6,7)}
-   g.fillStyle='rgba(20,0,0,.32)';for(let i=0;i<w;i+=5)g.fillRect(i,0,1,h);for(let j=0;j<h;j+=5)g.fillRect(0,j,w,1)
- })
- print(4.231,1.966,-1.448,2.154,.955,led,pi/2)
  B(4.236,1.501,.047,.179,.351,.243,0xd7912b);B(4.35,1.501,.108,.081,.352,.069,ink)
- B(4.168,1.875,1.433,.06,.96,1.981,0x587663);B(4.21,1.874,1.43,.04,.851,1.868,0xf7e0bd)
- sign('知行合一　惟精惟一',4.24,1.883,1.426,1.663,.349,'#383e35',pi/2)
- B(4.288,.435,2.153,.329,.861,.566,0x9c3029)
- sign('消防',4.458,.481,2.154,.383,.184,'#fff1cb',pi/2)
-
  // 卧室独立参考空间
  area='宿舍 · 双层铺与书桌'
  B(28,-.06,0,6.28,.13,8.68,0xe1dacb,0,paving)
