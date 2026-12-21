@@ -29,7 +29,12 @@ for(let {area,base,g,m,inst} of batches.values()){
  point.fromBufferAttribute(g.attributes.normal,j).applyNormalMatrix(mat3).toArray(normal,k*3)
  color.toArray(col,k*3)
  if(m===dippedRoad)for(let c=0;c<3;c++)col[k*3+c]*=g.attributes.color.array[j*3+c]
- if(m.map)uv.set([g.attributes.uv.getX(j),g.attributes.uv.getY(j)],k*2)}
+ if(m.userData.period){
+  const e=matrix.elements,dim=n=>Math.hypot(e[n],e[n+1],e[n+2]),N=g.attributes.normal,U=g.attributes.uv
+  const horizontal=Math.abs(N.getY(j))>.99,side=Math.abs(N.getX(j))>.99
+  uv[k*2]=(U.getX(j)*Math.max(.12,!horizontal&&side?dim(8):dim(0))+e[12]+e[14]*.73)/m.userData.period
+  uv[k*2+1]=(U.getY(j)*Math.max(.12,horizontal?dim(8):dim(4))+e[13]+e[14]*.31)/m.userData.period
+ }else if(m.map)uv.set([g.attributes.uv.getX(j),g.attributes.uv.getY(j)],k*2)}
  for(let j=0;j<n;j++)idx[i*n+j]=i*count+(g.index?g.index.getX(j):j)
  })
  for(let [name,arr] of [['position',pos],['normal',normal],['color',col]])geo.setAttribute(name,new T.BufferAttribute(arr,3))
@@ -43,8 +48,8 @@ for(let {area,base,g,m,inst} of batches.values()){
  }
  if(!countIdx)continue
  geo.setIndex(new T.BufferAttribute(idx.slice(0,countIdx),1))
- let mt=new T.MeshStandardMaterial({vertexColors:true,side:m.side,map:m.map||null,alphaTest:m.alphaTest,metalness:m===silver?.72:m.isMeshPhongMaterial?.19:m===pane?.22:0,roughness:m.isMeshPhongMaterial?.26:m===pane?.21:.84,transparent:m.transparent,opacity:m.opacity})
- let mesh=new T.Mesh(geo,mt);mesh.name=area+' · '+(m===stoneTrim?'倒角石材':m===brickWalk?'红砖步道':m===pane?'玻璃':m.map?'题字':g===plane?'铺装':'结构');parent.add(mesh)
+ let mt=new T.MeshStandardMaterial({vertexColors:true,side:m.side,map:m.map||null,alphaTest:m.alphaTest,metalness:m===oldSteel?.42:m===silver?.72:m.isMeshPhongMaterial?.19:m===pane?.22:0,roughness:m.isMeshPhongMaterial?.26:m===pane?.21:.84,transparent:m.transparent,opacity:m.opacity})
+ let mesh=new T.Mesh(geo,mt);mesh.name=area+' · '+(m===oldSteel?'旧金属':m===oldWall?'旧墙面':m===stoneTrim?'倒角石材':m===brickWalk?'红砖步道':m===pane?'玻璃':m.map?'题字':g===plane?'铺装':'结构');parent.add(mesh)
 }
 if(!indoor){
  moving=air=0;animateStudent(0,false);const student=body.clone(true),rig=new T.Group();rig.name='学生 · 春秋校服';rig.add(student);rig.position.set(0,.06,-11);group.add(rig)

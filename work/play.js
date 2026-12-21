@@ -38,7 +38,8 @@ function animateStudent(dt,run){
   body.position.set(0,.889,.049)
   body.rotation.set(0,0,0);studentChest.rotation.set(-.14,0,0);studentHead.rotation.set(.12,0,0)
   for(let {t,thigh,shin,foot,arm,fore} of legs){
-   thigh.rotation.set(1.34,0,t*.25);shin.rotation.x=-1.63;foot.rotation.x=.29
+   const pedal=rideType===1?t*.4*cos(wheelSets[1][0].rotation.x*.48):0
+   thigh.rotation.set(1.34+pedal,0,t*.25);shin.rotation.x=-1.63-pedal*.5;foot.rotation.x=.29-pedal*.5
    arm.rotation.set(1.04,0,t*.18);fore.rotation.set(.69,0,0)
   }
   return
@@ -104,13 +105,20 @@ function sqStudent(a){return a*a}
    }
  }
  // 高度、半宽、半深、前后偏移、V 形下沉量、左右偏移。
- function shell(p,c,rows,n=24,a=0,b=tau,gap=0){
+ // 胸前斜褶与印字共用同一条布面曲线。
+ function fold(x,y){
+  const u=x+.38*(y-.36)
+  const taper=clamp((.078-abs(x+.094))/.024,0,1)*clamp((.055-abs(y-.37))/.027,0,1)
+  return taper*(.0037*sin(u*129+1.3)+.0014*sin(u*214-.5))
+ }
+ function shell(p,c,rows,n=24,a=0,b=tau,gap=0,drape=false){
    const pts=[],idx=[],closed=b-a>tau-1e-5,cols=closed?n:n+1
    for(let j=0;j<rows.length;j++){
      let [y,w,d,z=0,v=0,x=0]=rows[j]
      for(let i=0;i<cols;i++){
        let t=a+i*(b-a)/n
-       pts.push(x+(w+gap)*sin(t),y-v*(1-abs(sin(t))),z-(d+gap)*cos(t))
+       const px=x+(w+gap)*sin(t),py=y-v*(1-abs(sin(t)))
+       pts.push(px,py,z-(d+gap)*cos(t)+(drape&&cos(t)>0?fold(px,py):0))
        if(j&&i<n){let h=j*cols+i,l=j*cols+(i+1)%cols;idx.push(h-cols,h,l,h-cols,l,l-cols)}
      }
    }
@@ -127,7 +135,8 @@ function sqStudent(a){return a*a}
  const split=[.298,.2,.128,-.004,.071]
  shell(m,wrinkle,[[-.042,.154,.1],[-.025,.18,.108],[.02,.182,.109]])
  shell(m,navy,[[.015,.18,.108],[.036,.197,.121],[.058,.192,.12],[.095,.202,.122],[.18,.194,.116,-.003],split])
- shell(m,scarlet,[split,[.34,.201,.127,-.006],[.41,.208,.125,-.004],[.454,.209,.11],[.482,.191,.098],[.506,.104,.088],[.5065,.059,.052]])
+ const chestRows=Array.from({length:9},(_,i)=>[.34+.07*i/8,.201+.007*i/8,.127-.002*i/8,-.006+.002*i/8])
+ shell(m,scarlet,[split,...chestRows,[.454,.209,.11],[.482,.191,.098],[.506,.104,.088],[.5065,.059,.052]],96,0,tau,0,true)
  // 立领内外两层、拉链、袖口及胸前细白标记。
  shell(m,hemRed,[[.458,.098,.089],[.497,.116,.105,0,.041],[.549,.104,.096,0,.012]])
  shell(m,scarlet,[[.49,.108,.106,0,.042],[.545,.112,.099,0,.024],[.554,.103,.094,0,.022]])
@@ -140,8 +149,31 @@ function sqStudent(a){return a*a}
    wire(m,navy,.007,[t*.171,.465,-.076],[t*.139,.439,-.093],[t*.105,.428,-.114],[t*.063,.428,-.124])
    wire(m,navy,.007,[t*.17,.469,.073],[t*.095,.477,.094],[0,.479,.102])
  }
- wire(m,trim,.004,[.094,.355,-.118],[.112,.364,-.113],[.127,.357,-.109])
- wire(m,trim,.0021,[.094,.35,-.118],[.126,.352,-.109])
+ // 沿左胸弧面铺白色校名，字面朝人物前方。
+ const print=texture(512,128,g=>{
+  g.fillStyle='#fffdf2';g.textAlign='center';g.textBaseline='middle'
+  g.font='bold 107px KaiTi,STKaiti,"Microsoft YaHei",sans-serif'
+  Array.from('介休一中').forEach((ch,i)=>{
+   g.save();g.translate(68+i*125,[65,61,67,62][i]);g.rotate([-.055,.029,-.042,.046][i])
+   g.fillText(ch,0,0);g.restore()
+  })
+ })
+ print.wrapS=print.wrapT=T.ClampToEdgeWrapping
+ const label=new T.PlaneGeometry(.115,.029,48,8),pos=label.attributes.position
+ for(let i=0;i<pos.count;i++){
+  const x=-.094-pos.getX(i),y=.362+pos.getY(i)+.0015*sin(112*x)+.032*(x+.094)
+  const v=(y-.34)/.07,w=.201+.007*v
+  pos.setXYZ(i,x,y,-.0096+.002*v-(.127-.002*v)*sqrt(1-(x/w)**2)+fold(x,y))
+ }
+ label.computeVertexNormals()
+ const shades=[]
+ for(let i=0;i<pos.count;i++){
+  const shade=clamp(.92+label.attributes.normal.getX(i)*.34,.52,1)
+  shades.push(shade,shade,shade)
+ }
+ label.setAttribute('color',new T.Float32BufferAttribute(shades,3))
+ const badge=new T.Mesh(label,new T.MeshBasicMaterial({map:print,vertexColors:true,transparent:true,depthWrite:false,alphaTest:.09}))
+ badge.name='左胸 · 介休一中';m.add(badge)
  // 头部轮廓、耳廓、眉眼、嘴唇和分层发束，无人物照片贴图。
  shell(h,skin,[[.016,.009,.014,-.052],[.022,.04,.055,-.035],[.039,.062,.078,-.023],[.07,.086,.09,-.016],[.111,.098,.104,-.008],[.157,.099,.107,-.003],[.197,.095,.104],[.243,.066,.074],[.26,.006,.008]],32)
  oval(h,skin,0,.094,-.111,.012,.021,.01,.3)
@@ -251,6 +283,110 @@ scooter.name='电动踏板车';actor.add(scooter);scooter.visible=false
  piece(ball,jade,0,1.067,-.498,.19,.124,.145)
  piece(ball,0xfff3c8,0,1.065,-.608,.134,.082,.047)
 }
+const rideNames=['电动车','自行车','汽车'],rideMax=[9,5.4,18],rideAccel=[5,3,10]
+let rideType=0
+const vehicleModels=[scooter,new T.Group(),new T.Group()],wheelSets=[wheels,[],[]]
+const cockpit=new T.Group(),steeringWheel=new T.Group()
+actor.add(vehicleModels[1],vehicleModels[2],cockpit)
+const paintCache=new Map()
+function vehiclePart(parent,g,color,x,y,z,w,h,d){
+ if(!paintCache.has(color))paintCache.set(color,new T.MeshPhongMaterial({color,shininess:48}))
+ const o=new T.Mesh(g,paintCache.get(color))
+ o.position.set(x,y,z);o.scale.set(w,h,d);parent.add(o);return o
+}
+function rideTube(parent,a,b,r,c){
+ const p=V(...a),q=V(...b),mid=p.clone().lerp(q,.5),dir=q.sub(p)
+ const o=vehiclePart(parent,cylinder,c,...mid.toArray(),r,dir.length(),r)
+ o.quaternion.setFromUnitVectors(V(0,1,0),dir.normalize())
+ return o
+}
+{
+ const bike=vehicleModels[1],car=vehicleModels[2],dark=0x182229,silver=0xb6c5c9,blue=0x225880,red=0xb64126
+ bike.visible=car.visible=cockpit.visible=false
+ const rim=new T.TorusGeometry(.287,.027,8,40),tire=new T.TorusGeometry(.232,.079,10,32)
+ for(const t of [-1,1]){
+  const w=new T.Group();w.position.set(0,.315,.56*t);bike.add(w);wheelSets[1].push(w)
+  vehiclePart(w,rim,dark,0,0,0,1,1,1).rotation.y=pi/2
+  for(let j=0;j<16;j++)rideTube(w,[0,0,0],[0,.286*cos(j*pi/8),.286*sin(j*pi/8)],.004,silver)
+  rideTube(bike,[t*.045,.315,-.56],[0,.81,-.394],.018,dark)
+  rideTube(bike,[t*.045,.315,.56],[0,.31,.12],.014,red)
+  rideTube(bike,[t*.045,.315,.56],[0,.75,.16],.014,red)
+  rideTube(bike,[0,1.103,-.478],[t*.34,1.103,-.43],.016,silver)
+  rideTube(bike,[t*.19,1.103,-.451],[t*.34,1.103,-.43],.026,dark)
+  rideTube(bike,[t*.26,1.09,-.45],[t*.19,1.02,-.54],.009,dark)
+  for(const s of [-1,1]){
+   const wheel=new T.Group();car.add(wheel);wheelSets[2].push(wheel)
+   wheel.position.set(t*.685,.31,s*1.02)
+   vehiclePart(wheel,tire,dark,0,0,0,1,1,1).rotation.y=pi/2
+   vehiclePart(wheel,cylinder,silver,0,0,0,.182,.17,.182).rotation.z=pi/2
+   for(let j=0;j<5;j++)rideTube(wheel,[t*.09,0,0],[t*.09,.14*cos(j*tau/5),.14*sin(j*tau/5)],.016,dark)
+   vehiclePart(car,cube,s<0?0xfff3cf:0xc02a21,t*.506,.556,s*1.603,.3,.108,.038)
+   rideTube(car,[t*.69,.72,s*.87],[t*.57,1.22,s*.53],.045,dark)
+  }
+  vehiclePart(car,cube,blue,t*.703,.737,0,.062,.085,1.89)
+  vehiclePart(car,cube,silver,t*.735,.653,.06,.023,.032,.14)
+  vehiclePart(car,ball,blue,t*.785,.853,-.65,.124,.056,.067)
+  vehiclePart(car,cube,dark,t*.31,.825,.44,.47,.42,.15)
+ }
+ for(const [a,b] of [[[0,.31,.12],[0,.855,.18]],[[0,.31,.12],[0,.73,-.42]],[[0,.75,.16],[0,.8,-.4]],[[0,.74,-.41],[0,1.103,-.478]]])rideTube(bike,a,b,.023,red)
+ vehiclePart(bike,ball,dark,0,.829,.135,.123,.043,.17)
+ vehiclePart(car,cube,blue,0,.509,0,1.435,.423,3.18)
+ vehiclePart(car,cube,dark,0,.338,0,1.45,.094,3.225)
+ vehiclePart(car,cube,blue,0,1.25,0,1.21,.076,1.24)
+ vehiclePart(car,cube,dark,0,.49,-1.607,.61,.156,.03)
+ vehiclePart(car,cube,dark,0,.764,-.686,1.37,.159,.37)
+ steeringWheel.position.set(-.27,.853,-.49);car.add(steeringWheel)
+ vehiclePart(steeringWheel,new T.TorusGeometry(.168,.018,10,36),dark,0,0,0,1,1,1)
+ vehiclePart(steeringWheel,ball,0x344554,0,0,0,.068,.06,.034)
+ for(let a of [0,pi,pi*1.5])rideTube(steeringWheel,[0,0,0],[.16*cos(a),.16*sin(a),0],.015,silver)
+ for(let s of [-1,1]){
+  rideTube(cockpit,[s*.23,1.025,-.08],[s*.27,1.095,-.406],.056,0x174578)
+  rideTube(cockpit,[s*.27,1.094,-.36],[s*.27,1.099,-.398],.057,0xf3f4ea)
+  vehiclePart(cockpit,ball,0xe8af85,s*.27,1.123,-.441,.059,.051,.068)
+ }
+}
+function chooseVehicle(){
+ if(riding||inside||flying||!mode)return
+ rideType=(rideType+1)%3
+ $('vehicle').textContent=rideNames[rideType]+' · V'
+ actions();dirty=true
+}
+$('vehicle').onclick=e=>{e.currentTarget.blur();chooseVehicle()}
+function setParkedModel(b){
+ if((b.userData.type||0)===rideType)return
+ b.clear()
+ for(const child of vehicleModels[rideType].children)b.add(child.clone())
+ b.userData.type=rideType
+}
+let driveAudio
+function updateDriveAudio(){
+ if(!aud||!master)return
+ if(!driveAudio){
+  if(!riding)return
+  function channel(freq,shape){
+   const src=shape?aud.createOscillator():aud.createBufferSource(),gain=aud.createGain()
+   gain.gain.value=0;gain.connect(master)
+   if(shape){src.type=shape;src.connect(gain)}
+   else{
+    src.buffer=buffer;src.loop=true
+    const f=aud.createBiquadFilter();f.type='bandpass';f.frequency.value=freq
+    src.connect(f).connect(gain)
+   }
+   src.start();return {src,gain:gain.gain}
+  }
+  driveAudio=[channel(510),channel(3100),channel(0,'sine'),channel(0,'triangle'),channel(0,'sine')]
+ }
+ const t=aud.currentTime,r=riding?abs(speed)/rideMax[rideType]:0
+ const car=riding&&rideType===2,cycle=riding&&rideType===1
+ const levels=[r*(snowy?.175:.116),cycle?r*(.038+.028*cos(wheelSets[1][0].rotation.x*18)):0,
+  riding&&rideType===0?.038*r:0,car?.048+.048*r:0,car?.039+.025*r:0]
+ driveAudio.forEach(({src,gain},i)=>{
+  gain.setTargetAtTime(levels[i],t,.052)
+  if(i>=2)src.frequency.setTargetAtTime(i===2?147+441*r:(54+82*r)*(i===4?2:1),t,.08)
+ })
+}
+
+
 const fleet=racks.map(([x,z,a])=>{
  const bike=scooter.clone()
  bike.visible=true;bike.position.set(x,.036,z);bike.rotation.set(0,a,0,'YXZ')
@@ -261,9 +397,9 @@ function bikeHit(x,z,skip=null){
  for(const b of fleet){
   if(b===skip||!b.visible)continue
   let dx=x-b.position.x,dz=z-b.position.z
-  if(abs(dx)>1.3||abs(dz)>1.3)continue
+  const car=b.userData.type===2
   let a=b.rotation.y
-  if(abs(dx*cos(a)-dz*sin(a))<.51&&abs(dx*sin(a)+dz*cos(a))<1.07)return true
+  if(abs(dx*cos(a)-dz*sin(a))<(car?1.07:.51)&&abs(dx*sin(a)+dz*cos(a))<(car?1.89:1.07))return true
  }
  return false
 }
@@ -278,7 +414,7 @@ function accessible(b,x,z){
  return true
 }
 function nearby(){
- if(!personal||!personal.visible)return false
+ if(!personal||!personal.visible||(personal.userData.type||0)!==rideType)return false
  const q=personal.position
  return q.distanceTo(actor.position)<1.83&&accessible(personal,q.x,q.z)
 }
@@ -293,7 +429,7 @@ function summon(){
    const y=t=>walkY(x+t*sin(h),z+t*cos(h))
    b.position.set(x,y(0),z);b.rotation.set(Math.atan2(y(-.568)-y(.568),1.136),h,0,'YXZ')
    if(bikeOverlapsPlayer(b))continue
-   personal=b;b.visible=true;dirty=true;actions();return
+   setParkedModel(b);personal=b;b.visible=true;dirty=true;actions();return
   }
  }
  b.position.copy(original);b.rotation.copy(rot);b.visible=true;$('help').textContent='身旁空间不足，请走到空地再按 E'
@@ -303,8 +439,8 @@ function summon(){
  }
 }
 function rideClear(x,z,a){
- for(let r of [-.52,0,.52]){
-  let u=x+r*sin(a),v=z+r*cos(a)
+ for(let r of (rideType===2?[-1.38,-.7,0,.7,1.38]:[-.52,0,.52]))for(let side of (rideType===2?[-.53,0,.53]:[0])){
+  let u=x+r*sin(a)+side*cos(a),v=z+r*cos(a)-side*sin(a)
   if(hit(u,v)||abs(walkY(x,z)-walkY(u,v))>.27)return false
  }
  return true
@@ -324,16 +460,17 @@ function park(step){
   }
   if(!free){b.visible=false;speed=0;return}
  }
- currentBike=null;scooter.visible=riding=false;speed=0;actor.rotation.x=0
+ currentBike=null;vehicleModels[rideType].visible=riding=false;speed=0;actor.rotation.x=0
 }
 function resetMotion(){basketball.stop();park(false);if(window.heliReset)heliReset();air=vy=speed=0}
 function actions(){
+ $('vehicle').hidden=inside||!mode||flying||riding
  $('actions').hidden=!mode;$('ride').hidden=inside||!mode||flying;$('jump').hidden=riding||flying
- $('ride').textContent=riding?'下车 · E':nearby()?'骑车 · E':'召车 · E'
+ $('ride').textContent=riding?'下车 · E':nearby()?'上车 · E':'召车 · E'
  const hb=$('heliBtn'),bb=$('boomBtn')
  if(hb){hb.hidden=inside||!mode;hb.textContent=flying?'降落 · F':(typeof heliNear==='function'&&heliNear())?'登机 · F':'直升机 · F'}
  if(bb){bb.hidden=inside||!mode||!(flying||(typeof heliOut!=='undefined'&&heliOut))}
- if(mode)$('help').textContent=flying?'W/S 前后飞行　·　A/D 转向　·　空格上升 / Shift 下降　·　F 降落　·　G 引爆跳机':riding?'W 前进　·　S 刹车 / 倒车　·　A D 转向　·　E 下车　·　F 直升机':'WASD 移动　·　空格跳跃'+(inside?'':'　·　E 电动车　·　F 直升机')+'　·　M 地图'
+ if(mode)$('help').textContent=flying?'W/S 前后飞行　·　A/D 转向　·　空格上升 / Shift 下降　·　F 降落　·　G 引爆跳机':riding?'W 前进　·　S 刹车 / 倒车　·　A D 转向　·　E 下车　·　F 直升机':'WASD 移动　·　P 切换步速　·　空格跳跃'+(inside?'':'　·　V 切换车型　·　E 上下车　·　F 直升机')+'　·　M 地图'
 }
 function mount(){
  if(inside||flying||air||vy||basketball.busy)return
@@ -346,11 +483,12 @@ function mount(){
   const {x,z}=b.position
   if(!rideClear(x,z,b.rotation.y)){b.visible=true;return}
   currentBike=b;actor.position.copy(b.position);actor.rotation.copy(b.rotation)
-  yaw=b.rotation.y;pitch=.175;riding=scooter.visible=true
+  yaw=b.rotation.y;pitch=.235;riding=vehicleModels[rideType].visible=true
  }
  stop();actions();dirty=true
 }
 function jump(){
+ unlockCampusAudio()
  if(flying||basketball.busy)return
  if(!mode)switchMode(1)
  if(!riding&&!air&&!vy){vy=4.55;dirty=true}
@@ -359,17 +497,18 @@ $('jump').onclick=e=>{e.currentTarget.blur();jump()}
 $('ride').onclick=e=>{e.currentTarget.blur();mount()}
 function drive(dt,dx,dz){
  let steer=clamp(dx+(keys.ArrowRight||0)-(keys.ArrowLeft||0),-1,1)
+ steeringWheel.rotation.z+=(-steer*.94-steeringWheel.rotation.z)*min(1,dt*10)
  const a=yaw-steer*dt*(2.15-.041*abs(speed)),p=actor.position
  if(rideClear(p.x,p.z,a))yaw=a
  actor.rotation.y=yaw
- let throttle=clamp(-dz,-1,1),goal=throttle*(throttle>0?18:3)
- let dv=dt*(speed*throttle<0?42:throttle>0?14:throttle<0?6:25)
+ let throttle=clamp(-dz,-1,1),goal=throttle*(throttle>0?rideMax[rideType]:rideType===1?1.4:3)
+ let dv=dt*(speed*throttle<0?42:throttle>0?rideAccel[rideType]:throttle<0?6:rideType===2?20:6)
  speed+=clamp(goal-speed,-dv,dv)
  const n=Math.ceil(abs(speed*dt)/.09)
  for(let i=0;i<n;i++){
   let ds=speed*dt/n,x=p.x-ds*sin(yaw),z=p.z-ds*cos(yaw)
   if(!rideClear(x,z,yaw)||abs(walkY(x,z)-p.y)>.27){speed=0;break}
-  p.set(x,walkY(x,z),z);for(let wheel of wheels)wheel.rotation.x-=ds/.266
+  p.set(x,walkY(x,z),z);for(let wheel of wheelSets[rideType])wheel.rotation.x-=ds/[.266,.315,.311][rideType]
  }
  if(p.distanceTo(sun.target.position)>34)light()
  const wheelY=r=>walkY(p.x+r*sin(yaw),p.z+r*cos(yaw))
@@ -401,13 +540,34 @@ function light(){
  sun.shadow.normalBias=mode===0?.13:.037;render.shadowMap.needsUpdate=true;dirty=true
  $('time').style.display=inside?'none':'inline-flex';$('time').innerHTML=ico(paths[isNight||isDusk?6:5])+'<span>'+timeLabels[ph]+'</span>'}
 $('time').onclick=()=>{if(inside)return;timePhase=(timePhase+1)%4;light()}
+const paces=[['正常',1,1],['漫步',.66,.81],['慢步',.4,.63]]
+let pace=0,lookX=0,lookY=0
+const paceButton=document.createElement('button')
+paceButton.id='pace';paceButton.title='P 切换步速 · 正常 / 漫步 / 慢步'
+$('modes').append(paceButton)
+function setPace(i){
+ pace=i%paces.length
+ paceButton.textContent='P · 步速 '+paces[pace][0]
+ paceButton.setAttribute('aria-label','当前步速'+paces[pace][0]+'，点击切换')
+}
+setPace(0)
+paceButton.onclick=()=>{setPace(pace+1);paceButton.blur()}
+function easeLook(dt){
+ const fraction=1-Math.exp(-dt/.048)
+ const dx=lookX*fraction,dy=lookY*fraction
+ yaw+=dx;pitch=clamp(pitch+dy,-1.14,1.22)
+ lookX-=dx;lookY-=dy
+ if(Math.abs(lookX)<.00001)lookX=0
+ if(Math.abs(lookY)<.00001||pitch===1.22||pitch===-1.14)lookY=0
+}
 function switchMode(i,reset=true){
+ lookX=lookY=0
  if(!i)resetMotion()
  if(i===0&&inside){inside=false;room.visible=false;land.visible=world.visible=true;actor.position.set(-12,.09,-19);yaw=0}
  if(reset&&mode!==i){if(i===0){target.set(actor.position.x,3,actor.position.z);pitch=.58;dist=100}
  else if(!mode&&abs(target.x)<.1&&target.z===-54){actor.position.set(0,.1,14);pitch=-.05;yaw=0}else if(!mode){let x=target.x+sin(yaw)*12,z=target.z+cos(yaw)*12;for(let r=12;r<115;r+=1.6){x=target.x+sin(yaw)*r;z=target.z+cos(yaw)*r;if(!hit(x,z))break}if(hit(x,z)){x=9;z=-45}actor.position.set(x,walkY(x,z),z);pitch=.13}}
- mode=i;if(!i&&document.pointerLockElement)document.exitPointerLock?.();actor.visible=mode===1;buttons.forEach((b,j)=>b.classList.toggle('selected',i===j))
- $('help').textContent=!i?'拖动环绕　·　滚轮缩放　·　右键或 WASD 平移　·　M 地图　·　T 昼夜':'点击画面锁定视角（ESC 退出）　·　WASD 移动　·　Shift 奔跑　·　空格跳跃　·　E 电动车　·　T 昼夜'
+ mode=i;if(!i&&document.pointerLockElement)document.exitPointerLock?.();if(i===2&&riding)pitch=.235;actor.visible=mode===1;buttons.forEach((b,j)=>b.classList.toggle('selected',i===j))
+ $('help').textContent=!i?'拖动环绕　·　滚轮缩放　·　右键或 WASD 平移　·　M 地图　·　T 昼夜':'点击画面锁定视角（ESC 退出）　·　WASD 移动　·　P 切换步速　·　Shift 奔跑　·　空格跳跃　·　V 切换车型　·　E 上下车　·　T 昼夜'
  actions();dirty=true;light()}
 function go(i){
  resetMotion()
@@ -529,7 +689,7 @@ function move(dx,dz){
  // Preserve absolute foot height when jumping onto a ledge or leaving it.
  if(!riding&&(air>0||rise<-.325)){
   air=max(0,air-rise/humanScale)
-  if(!air&&vy<0)vy=0
+  if(!air&&vy<0){if(vy< -1.4)stepSound(0,true);vy=0}
  }
  p.set(a,y,b)
  }
@@ -557,6 +717,7 @@ document.addEventListener('pointerlockchange',()=>{pointers.clear();gap=0;docume
 document.addEventListener('mousemove',e=>{
  if(document.pointerLockElement!==screen3||!mode)return
  let dx=e.movementX||0,dy=e.movementY||0
+ if(mode===2&&!riding&&!flying){lookX-=dx*.0028;lookY+=dy*.0024;return}
  if(!riding||rideClear(actor.position.x,actor.position.z,yaw-dx*.0028))yaw-=dx*.0028
  pitch=clamp(pitch+dy*.0024,-1.14,1.22);dirty=true
 })
@@ -581,6 +742,7 @@ screen3.onpointermove=e=>{
  if(!mode&&pointers.size===2){let [a,b]=[...pointers.values()],l=Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY)
  if(gap&&l)dist=clamp(dist*gap/l,10,1100);gap=l;move(-dx*dist*.0017,-dy*dist*.0017)}
  else if(!mode&&(e.buttons===2||e.shiftKey))move(-dx*dist/innerHeight,-dy*dist/innerHeight)
+ else if(mode===2&&!riding&&!flying){lookX-=dx*.005;lookY+=dy*.004}
  else{if(!riding||rideClear(actor.position.x,actor.position.z,yaw-dx*.005))yaw-=dx*.005;pitch=clamp(pitch+dy*(mode?.004:-.004),mode?-1.14:.08,mode?1.22:1.55)}
  dirty=true}
 screen3.oncontextmenu=e=>e.preventDefault()
@@ -592,10 +754,11 @@ joy.onpointermove=e=>{if(!joy.hasPointerCapture(e.pointerId))return;let r=joy.ge
 function stop(){speed=0;keys={};joyX=joyY=0;$('stick').style.transform=''}
 joy.onlostpointercapture=onblur=stop
 onkeydown=e=>{if(e.code==='KeyM'&&!e.repeat){if(document.pointerLockElement)document.exitPointerLock?.();showMap();return}if($('dlg').open)return;
+ if(e.code==='KeyP'&&mode&&!riding&&!flying){if(!e.repeat)setPace(pace+1);return}
+ if(e.code==='KeyV'){if(!e.repeat)chooseVehicle();return}
  const skill=basketball.keys[e.code]
  if(skill){e.preventDefault();if(!e.repeat)skill();return}
  if(e.code==='KeyT'&&!e.repeat&&!inside){timePhase=(timePhase+1)%4;light();return}
- if(e.code==='KeyP'&&!e.repeat){$('perf').hidden=!$('perf').hidden;return}
  if(e.code==='KeyF'){e.preventDefault();if(!e.repeat&&window.heliToggle)heliToggle();return}
  if(e.code==='KeyG'){e.preventDefault();if(!e.repeat&&window.heliExplode)heliExplode();return}
  if(e.code==='Space'||e.code==='KeyE'){e.preventDefault();keys[e.code]=1;if(!e.repeat){if(e.code==='Space'){if(!flying)jump()}else mount()}return}
@@ -726,7 +889,14 @@ function frame(now){
  dirty=true
  if(touring){let t=(now-touring)/55000;fly(clamp(t,0,1));if(t>=1)cancelTour()}
  let dt=min(.085,(now-last)/1000);last=now;let dx=(keys.KeyD||0)-(keys.KeyA||0)+joyX,dz=(keys.KeyS||0)-(keys.KeyW||0)+(mode?((keys.ArrowDown||0)-(keys.ArrowUp||0)):0)+joyY,len=Math.hypot(dx,dz),run=keys.ShiftLeft||keys.ShiftRight||Math.hypot(joyX,joyY)>.86
- let spd=(mode?humanScale*(inside?2:run?8:3.5):max(14,dist*.48)*(run?2:1))*dt/max(1,len)
+ const walking=mode&&!riding&&!flying
+ paceButton.hidden=!walking
+ if(walking&&mode===2){
+  lookX+=dt*((keys.ArrowLeft||0)-(keys.ArrowRight||0))*1.9
+  easeLook(dt)
+ }else lookX=lookY=0
+ const gait=paces[walking&&!run?pace:0]
+ let spd=gait[1]*(mode?humanScale*(inside?2:run?8:3.5):max(14,dist*.48)*(run?2:1))*dt/max(1,len)
  if(window.heliTick)heliTick(dt)
  if(!flying&&(vy||air)){
   air+=vy*dt-6.5*dt*dt;vy=max(-38,vy-13*dt)
@@ -735,18 +905,18 @@ function frame(now){
    actor.position.x+=(sx-actor.position.x)*min(1,dt*8)
    actor.position.z+=(sz-actor.position.z)*min(1,dt*8)
   }
-  if(air<=0){air=vy=0;if(!inside)actor.position.y=walkY(actor.position.x,actor.position.z);actions()}
+  if(air<=0){if(vy< -2.4&&!riding)stepSound(0,true);air=vy=0;if(!inside)actor.position.y=walkY(actor.position.x,actor.position.z);actions()}
   dirty=true
  }
  if(flying)flyHeli(dt,dx,dz)
  else if(riding)drive(dt,dx,dz)
- else if(!basketball.busy&&len>.05&&move(dx*spd,dz*spd)){steps+=dt*(run?12:8);moving=min(1,moving+dt*8)}
+ else if(!basketball.busy&&len>.05&&move(dx*spd,dz*spd)){steps+=dt*(run?12:8*gait[2]);moving+=(gait[1]/gait[2]-moving)*(1-Math.exp(-dt*13))}
  else if(moving){moving=max(0,moving-dt*7);dirty=true}
- if(!riding&&!flying&&(keys.ArrowLeft||keys.ArrowRight)){yaw+=dt*((keys.ArrowLeft||0)-(keys.ArrowRight||0))*1.9;dirty=true}
+ if(mode!==2&&!riding&&!flying&&(keys.ArrowLeft||keys.ArrowRight)){yaw+=dt*((keys.ArrowLeft||0)-(keys.ArrowRight||0))*1.9;dirty=true}
  if(!mode&&(keys.ArrowUp||keys.ArrowDown)){if(mode)move(0,spd*((keys.ArrowDown||0)-(keys.ArrowUp||0)));else dist=clamp(dist*Math.exp(dt*((keys.ArrowDown||0)-(keys.ArrowUp||0))),10,1100);dirty=true}
  if(!inside&&cam.position.x/siteScale< -135&&cam.position.z/siteScale> -184&&cam.position.y/siteScale<35)dirty=true
  if(dirty){
- if(mode&&!inside&&!riding&&!flying){let label=nearby()?'骑车 · E':'召车 · E';if($('ride').textContent!==label)$('ride').textContent=label;if($('heliBtn')&&typeof heliNear==='function'){let hl=heliNear()?'登机 · F':'直升机 · F';if($('heliBtn').textContent!==hl)$('heliBtn').textContent=hl}}
+ if(mode&&!inside&&!riding&&!flying){let label=nearby()?'上车 · E':'召车 · E';if($('ride').textContent!==label)$('ride').textContent=label;if($('heliBtn')&&typeof heliNear==='function'){let hl=heliNear()?'登机 · F':'直升机 · F';if($('heliBtn').textContent!==hl)$('heliBtn').textContent=hl}}
  basketball.advance(dt,run)
  animateStudent(dt,basketball.busy||run)
  basketball.pose(dt)
@@ -754,7 +924,16 @@ function frame(now){
  if(!mode){cam.position.copy(target).addScaledVector(back,dist);cam.position.y=max(2.1,cam.position.y);cam.lookAt(target)}
  else{let p=actor.position.clone();p.y+=humanScale*(air+(mode===2?1.63:1.36))+(riding?.17:flying?.28:0);let d=0
  basketball.camera(p,back)
- body.visible=!(mode===2&&flying)
+ cockpit.visible=riding&&mode===2&&rideType!==2
+ // First-person equipment and the ball are siblings of the avatar.
+ actor.visible=true
+ studentHead.visible=mode!==2
+ body.visible=mode!==2&&!(riding&&rideType===2)
+ if(riding&&mode===2){
+  actor.visible=true
+  const offset=rideType===2?V(-.27,1.086,.088):V(0,1.438,.055)
+  p.copy(actor.position).add(offset.applyQuaternion(actor.quaternion))
+ }
  if(mode===1&&!inside&&!flying&&Math.hypot(p.x-cx,p.z-cz)<13&&pitch<-.45){
    // Keep steep views of the dial clear of the student and the low hedge.
    p.y+=.27;actor.visible=false
@@ -769,6 +948,6 @@ function frame(now){
  $('mini').style.display=inside?'none':'block';$('loc').textContent=inside?roomName:!mode&&dist>176?(p.z<-220?'北区鸟瞰':'校园全景'):!mode&&abs(p.x)<11&&p.z>-142?'银杏广场':name}
  scene.fog.density=inside?.013:mode?.0023:clamp(.245/dist,.00034,.00212)
  scene.fog.density/=siteScale;if(!inside)for(const part of staticParts)part.o.visible=!mode||flying||part.center.distanceToSquared(cam.position)<part.limit*part.limit
- cam.position.multiplyScalar(siteScale);render.render(scene,cam);dirty=false}
+ cam.position.multiplyScalar(siteScale);winterFrame(dt);updateDriveAudio();render.render(scene,cam);renderedWinterFrames++;dirty=false}
  requestAnimationFrame(frame)}
 Promise.all(jxMaps).then(()=>{home();actor.position.set(0,walkY(0,14),14);yaw=0;pitch=.08;switchMode(1,false);last=fpsLast=performance.now();frame(last);$('load').style.display='none';window.ready=true})

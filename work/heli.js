@@ -258,7 +258,7 @@ function updateRotorAudio(){
  try{
   const now=heliAC.currentTime
   const activeRPM=flying?heliRPM:(heliOut&&parkedHeli.visible?parkedRPM:0)
-  if(activeRPM<.15||inside||document.hidden){
+  if(activeRPM<.15||muted||inside||document.hidden){
    rotorAudio.masterGain.gain.setTargetAtTime(0,now,.06);return
   }
   const frac=clamp(activeRPM/28,0,1)

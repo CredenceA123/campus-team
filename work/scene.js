@@ -82,7 +82,88 @@ const grass=surface(`outgoingLight*=.69+.46*fb(wp.xz*.18)+.18*noise(wp.xz*39.);`
 const lit=new T.MeshBasicMaterial(),cube=new T.BoxGeometry(),plane=new T.PlaneGeometry(),cylinder=new T.CylinderGeometry(1,1,1,12),ball=new T.IcosahedronGeometry(1,1),cone=new T.ConeGeometry(1,1,10)
 const white=0xf4f2e8,con=0xc5c6c2,roof=0x707984,ink=0x27323b,grey=0x949697,blue=0x35627d,gold=0xffbf45,red=0xd52225,green=0x52762f,pink=0xd6bda8
 let area='地面',base=land,batches=new Map(),obj=new T.Object3D(),blocks=[],trees=[]
+// 独立随机序列，做旧不改变树木与车辆的位置。
+function patinaMap(metal){
+ let state=metal?157:914
+ const random=()=>((state=Math.imul(state,1664525)+1013904223>>>0)/4294967296)
+ return texture(1024,1024,(g,w,h)=>{
+  g.fillStyle=metal?'#f4f3ef':'#faf8f4';g.fillRect(0,0,w,h)
+  function patch(x,y,r,tone){
+   const grad=g.createRadialGradient(x,y,0,x,y,r)
+   grad.addColorStop(0,tone);grad.addColorStop(1,'rgba(90,77,55,0)')
+   g.fillStyle=grad;g.fillRect(x-r,y-r,r*2,r*2)
+  }
+  for(let i=0;i<160;i++){
+   const x=random()*w,y=random()*h
+   patch(x,y,6+random()*64,metal?'#6753432a':'#827a691c')
+   if(metal){
+    for(let j=0;j<20;j++){
+     const u=x+(random()-.5)*24,v=y+(random()-.5)*20
+     g.fillStyle=j%3?'#a8562ab0':'#5a3a29bb'
+     g.fillRect(u,v,1+random()*4,random()*4)
+    }
+    g.strokeStyle='#594f4938';g.lineWidth=.4+random()
+    g.beginPath();g.moveTo(x,y);g.lineTo(x+random()*50,y+random()*12);g.stroke()
+   }else{
+    const len=15+random()*146
+    const stain=g.createLinearGradient(x,y,x,y+len)
+    stain.addColorStop(0,'#70563b22');stain.addColorStop(1,'#70563b00')
+    g.fillStyle=stain
+    for(let k=0;k<6;k++)g.fillRect(x+random()*13,y,random()*4,len*random())
+   }
+  }
+  const img=g.getImageData(0,0,w,h),d=img.data
+  for(let i=0;i<d.length;i+=4){
+   const v=(random()-.5)*(metal?31:18)-(random()<.009?48:0)
+   for(let j=0;j<3;j++)d[i+j]+=v
+  }
+  g.putImageData(img,0,0)
+ })
+}
+const oldWall=surface(`
+ vec3 n=abs(inverseTransformDirection(normal,viewMatrix));
+ vec2 p=vec2(n.x>n.z?wp.z:wp.x,wp.y);
+ float damp=(1.-smoothstep(.05,1.25,wp.y))*(.45+.55*fb(p*3.));
+ float streak=fb(p*vec2(8.,.56));
+ float dirt=.23*smoothstep(.48,.88,streak)+.34*damp;
+ float joint=smoothstep(.45,.49,abs(fract(p.y*7.)-.5));
+ float closeUp=1.-smoothstep(14.,64.,distance(cameraPosition/${siteScale},wp));
+ outgoingLight*=1.-(1.-n.y)*(dirt*vec3(.91,.98,1.)+.067*joint*closeUp);
+`)
+const oldSteel=surface(`
+ vec3 n=inverseTransformDirection(normal,viewMatrix);
+ vec3 eye=normalize(cameraPosition/${siteScale}-wp);
+ float pit=fb(vec2(wp.x+wp.z,wp.y)*19.);
+ float rust=smoothstep(.68,.86,pit)*(1.-smoothstep(9.,44.,distance(cameraPosition/${siteScale},wp)));
+ outgoingLight=mix(outgoingLight,vec3(.23,.083,.028)*(.9-.73*uNight),rust*.57);
+ outgoingLight+=vec3(.11,.102,.085)*pow(max(0.,dot(eye,reflect(-normalize(uSunDir),n))),19.)*(1.-uNight)*(1.-pit);
+`)
+// 按实体尺寸平铺；与 GLB 导出的 UV 保持一致。
+for(const [m,period] of [[oldWall,6.4],[oldSteel,1.48]]){
+ m.map=patinaMap(m===oldSteel);m.userData.period=period
+ const compile=m.onBeforeCompile
+ m.onBeforeCompile=s=>{
+  compile(s)
+  s.vertexShader=s.vertexShader.replace('#include <uv_vertex>',`#include <uv_vertex>
+   vec3 dim=vec3(length(instanceMatrix[0].xyz),length(instanceMatrix[1].xyz),length(instanceMatrix[2].xyz));
+   vec2 extent=abs(normal.y)>.99?dim.xz:vec2(abs(normal.x)>.99?dim.z:dim.x,dim.y);
+   vMapUv=(uv*max(extent,vec2(.12))+instanceMatrix[3].xy+instanceMatrix[3].z*vec2(.73,.31))/${period.toFixed(2)};
+  `)
+ }
+}
+const steelPaint=new Set([ink,roof,0x737d83,0x142332,0x0b6344,0x929999,0x455969,0xadbcc1,0x89949b,0x94b7be,0x7592a4,0x286799,0xf2bc41,0xb62231,0x8e9796])
+function agedFinish(g,c,w,h,d){
+ const thin=min(w,h,d),long=max(w,h,d)
+ if(g===cube){
+  if(area==="门厅金属构件"||steelPaint.has(c)&&thin<.36||thin<.15&&long>.43&&[con,white,grey,0x8a9694,0x626969].includes(c))return oldSteel
+  if(h>.68&&max(w,d)>.65&&c!==blue&&c!==green&&c!==ink&&c!==red&&c!==gold&&c!==roof&&c!==0x0b6344)return oldWall
+ }
+ if(g.type==='CylinderGeometry'&&w<.21&&h>.08&&(steelPaint.has(c)||[grey,white,con,0xf7f6ec,0x398cc6,0xf2c53d,0xb6363c,0x8a9694,0x626969].includes(c)))return oldSteel
+ if(g.type==='TorusGeometry'&&c===red)return oldSteel
+ return basic
+}
 function put(g,m,c,x,y,z,w,h,d,a=0,b=0,k=0){
+ if(m===basic)m=agedFinish(g,c,w,h,d)
  obj.position.set(x,y,z);obj.scale.set(w,h,d)
  if(a?.isQuaternion)obj.quaternion.copy(a);else obj.rotation.set(b,a,k,'YXZ')
  obj.updateMatrix()
@@ -553,6 +634,20 @@ for(let i=-3;i<=3;i++)flag(2.08*i-.54,9.41,0,1.38)
  sign('介休一中',x+.128*sin(a),2.63,z+.128*cos(a),4.53,.97,'#f79951',a)
 }
 
+const pondSurface=surface(`
+vec2 waterP=wp.xz;
+float w1=sin(waterP.x*3.4+uTime*1.8+fb(waterP*1.4)*4.);
+float w2=cos(waterP.y*4.1-uTime*1.5+fb(waterP*2.1+3.2)*3.5);
+vec3 wnorm=normalize(vec3((w1+w2)*.055,1.,(w1-w2)*.055));
+vec3 vdir=normalize(cameraPosition/${siteScale}-wp);
+vec3 rr=reflect(-vdir,wnorm);
+float fres=mix(.22,.92,pow(1.-max(0.,dot(wnorm,vdir)),3.5));
+vec3 skyRef=mix(mix(vec3(.12,.38,.62),vec3(.45,.72,.96),clamp(rr.y,0.,1.)),vec3(.95,.52,.32),dusk);
+skyRef=mix(skyRef,vec3(.03,.06,.12),uNight);
+float glint=pow(max(0.,dot(rr,normalize(uSunDir))),140.)*(1.-uNight)*1.8;
+vec3 deepWater=outgoingLight*(.58+.08*(w1+w2))+vec3(.03,.12,.14);
+outgoingLight=mix(deepWater,skyRef,fres)+vec3(1.,.94,.8)*glint;`)
+const pondColor=0x287982
 area='银杏广场 · 心声'
 {
  const saved=area
@@ -573,7 +668,8 @@ for(let i=-5;i<=5;i++)for(let t of [-1,1])ground(10*t,-35+i*2.4,7.45,.019,0x7368
 
 for(let z of [-34,-90,-123]){
  B(0,.17,z,11.3,.34,25,con);B(0,.36,z,10.8,.1,24.6,0x879344)
- B(0,.47,z,6,.2,17.6,white);B(0,.58,z,5.54,.08,17.1,0x509b91)
+ B(0,.47,z,6,.2,17.6,white);B(0,.58,z,5.54,.08,17.1,pondColor)
+ ground(0,z,5.54,17.1,pondColor,.624,pondSurface)
  block(0,z,10.9,24.6)
  for(let s of [-1,1]){hedge(s*4.65,z,1.2,23,1.01);hedge(0,z+s*11,9.6,1,1)
  for(let i=-4;i<=4;i++)plant(s*3.75,z+i*2,.75,pick([0xabb546,0x6e8825,0xa64034]),.39)}
@@ -1906,20 +2002,7 @@ area='时光路 · 水池与树阵'
 ground(-211,-205,115,36,0xd6c3a9,.036,paving)
 for(let j=0;j<13;j++)ground(-262+j*8.7,-205,.16,35.6,0xa38b78,.043)
 const pondX=-235,pondZ=-205
-const pondSurface=surface(`
-vec2 waterP=wp.xz;
-float w1=sin(waterP.x*3.4+uTime*1.8+fb(waterP*1.4)*4.);
-float w2=cos(waterP.y*4.1-uTime*1.5+fb(waterP*2.1+3.2)*3.5);
-vec3 wnorm=normalize(vec3((w1+w2)*.055,1.,(w1-w2)*.055));
-vec3 vdir=normalize(cameraPosition/${siteScale}-wp);
-vec3 rr=reflect(-vdir,wnorm);
-float fres=mix(.22,.92,pow(1.-max(0.,dot(wnorm,vdir)),3.5));
-vec3 skyRef=mix(mix(vec3(.12,.38,.62),vec3(.45,.72,.96),clamp(rr.y,0.,1.)),vec3(.95,.52,.32),dusk);
-skyRef=mix(skyRef,vec3(.03,.06,.12),uNight);
-float glint=pow(max(0.,dot(rr,normalize(uSunDir))),140.)*(1.-uNight)*1.8;
-vec3 deepWater=outgoingLight*(.58+.08*(w1+w2))+vec3(.03,.12,.14);
-outgoingLight=mix(deepWater,skyRef,fres)+vec3(1.,.94,.8)*glint;`)
-ground(pondX,pondZ,12.55,12.55,0x287982,.21,pondSurface)
+ground(pondX,pondZ,12.55,12.55,pondColor,.21,pondSurface)
 block(pondX,pondZ,13,13)
 for(let t of [-1,1]){
  ground(pondX+t*5,pondZ+7.15,2.13,.66,0x707b81,.052,wetStone,t*.19)
@@ -2829,13 +2912,16 @@ function updateCourtDoors(p){
 area='篮球场 · 运动群雕'
 const silver=new T.MeshPhongMaterial({specular:0xbac8da,shininess:68})
 silver.onBeforeCompile=shader=>{
+ shader.vertexShader="varying vec3 alloyPoint;\n"+shader.vertexShader.replace("#include <begin_vertex>","#include <begin_vertex>\n alloyPoint=(instanceMatrix*vec4(position,1.)).xyz;")
+ shader.fragmentShader="varying vec3 alloyPoint;\n"+shader.fragmentShader
  shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
  vec3 refl=inverseTransformDirection(reflect(-normalize(vViewPosition),normal),viewMatrix);
  float horizon=refl.y+.044*sin(21.*refl.x)+.018*cos(35.*refl.z);
  vec3 env=mix(vec3(.063,.044,.036),vec3(.53,.67,.79),smoothstep(.01,.15,horizon));
  env+=vec3(.33,.18,.083)*smoothstep(.16,.94,-horizon)+vec3(.42,.35,.26)*exp(-abs(horizon-.19)*18.);
  env+=vec3(1.,.87,.71)*pow(max(dot(refl,normalize(vec3(-.6,.5,.3))),0.),38.);
- outgoingLight=outgoingLight*.19+env*.92;
+ float scratch=fract(sin(dot(floor(vec2(alloyPoint.x+alloyPoint.z,alloyPoint.y)*vec2(96.,410.)),vec2(15.77,32.11)))*4375.);
+ outgoingLight=outgoingLight*.22+env*(.79+.06*scratch);
  #include <opaque_fragment>`)
 }
 {
