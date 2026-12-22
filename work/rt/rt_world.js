@@ -7,7 +7,10 @@ const rtLeafAmbient = { value: 1 };
 
 /* ----------------------- wind + translucent foliage ----------------------- */
 function rtPatchFoliage(material, isDepth) {
-  material.onBeforeCompile = s => {
+  const previousCompile = material.onBeforeCompile;
+  material.onBeforeCompile = function (s, renderer) {
+    // Keep the v55 winter wrapper (snow on leaves) and any other earlier hooks.
+    if (previousCompile) previousCompile.call(this, s, renderer);
     s.uniforms.rtWindTime = rtWindTime; s.uniforms.rtWindAmp = rtWindAmp;
     let head = 'uniform float rtWindTime;uniform float rtWindAmp;\n';
     if (!isDepth) {

@@ -1,11 +1,13 @@
+const { startTestGate } = require('./gate-test-helper.cjs')
 const {chromium}=require('playwright'),assert=require('node:assert/strict')
 ;(async()=>{
+const __gate = await startTestGate();
  const b=await chromium.launch({channel:process.env.BROWSER_CHANNEL||'msedge',args:['--enable-unsafe-swiftshader']})
  try{
  const p=await b.newPage({viewport:{width:1260,height:800}})
- await p.goto(require('url').pathToFileURL(process.cwd()+'/outputs/介休一中·校园漫游.html').href,{timeout:180000})
+ await p.goto(__gate.gameUrl,{timeout:180000})
  await p.waitForFunction(()=>window.ready,null,{timeout:90000})
- await p.waitForFunction(()=>{if(typeof rtEnterGame==='function'){if(typeof rtState==='undefined'||!rtState.introShown)return false;rtEnterGame('walk');document.exitPointerLock?.();}return true},null,{timeout:15000});await p.waitForTimeout(120)
+ await p.waitForFunction(()=>{if(typeof rtEnterGame==='function'){if(window.__campusGateLocked||typeof rtState==='undefined'||!rtState.introShown)return false;rtEnterGame('walk');document.exitPointerLock?.();}return true},null,{timeout:15000});await p.waitForTimeout(120)
  const ev=f=>p.evaluate(f)
  const E=()=>p.keyboard.press('e')
  await ev(()=>go(9))
@@ -37,5 +39,5 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict')
   if(speed!==-3)throw Error('reverse')
   return {top,braking,reverse:speed}
  }))
- }finally{await b.close()}
+ }finally{await b.close();await __gate.stop()}
 })().catch(e=>{console.error(e);process.exit(1)})

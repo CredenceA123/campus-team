@@ -73,8 +73,8 @@ body:not(.rt-started) #weather,body.rt-hudless #weather{opacity:0;pointer-events
 #leafPanel select{float:right;color:inherit;font:inherit;border:1px solid #99afa6;border-radius:6px;background:#fff}
 #nav #leaves{padding:0 12px;font-size:12.5px}
 @media(max-width:1180px){#weather{top:82px;right:12px;left:auto;transform:none}}
-@media(max-width:820px),(max-height:580px){#weather{top:104px;right:12px;left:auto;transform:none}}
-@media(max-width:560px){#weather{top:100px;right:8px;gap:2px;padding:3px}#weather button{height:30px;padding:0 8px;font-size:11px}}
+@media(max-width:820px),(max-height:580px){#weather{top:112px;right:12px;left:auto;transform:none}}
+@media(max-width:560px){#weather{top:112px;right:8px;gap:2px;padding:3px}#weather button{height:30px;padding:0 8px;font-size:11px}}
 </style></head><body>
 <header id="header" class="hud glass"><div id="mark"><svg viewBox="0 0 32 32"><path d="M3 26h26M5 23V13l7-1v11m9 0V13l6 1v9M13 23V5h6v18m-3-10v10M3 10l9-2m8 0 9 2"/><circle cx="16" cy="8.5" r="1.7"/></svg></div><div class="rt-brandtext"><strong>介休一中</strong><small><i></i><span>光启 MAX 复刻 · 第 55 版</span> / <b id="loc">银杏广场</b></small></div></header>
 <button id="time" class="hud glass" title="切换时段（T）"></button>
@@ -88,7 +88,7 @@ body:not(.rt-started) #weather,body.rt-hudless #weather{opacity:0;pointer-events
 <button id="mini" class="hud glass" title="展开地图"><canvas id="radar" width="256" height="256"></canvas></button>
 <div id="rtMouseHint"><kbd>点击画面</kbd> 锁定鼠标视角　·　<kbd>Esc</kbd> 释放鼠标　·　<kbd>C</kbd> 设置</div>
 <div id="rtReticle"></div>
-<div id="weather" class="paper" aria-label="校园版本"><button id="regular">常景</button><button id="snow">❄ 雪景</button><button id="intensity" title="点击切换小雪、中雪、大雪">大雪</button><button id="sound">声音开</button></div>
+<div id="weather" class="paper" aria-label="校园版本"><button id="regular">常景</button><button id="snow">❄ 雪景</button><button id="intensity" title="点击切换小雪、中雪、大雪">大雪</button><button id="sound" title="游戏音效（脚步、风声、球声）开关">音效开</button><button id="musicBtn" aria-pressed="false" title="背景音乐：三班王强 · 青涩的时光">音乐关</button></div>
 <div id="leafPanel" popover>
  <label>草地可视距离 <select id="grassRange"><option value="16">近</option><option value="32">中</option><option value="56" selected>远</option><option value="80">极远</option></select></label>
  <label><input type="checkbox" id="leafOn"> 显示落叶</label>
@@ -109,4 +109,4 @@ body:not(.rt-started) #weather,body.rt-hudless #weather{opacity:0;pointer-events
 <button id="miniDummy" hidden></button>
 <div id="rtToast" role="status"></div><div id="rtPhotoBadge">沉浸观景 · 按 I 恢复界面（V 切换车型）</div>
 <div id="load"><div class="load-card"><div class="load-leaf"><svg viewBox="0 0 64 64"><path d="M32 58V35M32 35C19 35 9 26 7 15c11 0 21 6 25 15M32 35c2-14 12-24 25-26 0 13-9 24-25 26ZM32 35c-8-10-8-22-2-31 9 8 10 20 2 31Z"/></svg></div><div class="load-eyebrow">JIE XIU NO.1 HIGH SCHOOL</div><h1>走进介中</h1><p id="loadSub">正在加载第 55 版校园、PBR 材质与光启 MAX 实时管线…</p><div class="load-bar"><i></i></div><div class="load-meta"><span>HDR 实时渲染</span><span>PBR 材质与 SSR</span><span>昼夜流转</span><span>满载超采样</span></div></div></div>
-<script>/*THREE*/</script><script>window.onerror=(msg,src,line)=>{let e=document.getElementById('load');if(e){e.style.display='grid';e.innerHTML='<div class="load-card"><div class="load-eyebrow">LOAD ERROR</div><h1>启动遇到问题</h1><p>'+String(msg).replace(/[<>&]/g,'')+'</p><p style="margin-top:12px">建议使用下方独立的启动程序，或启用硬件加速后的 Edge / Chrome。</p></div>'}};</script><script>/*CODE*/</script></body></html>
+<script>window.__CAMPUS_MUSIC_SRC='/*MUSIC*/';window.__CAMPUS_PLATFORM_URL='/*PLATFORM_URL*/';</script><script>/*THREE*/</script><script>window.onerror=(msg,src,line)=>{let e=document.getElementById('load');if(e){e.style.display='grid';e.innerHTML='<div class="load-card"><div class="load-eyebrow">LOAD ERROR</div><h1>启动遇到问题</h1><p>'+String(msg).replace(/[<>&]/g,'')+'</p><p style="margin-top:12px">建议使用下方独立的启动程序，或启用硬件加速后的 Edge / Chrome。</p></div>'}};</script><script>/*CODE*/</script></body></html>

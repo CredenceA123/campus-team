@@ -1,12 +1,14 @@
-﻿const fs=require('fs'),path=require('path'),{chromium}=require('playwright'),assert=require('node:assert/strict')
+const { startTestGate } = require('./gate-test-helper.cjs')
+const fs=require('fs'),path=require('path'),{chromium}=require('playwright'),assert=require('node:assert/strict')
 ;(async()=>{
+const __gate = await startTestGate();
 const browser=await chromium.launch({channel:process.env.BROWSER_CHANNEL||'chrome',args:['--enable-unsafe-swiftshader']})
 try{
  const p=await browser.newPage({viewport:{width:1100,height:750}}),errs=[]
  p.on('pageerror',e=>{console.log(e.message);errs.push(e.message)});p.on('console',e=>{if(e.type()==='error')errs.push(e.text())})
- await p.goto(require('url').pathToFileURL(path.resolve('outputs/介休一中·校园漫游.html')).href,{timeout:90000})
+ await p.goto(__gate.gameUrl,{timeout:180000})
  await p.waitForFunction(()=>window.ready,null,{timeout:90000})
- await p.waitForFunction(()=>{if(typeof rtEnterGame==='function'){if(typeof rtState==='undefined'||!rtState.introShown)return false;rtEnterGame('walk');document.exitPointerLock?.();}return true},null,{timeout:15000});await p.waitForTimeout(120)
+ await p.waitForFunction(()=>{if(typeof rtEnterGame==='function'){if(window.__campusGateLocked||typeof rtState==='undefined'||!rtState.introShown)return false;rtEnterGame('walk');document.exitPointerLock?.();}return true},null,{timeout:15000});await p.waitForTimeout(120)
  const report=await p.evaluate(()=>{
  let errors=[],stats={points:0,ramps:0,checks:0,errors}
  function test(truth,what){stats.checks++;if(!truth)errors.push(what)}
@@ -367,5 +369,5 @@ for(let i of [4,5,6,8]){
  await p.setViewportSize({width:390,height:844});await p.click('#mapOpen');await p.locator('#places button').last().click()
  await p.waitForFunction(()=>!dirty);assert(await p.evaluate(()=>inside&&roomName==='礼堂内景'))
  console.log('browser errors',errs);assert.equal(errs.length,0);assert.equal(report.errors.length,0)
-}finally{await browser.close()}
+}finally{await browser.close();await __gate.stop()}
 })().catch(e=>{console.log(e);process.exit(1)})

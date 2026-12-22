@@ -1,11 +1,13 @@
+const { startTestGate } = require('./gate-test-helper.cjs')
 const {chromium}=require('playwright'),fs=require('fs');
 (async()=>{
+const __gate = await startTestGate();
 const b=await chromium.launch({channel:process.env.BROWSER_CHANNEL||'msedge',args:['--enable-unsafe-swiftshader']})
 const page=await b.newPage({viewport:{width:1280,height:720},deviceScaleFactor:process.env.HD?2:1})
 page.on('console',m=>{if(m.type()==='error')console.error(m.text().slice(0,1200))});page.on('pageerror',e=>console.error(e.message))
-await page.goto(require('url').pathToFileURL(process.cwd()+'/outputs/介休一中·校园漫游.html').href,{timeout:180000})
+await page.goto(__gate.gameUrl,{timeout:180000})
 await page.waitForFunction(()=>window.ready,null,{timeout:90000})
-await page.waitForFunction(()=>{if(typeof rtEnterGame==='function'){if(typeof rtState==='undefined'||!rtState.introShown)return false;rtEnterGame('walk');document.exitPointerLock?.();}return true},null,{timeout:15000});await page.waitForTimeout(120)
+await page.waitForFunction(()=>{if(typeof rtEnterGame==='function'){if(window.__campusGateLocked||typeof rtState==='undefined'||!rtState.introShown)return false;rtEnterGame('walk');document.exitPointerLock?.();}return true},null,{timeout:15000});await page.waitForTimeout(120)
 const assert=require('node:assert/strict')
 await page.evaluate(()=>{setWinter(true);switchMode(1);actor.position.set(fx,walkY(fx,fz),fz);yaw=3.14;pitch=-.10;dirty=true})
 await page.waitForFunction(()=>drifts?.visible)
@@ -51,4 +53,4 @@ const results=await page.evaluate(()=>{
  impactSound=old;return stats
 })
 console.log(results)
-await b.close()})().catch(e=>{console.error(e);process.exit(1)})
+await b.close();await __gate.stop()})().catch(e=>{console.error(e);process.exit(1)})

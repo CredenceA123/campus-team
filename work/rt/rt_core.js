@@ -70,10 +70,13 @@ const rtSkyU = {
   uCloudLight: { value: new T.Color(1, 0.97, 0.92) }, uCloudShadow: { value: new T.Color(0.35, 0.47, 0.65) },
   uTime: { value: 0 }, uNight: { value: 0 }, uStars: { value: 0 }, uMoonAmount: { value: 0 }
 };
+// v55 winter mode: pale overcast sky, same formula as the original v55 sky hook.
+rtSkyU.winter = winter;
+rtSkyU.dusk = dusk;
 const RT_SKY_FRAG = `
 varying vec3 vSkyDir;
 uniform vec3 uSunDir,uMoonDir,uZenith,uHorizon,uGround,uSunColor,uCloudLight,uCloudShadow;
-uniform float uTime,uNight,uStars,uMoonAmount;
+uniform float uTime,uNight,uStars,uMoonAmount,winter,dusk;
 float rth(vec2 p){p=fract(p*vec2(123.34,345.45));p+=dot(p,p+34.345);return fract(p.x*p.y);}
 float rtn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(rth(i),rth(i+vec2(1.,0.)),f.x),mix(rth(i+vec2(0.,1.)),rth(i+vec2(1.,1.)),f.x),f.y);}
 float rtf(vec2 p){float s=0.,a=.5;mat2 m=mat2(1.6,1.2,-1.2,1.6);for(int i=0;i<5;i++){s+=a*rtn(p);p=m*p+vec2(3.1,1.7);a*=.5;}return s;}
@@ -120,6 +123,7 @@ void main(){
  col+=uSunColor*smoothstep(.99986,.99995,sd)*24.*sunVis*(1.-cov*.7)*(1.-below);
  col=mix(col,uHorizon,exp(-abs(y)*18.)*.24);
  col+=(rth(gl_FragCoord.xy)-.5)/255.;
+ col=mix(col,mix(vec3(.74,.79,.83),vec3(.34,.46,.57),smoothstep(0.,.85,r.y)),winter*(1.-uNight)*(.82-.54*dusk));
  gl_FragColor=vec4(max(col,0.),1.);
 }`;
 const RT_SKY_VERT = 'varying vec3 vSkyDir;void main(){vSkyDir=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}';
@@ -520,7 +524,8 @@ function rtDrawFrame() {
   }
 
   // wet-ground screen-space reflections (full-resolution in MAX tier)
-  const useSSR = rtState.cfg.ssr !== false && qp.ssr > 0 && R.ssr && !inside && !RT_SOFT;
+ // Snowy surfaces are rough frosted snow, not wet asphalt; suspend SSR in winter mode.
+ const useSSR = rtState.cfg.ssr !== false && qp.ssr > 0 && R.ssr && !inside && !RT_SOFT && !snowy;
   if (useSSR) {
     const U = rtMatSsr.uniforms;
     U.tScene.value = R.scene.texture; U.tDepth.value = R.scene.depthTexture;

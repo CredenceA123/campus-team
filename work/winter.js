@@ -26,7 +26,9 @@ gl_FragColor=vec4(col`)
 const winterMats=new Set()
 for(const root of [land,world])root.traverse(o=>{
  const m=o.material
- if(!m?.isMeshLambertMaterial||m.transparent||m===pane||m===pondSurface||m===poolWater||winterMats.has(m))return
+  // v55 MAX: PBR materials are MeshStandardMaterial / MeshPhysicalMaterial. Keep the
+  // original stylised (Lambert) path too, so winter works on both renderers.
+  if(!(m?.isMeshLambertMaterial||m?.isMeshStandardMaterial||m?.isMeshPhysicalMaterial)||m.transparent||m===pane||m===pondSurface||m===poolWater||winterMats.has(m))return
  winterMats.add(m)
  const road=[wornRoad,dippedRoad,asphalt,brickWalk,paving].includes(m),leaf=m===leafMat||m===shrubMat
  const key=m.customProgramCacheKey(),prev=m.onBeforeCompile
@@ -202,7 +204,7 @@ function syncCampusAudio(){
 }
 document.addEventListener('visibilitychange',syncCampusAudio)
 function audioLabel(){
- $('sound').textContent=muted?'声音关':aud?.state==='running'?'声音开':'启用声音'
+ $('sound').textContent=muted?'音效关':aud?.state==='running'?'音效开':'开启音效'
 }
 function unlockCampusAudio(){
  if(muted||!window.AudioContext)return
@@ -231,7 +233,7 @@ function unlockCampusAudio(){
  audioLabel()
 }
 for(let event of ['pointerdown','keydown','click','touchend'])addEventListener(event,e=>{
- if(e.target!==$('sound')&&!e.repeat)unlockCampusAudio()
+ if(!window.__campusGateLocked&&e.target!==$('sound')&&!e.repeat)unlockCampusAudio()
 },true)
 audioLabel()
 function impactSound(kind,side=0,heavy=false){
@@ -524,4 +526,3 @@ function winterFrame(dt){
  p.position.y+=.012;p.rotation.set(-pi/2,yaw-side*.08,0,'YXZ')
  p.userData.at=uTime.value;p.visible=true
 }
-

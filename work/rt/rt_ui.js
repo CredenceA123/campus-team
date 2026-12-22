@@ -84,8 +84,13 @@ function rtTick(now) {
   let hemiSky = atm.hemiSky, hemiGround = atm.hemiGround, hemiPower = atm.hemiPower;
   if (inside) {
     const isHall = typeof roomName === 'string' && roomName.indexOf('礼堂') >= 0;
-    lightDir = [.36, .82, .45]; lightPower = isHall ? 1.2 : .78; lightColor = [1.0, .86, .7]; exposure = isHall ? 1.5 : 1.1;
-    hemiSky = isHall ? [1.0, .88, .72] : [.92, .84, .72]; hemiGround = isHall ? [.52, .4, .32] : [.42, .36, .3]; hemiPower = isHall ? 1.45 : .96;
+    // v55-max: rooms follow the 24h clock too, so setting 星夜 (or night flowing)
+    // gives a dark / evening-study classroom view instead of permanent noon.
+    const night = atm.nightW;
+    lightDir = [.36, .82, .45]; lightPower = (isHall ? 1.2 : .78) * (1 - .72 * night); lightColor = rtMix([1.0, .86, .7], [1.0, .68, .46], night); exposure = (isHall ? 1.5 : 1.1) * (1 - .25 * night);
+    hemiSky = rtMix(isHall ? [1.0, .88, .72] : [.92, .84, .72], [.28, .31, .45], night);
+    hemiGround = rtMix(isHall ? [.52, .4, .32] : [.42, .36, .3], [.12, .11, .14], night);
+    hemiPower = (isHall ? 1.45 : .96) * (1 - .34 * night);
   }
   rtState.exposure = exposure;
   if (uNight) uNight.value = atm.nightW;
@@ -106,7 +111,7 @@ function rtTick(now) {
   sc.near = 1; sc.far = 1400 * siteScale; sc.updateProjectionMatrix();
   sun.shadow.bias = -.00014; sun.shadow.normalBias = inside ? .03 : mode === 0 ? .11 : .043;
   hem.color.setRGB(hemiSky[0], hemiSky[1], hemiSky[2]); hem.groundColor.setRGB(hemiGround[0], hemiGround[1], hemiGround[2]); hem.intensity = hemiPower;
-  if (scene.fog) scene.fog.color.setRGB(...(inside ? [.55, .5, .44] : atm.fog));
+  if (scene.fog) scene.fog.color.setRGB(...(inside ? rtMix([.55, .5, .44], [.06, .07, .10], atm.nightW) : atm.fog));
 
   const focusKey = Math.round(focusLocal.x * 4) + ',' + Math.round(focusLocal.y * 4) + ',' + Math.round(focusLocal.z * 4) + '|' + Math.round(atm.sun[0] * 4000) + ',' + Math.round(atm.sun[1] * 4000) + ',' + Math.round(atm.sun[2] * 4000) + '|' + (inside ? 1 : 0);
   const interval = [180, 110, 80, 70][rtState.q];
@@ -139,7 +144,7 @@ function rtTick(now) {
   }
 
   // keep gameplay keys suspended in menus / intro
-  window.__rtBlockGameplay = rtState.intro || rtState.panel;
+  window.__rtBlockGameplay = rtState.intro || rtState.panel || !!window.__campusGateLocked;
   if (mode === 0 && document.pointerLockElement) document.exitPointerLock();
   if (rtState.panel && !rtState._panelStopped) { rtState._panelStopped = true; }
 }
@@ -236,9 +241,9 @@ function rtUpdateStats() {
   const res = rtTargets ? rtTargets.rw + ' × ' + rtTargets.rh : '初始化中';
   const msaa = p.msaa ? p.msaa + '× MSAA' : 'FXAA';
   const actual = Math.round((rtState.scaleOverride ?? p.scale) * rtState.scaleMul * 100);
-  const c = rtState.cfg, water = c.water && p.water > 0, ao = rtState.aoMode > 0 && p.ao > 0, ssr = c.ssr && p.ssr > 0, rays = c.rays && p.rays > 0;
+  const c = rtState.cfg, water = c.water && p.water > 0, ao = rtState.aoMode > 0 && p.ao > 0, ssr = c.ssr && p.ssr > 0, winterSSR = typeof snowy !== 'undefined' && snowy, rays = c.rays && p.rays > 0;
   const tri = rtState.triangles > 1e6 ? (rtState.triangles / 1e6).toFixed(2) + 'M' : Math.round(rtState.triangles / 1000) + 'K';
-  if (e) e.innerHTML = '<div class="ok">● 光启 MAX 实时管线运行中' + (rtState.q >= 3 ? ' · 满载 60FPS 优化' : '') + '</div><div>显卡　 <b>' + RT_GPU_SHORT + '</b></div><div>画质　 <b>' + p.name + '</b> · ' + msaa + ' · 超采样 <b>' + actual + '%</b> · 缓冲 <b>' + res + '</b></div><div>帧率　 <b>' + Math.round(rtState.fpsSmooth) + ' FPS</b> · 三角面 <b>' + tri + '</b> · 绘制 <b>' + (rtState.calls || 0) + '</b></div><div>光效　 阴影 <b>' + p.shadow + '</b> · AO <b>' + (ao ? rtAOModes[rtState.aoMode].name : '关闭') + '</b> · 水体 <b>' + (water ? '实时' : '关闭') + '</b></div><div>光效　PBR 材质 <b>精细</b> · SSR <b>' + (ssr ? '半分辨率 32 步' : '关闭') + '</b> · 日光轴 <b>' + (rays ? '开启' : '关闭') + '</b>' + (rays && rtState.cfg.tyndall !== false ? ' · 强丁达尔 <b>开启</b>' : '') + '</div>';
+  if (e) e.innerHTML = '<div class="ok">● 光启 MAX 实时管线运行中' + (rtState.q >= 3 ? ' · 满载 60FPS 优化' : '') + (winterSSR ? ' · 雪景' : '') + '</div><div>显卡　 <b>' + RT_GPU_SHORT + '</b></div><div>画质　 <b>' + p.name + '</b> · ' + msaa + ' · 超采样 <b>' + actual + '%</b> · 缓冲 <b>' + res + '</b></div><div>帧率　 <b>' + Math.round(rtState.fpsSmooth) + ' FPS</b> · 三角面 <b>' + tri + '</b> · 绘制 <b>' + (rtState.calls || 0) + '</b></div><div>光效　 阴影 <b>' + p.shadow + '</b> · AO <b>' + (ao ? rtAOModes[rtState.aoMode].name : '关闭') + '</b> · 水体 <b>' + (water ? '实时' : '关闭') + '</b></div><div>光效　PBR 材质 <b>精细</b> · SSR <b>' + (ssr ? (winterSSR ? '雪景暂停（雪面不反光）' : '半分辨率 32 步') : '关闭') + '</b> · 日光轴 <b>' + (rays ? '开启' : '关闭') + '</b>' + (rays && rtState.cfg.tyndall !== false ? ' · 强丁达尔 <b>开启</b>' : '') + '</div>';
   const sv = rt$('rtScaleVal'); if (sv) sv.textContent = actual + '%';
 }
 function rtUpdateLiveUI(now) {
@@ -347,6 +352,7 @@ function rtBeacon(ev, extra) {
 
 /* ----------------------------- pointer lock ------------------------------- */
 function rtRequestLock() {
+  if (window.__campusGateLocked) return;
   if (!RT_FINE || rtState.intro || rtState.panel || rtState.hudless || mode === 0) return;
   const d = rt$('dlg'); if (d && d.open) return;
   const c = render.domElement;
@@ -383,6 +389,7 @@ function rtShowIntro() {
   rtBeacon('ready');
 }
 function rtEnterGame(choice) {
+  if (window.__campusGateLocked) return;
   if (!rtState.intro) return;
   rtState.intro = false; rtState.introShown = false; rtState.started = true;
   document.body.classList.add('rt-started');
@@ -410,6 +417,7 @@ window.__rtFrameHook = (now, dt) => {
   if (rtState.panel) stop();
 };
 window.__rtKeyFilter = e => {
+  if (window.__campusGateLocked) return true; // let the admission gate handle input; gameplay stays frozen
   if (rtState.intro) {
     if (rtState.introShown && e.code === 'Enter' && !e.repeat) { e.preventDefault(); rtEnterGame('walk'); return true; }
     if (['KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space', 'KeyE', 'ShiftLeft', 'ShiftRight', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) { e.preventDefault(); return true; }

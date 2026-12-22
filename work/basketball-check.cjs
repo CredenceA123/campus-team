@@ -1,5 +1,7 @@
+const { startTestGate } = require('./gate-test-helper.cjs')
 const {chromium}=require('playwright'),assert=require('node:assert/strict')
 ;(async()=>{
+const __gate = await startTestGate();
  const browser=await chromium.launch({channel:process.env.BROWSER_CHANNEL||'msedge',args:['--enable-unsafe-swiftshader']})
  try{
   const p=await browser.newPage({viewport:{width:1100,height:750}}),errors=[]
@@ -8,9 +10,9 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict')
    const raf=requestAnimationFrame
    window.requestAnimationFrame=f=>f.name==='frame'?0:raf(f)
   })
-  await p.goto(require('url').pathToFileURL(process.cwd()+'/outputs/介休一中·校园漫游.html').href,{timeout:180000})
+  await p.goto(__gate.gameUrl,{timeout:180000})
   await p.waitForFunction(()=>window.ready,null,{timeout:60000})
-  await p.waitForFunction(()=>{if(typeof rtEnterGame==='function'){if(typeof rtState==='undefined'||!rtState.introShown)return false;rtEnterGame('walk');document.exitPointerLock?.();}return true},null,{timeout:15000});await p.waitForTimeout(120)
+  await p.waitForFunction(()=>{if(typeof rtEnterGame==='function'){if(window.__campusGateLocked||typeof rtState==='undefined'||!rtState.introShown)return false;rtEnterGame('walk');document.exitPointerLock?.();}return true},null,{timeout:15000});await p.waitForTimeout(120)
   await p.evaluate(()=>{
    go(10)
    render.render=()=>{}
@@ -126,5 +128,5 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict')
   }))
   assert.deepEqual(errors,[])
   console.log(JSON.stringify({report,paths,result,errors}))
- }finally{await browser.close()}
+ }finally{await browser.close();await __gate.stop()}
 })().catch(e=>{console.error(e);process.exit(1)})
