@@ -1641,8 +1641,9 @@ Y(0,6.3,tz,hallRadius,12.6,0x898681,cyl64);Y(0,12.64,tz,hallRadius+.39,.48,roof,
 const jxMaps=[]
 function jxPhoto(data){
  let tex
+ const src=/^(?:data:|https?:\/\/|\/assets\/)/.test(data)?data:'data:image/jpeg;base64,'+data
  jxMaps.push(new Promise((resolve,reject)=>{
-  tex=new T.TextureLoader().load('data:image/jpeg;base64,'+data,()=>resolve(),undefined,reject)
+  tex=new T.TextureLoader().load(src,()=>resolve(),undefined,reject)
  }))
  tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=8
 
