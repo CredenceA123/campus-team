@@ -178,10 +178,13 @@ function samplePCM(encoded){
  return b
 }
 let boots,contacts,grassIndex=0,ballIndex=0
+// v55-MAX: 环境白噪/风噪的独立音量（只缩放 canopy/wind 两个环境总线，不影响脚步、球声、master）。
+let ambientVolume=.60
+try{const av=parseFloat(localStorage.getItem('campusAmbientVolume'));if(Number.isFinite(av))ambientVolume=Math.min(1,Math.max(0,av))}catch(e){}
 // Switch the mix on scene changes, independently of render speed.
 function syncCampusAudio(){
  if(!aud)return
- const state=[snowy,inside,muted,snowLevel,document.hidden].join('/')
+ const state=[snowy,inside,muted,snowLevel,document.hidden,ambientVolume].join('/')
  if(state===mixState)return
  mixState=state
  const now=aud.currentTime
@@ -199,8 +202,8 @@ function syncCampusAudio(){
  footBus=aud.createGain()
  footBus.connect(master)
  fade(master,muted||document.hidden?0:1,.025)
- fade(canopy,!snowy&&!inside?1.68:0,.12)
- fade(wind,snowy&&!inside?.048+.021*snowLevel:0,.12)
+ fade(canopy,!snowy&&!inside?1.68*ambientVolume:0,.12)
+ fade(wind,snowy&&!inside?(.048+.021*snowLevel)*ambientVolume:0,.12)
 }
 document.addEventListener('visibilitychange',syncCampusAudio)
 function audioLabel(){
