@@ -4571,6 +4571,7 @@ function interiorHit(x,z,camera=false,eyeY=null){
 
   if(rect(2.86,10.02+extra647,.516,.404)||rect(-2.92,3.84+rowGrowth,1.02,.46)||rect(-.65,4.62+rearExtension,6.18,.52)||rect(3.681,7.91+extra647,.39,.87)||rect(lectern.x,lectern.z,lectern.w,lectern.d))return true
   const radius=camera?pad:.17
+  if(Math.hypot(x-.89,z-4.085-rowGrowth)<radius+.147)return true
   for(const [cx,cz,inverted,sx,sz,c,s] of classDesks){
    if(abs(cx-x)>.55||abs(cz-z)>.95)continue
    if(Math.hypot(max(0,abs((cx-x)*c-(cz-z)*s)-.29),max(0,abs((cx-x)*s+(cz-z)*c)-.22))<radius)return true
@@ -4735,7 +4736,28 @@ function interiorHit(x,z,camera=false,eyeY=null){
  B(0,1.71,4.826+ext,6.06,1.49,.095,edge)
  for(let j=-1;j<=1;j++){
   B(j*2,1.71,4.77+ext,1.966,1.434,.039,board)
-  if(j!==-1)B(j*2+.4,1.79,4.743+ext,.215,.308,.009,j?pale:0xffaca5)
+  const [photo,uv]=[
+   ['ATLAS_board1a42',[.10,.002,.866,.966,.107,0,.878]],
+   ['ATLAS_boardddb0',[.08,0,.849,.945,.084,0,.858]],
+   ['ATLAS_boardbcaa',[.137,.084,.842,.999,.11,0,.843]]
+  ][j+1]
+  artifact(new T.MeshBasicMaterial({map:jxPhoto(photo).map}),j*2,1.71,4.747+ext,1.96,1.43,pi,uv)
+ }
+ // The upper wall is recessed 38 mm behind the wainscot. Fill only behind the print.
+ const noticeZ=8.105,noticeY=1.365,noticeW=1.54,noticeH=.89
+ const topY=noticeY+noticeH/2,trimY=1.052
+ B(3.916,(topY+trimY)/2,noticeZ,.038,topY-trimY,noticeW,wall)
+ B(3.896,noticeY,noticeZ,.002,noticeH,noticeW,0x933336)
+ artifact(new T.MeshBasicMaterial({map:jxPhoto('ATLAS_admission55').map}),3.894,noticeY,noticeZ,noticeW,noticeH,-pi/2,[0,.041,1,.973,.047,0,.944])
+ for(const x of [-3,-1,1,3]){
+  B(x,1.71,4.742+ext,.046,1.48,.041,0xb0a99c)
+  B(x,1.48,4.715+ext,.021,.114,.016,edge)
+ }
+ for(const y of [.978,2.445])B(0,y,4.74+ext,6.06,.048,.065,0xbab6aa)
+ B(0,.969,4.69+ext,6.05,.018,.115,metal)
+ B(.75,1.005,4.685+ext,.159,.054,.076,ink,.06)
+ for(let k=0;k<5;k++){
+  B(-.77+k*.098,.985,4.68+ext,.068,.014,.013,[white,0xee99ac,cream][k%3],sin(k)*.4)
  }
  B(-.65,.485,4.603+ext,6.18,.935,.49,0x26383a)
  for(let i=0;i<9;i++)for(let j=0;j<3;j++){
@@ -4935,6 +4957,44 @@ function interiorHit(x,z,camera=false,eyeY=null){
   }
  }
 
+ // Separate page blocks, bindings and covers, with stable offsets for each pile.
+ function studyStack(x,y,z,count,key,a=0){
+  for(let k=0;k<count;k++){
+   const n=key+7*k,r=a+.14*sin(n),u=x+.014*cos(n),v=z+.012*sin(n*2)
+   const h=.014+.009*(1+cos(3*n))*.5,w=.199+.009*sin(n),d=.274+.013*cos(n)
+   const c=covers[n%6]
+   B(u,y+h/2,v,w,h,d,k%3?0xece9da:0xfffbef,r)
+   B(u,y+h+.001,v,w+.004,.002,d+.004,c,r)
+   B(u-w*.5*cos(r),y+h/2,v+w*.5*sin(r),.005,h,d,c,r)
+   y+=h+.002
+   if(k===count-1)put(plane,key%3?books[n%6]:pages[n%18],white,u,y+.001,v,w,d,1,r,-pi/2)
+  }
+ }
+ function details(x,z,key){
+  const side=key%2?1:-1,u=x+side*.175,v=z-.14
+  studyStack(u,.784,z+.061,1+key%6,key)
+  for(let k=0;k<4;k++)put(plane,pages[(key+k)%18],white,x-side*.097+.022*sin(key+k),.786+k*.0015,z+.044+.022*cos(k),.244,.313,1,.31*sin(key*3+k),-pi/2)
+  const mode=key%5
+  if(mode===0){
+   for(let k=-2;k<=2;k++)put(ball,basic,0x657641,x-side*.09+k*.024,.795,z+.05,.043,.005,.113-.021*Math.abs(k),-.45*k)
+   line([x-side*.09,.799,z+.14],[x-side*.09,.799,z-.003],.002,0xb9b378)
+  }else B(x-side*.132,.798,z+.061,.011,.012,.154,mode===1?red:ink,.5*sin(key))
+  if(mode===1){
+   B(u,.825,v,.16,.082,.103,0xefe499)
+   B(u,.867,v,.088,.003,.016,edge)
+   put(plane,basic,white,u,.899,v,.087,.065,1,0,.32,.08)
+  }else if(mode===2){
+   Y(u,.835,v,.042,.102,ink)
+   for(let k=-3;k<=3;k++)put(cylinder,basic,k%2?ink:covers[k+3]||red,u+k*.011,.91+.012*sin(k),v+.016*sin(k),.005,.136,.005,0,0,-k*.07)
+  }else if(mode===3){
+   Y(u,.89,v,.04,.212,key%2?0x942034:0x324569)
+   Y(u,1,v,.041,.012,metal);Y(u,1.023,v,.039,.034,ink)
+  }else{
+   B(x-side*.09,.81,v,.205,.052,.072,mode?0x394568:0x28252a)
+   B(x-side*.09,.837,v,.19,.003,.004,metal)
+   B(x-side*.01,.84,v,.026,.006,.009,0xb2ac98)
+  }
+ }
  for(let i=0;i<9;i++)for(let j=0;j<classRows[Math.floor(i/3)];j++){
   const group=Math.floor(i/3),col=i%3-1
   const x=(group-1)*2.768+col*(.586+.069*spacing647)+.048*sin(5*j+group*2)+jitter(.018)
@@ -4955,17 +5015,36 @@ function interiorHit(x,z,camera=false,eyeY=null){
     Y(x+t*.253,.785,z+d*.183,.007,.004,0x67523c)
    }
   }
-  const sx=flip?x:x+jitter(.236)
-  const sz=flip?z:z+((i+j)%4===0?.24:j===6&&group!==1?.54:.452)+jitter(.104)
+  let sx=flip?x:x+jitter(.236)
+  let sz=flip?z:z+((i+j)%4===0?.24:j===6&&group!==1?.54:.452)+jitter(.104)
   deskTransform=null
+  if(i===5&&j===7){
+   sx=.49;sz=4.12+rowGrowth
+   stool(.89,sz-.035,false,.12)
+   studyStack(.89,.474,sz-.035,11,72,pi/2+.12)
+  }
   classDesks.push([x,z,flip,sx,sz,cos(angle),sin(angle)])
-  stool(sx,sz,flip,jitter(flip?.56:1.49))
+  const seatAngle=jitter(flip?.56:1.49),key=i*13+j*7
+  stool(sx,sz,flip,seatAngle)
+  if(!flip&&sz-z>.33&&((j===classRows[group]-1&&[1,3,5,7].includes(i))||key%17===1))
+   studyStack(sx,.474,sz,5+key%7,key,seatAngle+pi/2)
   deskTransform=turnDesk
-  for(let k=0,n=Math.floor(mix647()*7);k<n;k++)B(x+jitter(.122),.527+k*.028,z+.035,.316,.025,.302,colour(),jitter(.16))
+  studyStack(x-.117,.513,z+.018,3+key%6,key,pi*.02)
+  studyStack(x+.116,.513,z+.035,1+key%7,key+9)
+  if(key%3&&sz-z>.35){
+   B(x,.241,z,.511,.018,.334,metal)
+   for(let k=0;k<9;k++){
+    B(x-.08,.261+.023*k,z,.288,.021,.232,covers[(key+k)%6],.041*sin(k))
+    B(x-.08,.261+.023*k,z+.118,.13,.009,.003,pale)
+   }
+   for(let k=0;k<5;k++)B(x+.093+k*.031,.365,z,.027,.23,.224,covers[(key+k)%6])
+  }
+  for(const t of [-1,1])for(let k=0;k<4;k++)B(x+t*.263,.322+k*.04,z+.188,.009,.009,.003,ink)
   shade(x,z+.09,.94,.86,.009)
   if(flip)continue
   const id=['2/1','4/7','5/3','6/1'].indexOf(i+'/'+j)+1
   if(id){personal(x,z,id);continue}
+  if(key%4<2){details(x,z,key);continue}
   const n=(i+j)%5===1?0:Math.floor(mix647()*10),side=i%2?1:-1
   if((i+j)%3===1)put(plane,label647,white,x+.116,.786,z+.12,.258,.079,1,jitter(.11),-pi/2)
   const variant=(i*7+j*11)%18
@@ -4990,7 +5069,7 @@ function interiorHit(x,z,camera=false,eyeY=null){
    Y(x-side*.202,1.002,z-.165,.041,.022,edge)
   }
   if(!openBook&&n&&mix647()<.44)B(x+side*.112,.834+n*.024,z+.049,.193,.052,.069,0x23334c,jitter(.55))
-  if(mix647()<.38){
+  if(mix647()<.38&&key%3===0){
    B(x,.221,z+.174,.259,.396,.167,0x1a2535)
    B(x,.176,z+.267,.222,.242,.049,0x29384b)
   }
@@ -5032,16 +5111,6 @@ function interiorHit(x,z,camera=false,eyeY=null){
  for(let k=0;k<12;k++)line([lx+.1,deskY+.024,lz-.06],[lx+.174,deskY+.04+.03*sin(k*tau/12),lz-.06+.03*cos(k*tau/12)],.005,white)
  E(lx+.097,deskY+.024,lz-.06,.017,.017,.017,cream)
  for(let k=0;k<3;k++)B(lx+.275+.018*k,deskY+.008,lz+.112,.009,.01,.147,k?red:ink,-.41)
- // 后黑板
- print(2,1.72,4.741+ext,1.94,1.4,canvas(960,690,g=>{
-  g.fillStyle='#193936';g.fillRect(0,0,960,690)
-  ;['模块检测','第二章测评','期中综合测评'].forEach((t,k)=>{
-   const x=25+k*302;g.font='39px KaiTi';g.fillStyle='#c4bf87';g.fillText(t,x,228)
-   g.font='italic 31px KaiTi';g.fillStyle='#e2e1cc'
-   ;['11,13','15,16,19','20,22','23,24','25'].forEach((n,j)=>g.fillText('P'+([132,119,125][k]+j)+'   '+n,x,282+j*46+5*sin(k+j)))
-  })
- }),pi)
- for(let i=0;i<4;i++)print(.21-i*.37,1.71,4.727+ext,.273,.381,sheet,pi)
  B(3.147,2.137,-4.851,.626,.397,.081,enamel)
  print(3.147,2.137,-4.806,.603,.373,canvas(800,500,g=>{
   g.fillStyle='#e4e5dd';g.fillRect(0,0,800,500);g.fillStyle='#1165b2';g.fillRect(14,60,772,423)

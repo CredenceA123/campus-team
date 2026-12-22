@@ -71,20 +71,20 @@ static class Launcher
         string user = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
         string local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
         string dshHome = Environment.GetEnvironmentVariable("DSH_HOME") ?? "";
-        string dshWorkspace = string.IsNullOrEmpty(user) ? "" : Path.Combine(user, "Documents", "deepseek-harness", "default-workspace", "JXYZ_CampusRoam_v54");
-        string dshCache = string.IsNullOrEmpty(dshHome) ? "" : Path.Combine(dshHome, "JXYZ_CampusRoam_v54");
+        string dshWorkspace = string.IsNullOrEmpty(user) ? "" : Path.Combine(user, "Documents", "deepseek-harness", "default-workspace", "JXYZ_CampusRoam_v55");
+        string dshCache = string.IsNullOrEmpty(dshHome) ? "" : Path.Combine(dshHome, "JXYZ_CampusRoam_v55");
         string cwdCache = Path.Combine(Environment.CurrentDirectory, ".jxyz_cache");
         string[] candidates = new string[] {
             // Normal double-click: per-user cache.
-            Path.Combine(local, "JXYZ_CampusRoam_v54"),
-            Path.Combine(Path.GetTempPath(), "JXYZ_CampusRoam_v54"),
+            Path.Combine(local, "JXYZ_CampusRoam_v55"),
+            Path.Combine(Path.GetTempPath(), "JXYZ_CampusRoam_v55"),
             // Launched from a restricted session: use the known writable DSH workspace cache.
             dshWorkspace,
             dshCache,
             cwdCache,
             Path.Combine(baseDir, ".jxyz_cache"),
-            Path.Combine(user, "AppData", "LocalLow", "JXYZ_CampusRoam_v54"),
-            Path.Combine(user, "Downloads", "JXYZ_CampusRoam_v54")
+            Path.Combine(user, "AppData", "LocalLow", "JXYZ_CampusRoam_v55"),
+            Path.Combine(user, "Downloads", "JXYZ_CampusRoam_v55")
         };
         for (int i = 0; i < candidates.Length; i++)
         {
