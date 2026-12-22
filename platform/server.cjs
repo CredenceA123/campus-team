@@ -1,0 +1,303 @@
+#!/usr/bin/env node
+'use strict';
+/*
+ * 介休一中 · 校园漫游 — 入校登记 / 管理员准入平台
+ * 零依赖 Node.js 服务，数据只写一个 JSON 文件。
+ *
+ * 环境变量：
+ *   PORT                 监听端口（默认 8787）
+ *   HOST                 绑定地址（默认 0.0.0.0 = 局域网可访问）
+ *   CAMPUS_DATA_DIR      数据目录（默认 ./platform/data）
+ *   CAMPUS_GAME_HTML     游戏 HTML 路径（默认 ../outputs/介休一中·校园漫游.html）
+ */
+const http = require('http');
+const fs = require('fs');
+const path = require('path');
+const crypto = require('crypto');
+
+const HOST = process.env.HOST || '0.0.0.0';
+const PORT = Number(process.env.PORT) || 8787;
+const DATA_DIR = process.env.CAMPUS_DATA_DIR || path.join(__dirname, 'data');
+const STATE_FILE = path.join(DATA_DIR, 'state.json');
+const GAME_FILE = process.env.CAMPUS_GAME_HTML || path.join(__dirname, '..', 'outputs', '介休一中·校园漫游.html');
+const ADMIN_FILE = path.join(__dirname, 'admin.html');
+const SESSION_TTL = 12 * 3600 * 1000;
+
+fs.mkdirSync(DATA_DIR, { recursive: true });
+
+function freshState() {
+  return { version: 1, createdAt: new Date().toISOString(), settings: { allowAll: true }, entries: [], admin: null };
+}
+function loadState() {
+  try {
+    const s = JSON.parse(fs.readFileSync(STATE_FILE, 'utf8'));
+    s.entries = Array.isArray(s.entries) ? s.entries : [];
+    s.settings = s.settings && typeof s.settings === 'object' ? s.settings : { allowAll: true };
+    if (typeof s.settings.allowAll !== 'boolean') s.settings.allowAll = true;
+    s.admin = s.admin || null;
+    for (const e of s.entries) if (typeof e.allowed !== 'boolean') e.allowed = true;
+    return s;
+  } catch (e) {
+    if (e.code !== 'ENOENT') console.error('[state] 读取失败，使用初始状态：', e.message);
+    return freshState();
+  }
+}
+let state = loadState();
+let lastPersist = 0;
+function saveState() {
+  const tmp = STATE_FILE + '.tmp';
+  fs.writeFileSync(tmp, JSON.stringify(state, null, 2), 'utf8');
+  try { fs.renameSync(tmp, STATE_FILE); }
+  catch (e) { fs.copyFileSync(tmp, STATE_FILE); try { fs.unlinkSync(tmp); } catch (_) {} }
+  lastPersist = Date.now();
+}
+
+/* ------------------------------- helpers -------------------------------- */
+const adminSessions = new Map();
+function json(res, code, obj) {
+  const body = Buffer.from(JSON.stringify(obj), 'utf8');
+  res.writeHead(code, {
+    'Content-Type': 'application/json; charset=utf-8', 'Content-Length': body.length,
+    'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff',
+    'Access-Control-Allow-Origin': '*',
+    'Access-Control-Allow-Headers': 'Content-Type, Authorization',
+    'Access-Control-Allow-Methods': 'GET, POST, OPTIONS'
+  });
+  res.end(body);
+}
+function html(res, code, buf, extraHeaders) {
+  res.writeHead(code, Object.assign({
+    'Content-Type': 'text/html; charset=utf-8', 'Content-Length': buf.length,
+    'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff',
+    'Referrer-Policy': 'same-origin'
+  }, extraHeaders || {}));
+  res.end(buf);
+}
+function text(res, code, message) {
+  const b = Buffer.from(message, 'utf8');
+  res.writeHead(code, { 'Content-Type': 'text/plain; charset=utf-8', 'Content-Length': b.length, 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': '*' });
+  res.end(b);
+}
+function readBody(req, max = 32768) {
+  return new Promise((resolve, reject) => {
+    let size = 0; const chunks = [];
+    req.on('data', c => {
+      size += c.length;
+      if (size > max) { reject(Object.assign(new Error('body too large'), { status: 413 })); req.destroy(); return; }
+      chunks.push(c);
+    });
+    req.on('end', () => {
+      if (!chunks.length) return resolve({});
+      try { resolve(JSON.parse(Buffer.concat(chunks).toString('utf8'))); }
+      catch (e) { reject(Object.assign(new Error('请求格式不是有效 JSON'), { status: 400 })); }
+    });
+    req.on('error', reject);
+  });
+}
+function cleanField(v, max = 30) {
+  if (typeof v !== 'string') return '';
+  return v.replace(/[\u0000-\u001f\u007f]/g, '').trim().replace(/\s+/g, ' ').slice(0, max);
+}
+function normField(v) { return String(v || '').trim().replace(/\s+/g, ' ').toLocaleLowerCase('zh-CN'); }
+function clientIp(req) { return String(req.socket.remoteAddress || '').replace(/^::ffff:/, ''); }
+function accessFor(e) {
+  const allowAll = state.settings.allowAll !== false;
+  const allowed = allowAll && e.allowed !== false;
+  return { allowed, allowAll, reason: allowed ? null : (!allowAll ? 'global' : 'personal') };
+}
+function publicEntry(e) {
+  return { id: e.id, name: e.name, className: e.className, allowed: e.allowed !== false, allowedNow: state.settings.allowAll !== false && e.allowed !== false, createdAt: e.createdAt, lastSeenAt: e.lastSeenAt, lastIp: e.lastIp || '' };
+}
+function publicState() {
+  const entries = state.entries.map(publicEntry).sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
+  return {
+    admin: state.admin ? { name: state.admin.name } : null,
+    settings: { allowAll: state.settings.allowAll !== false },
+    entries,
+    counts: { total: entries.length, allowedNow: entries.filter(e => e.allowedNow).length }
+  };
+}
+function hashPassword(password, salt) { return crypto.scryptSync(String(password), salt, 64).toString('hex'); }
+function verifyPassword(password, admin) {
+  try {
+    const a = Buffer.from(hashPassword(password, admin.salt), 'hex');
+    const b = Buffer.from(admin.hash, 'hex');
+    return a.length === b.length && crypto.timingSafeEqual(a, b);
+  } catch (_) { return false; }
+}
+function createAdminSession(name) {
+  const token = crypto.randomBytes(32).toString('hex');
+  adminSessions.set(token, { name, expires: Date.now() + SESSION_TTL });
+  return token;
+}
+function bearer(req) { const h = req.headers.authorization || ''; const m = /^Bearer\s+(.+)$/i.exec(h); return m ? m[1].trim() : ''; }
+function adminFrom(req) {
+  const t = bearer(req); if (!t) return null;
+  const s = adminSessions.get(t); if (!s) return null;
+  if (s.expires < Date.now()) { adminSessions.delete(t); return null; }
+  s.expires = Date.now() + SESSION_TTL;
+  return { token: t, name: s.name };
+}
+function requireAdmin(req, res) {
+  const a = adminFrom(req);
+  if (!a) { json(res, 401, { error: '管理员登录已失效，请重新登录' }); return null; }
+  return a;
+}
+
+/* ----------------------------- game/static ------------------------------ */
+let gameCache = null, gameMtime = 0;
+function getGame() {
+  const st = fs.statSync(GAME_FILE);
+  if (!gameCache || st.mtimeMs !== gameMtime) { gameCache = fs.readFileSync(GAME_FILE); gameMtime = st.mtimeMs; }
+  return gameCache;
+}
+function serveAdmin(res) { html(res, 200, fs.readFileSync(ADMIN_FILE)); }
+
+/* -------------------------------- routes -------------------------------- */
+async function route(req, res) {
+  if (req.method === 'OPTIONS') {
+    res.writeHead(204, { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'Content-Type, Authorization', 'Access-Control-Allow-Methods': 'GET, POST, OPTIONS', 'Access-Control-Max-Age': '600' });
+    return res.end();
+  }
+  const u = new URL(req.url, 'http://localhost');
+  const p = u.pathname;
+  const m = req.method;
+
+  if (m === 'GET' && (p === '/' || p === '/index.html')) { res.writeHead(302, { Location: '/game', 'Cache-Control': 'no-store' }); return res.end(); }
+  if (m === 'GET' && (p === '/game' || p === '/game/')) return html(res, 200, getGame());
+  if (m === 'GET' && p === '/game/health.txt') return text(res, 200, 'ok');
+  if (m === 'GET' && p === '/admin') return serveAdmin(res);
+  if (m === 'GET' && p === '/favicon.ico') { res.writeHead(204); return res.end(); }
+  if (m === 'GET' && p === '/__rt_log') { res.writeHead(204, { 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'Content-Type, Authorization' }); return res.end(); }
+
+  if (p === '/api/health' && m === 'GET') return json(res, 200, { ok: true, service: 'campus-gate', time: new Date().toISOString(), entryCount: state.entries.length, initialized: !!state.admin });
+  if (p === '/api/admin/status' && m === 'GET') return json(res, 200, { initialized: !!state.admin, adminName: state.admin ? state.admin.name : null, allowAll: state.settings.allowAll !== false, entryCount: state.entries.length });
+
+  if (p === '/api/login' && m === 'POST') {
+    const b = await readBody(req);
+    const name = cleanField(b.name, 24), className = cleanField(b.className === undefined ? b.class : b.className, 24);
+    if (!name || !className) return json(res, 400, { error: '请填写姓名和班级' });
+    const key = normField(name) + '\u0000' + normField(className);
+    const now = new Date().toISOString();
+    let e = state.entries.find(x => x.key === key);
+    if (!e) {
+      e = { id: crypto.randomUUID(), key, name, className, allowed: true, token: crypto.randomBytes(24).toString('hex'), createdAt: now, lastSeenAt: now, lastIp: clientIp(req) };
+      state.entries.push(e);
+    } else {
+      e.name = name; e.className = className; e.lastSeenAt = now; e.lastIp = clientIp(req);
+    }
+    saveState();
+    return json(res, 200, { token: e.token, id: e.id, name: e.name, className: e.className, ...accessFor(e) });
+  }
+
+  if (p === '/api/access' && m === 'GET') {
+    const token = u.searchParams.get('token') || '';
+    const e = token && state.entries.find(x => x.token === token);
+    if (!e) return json(res, 401, { error: '登记已失效，请重新填写姓名和班级' });
+    e.lastSeenAt = new Date().toISOString(); e.lastIp = clientIp(req);
+    if (Date.now() - lastPersist > 15000) saveState();
+    return json(res, 200, { id: e.id, name: e.name, className: e.className, ...accessFor(e) });
+  }
+
+  if (p === '/api/admin/setup' && m === 'POST') {
+    if (state.admin) return json(res, 409, { error: '管理员已经创建，请直接登录' });
+    const b = await readBody(req);
+    const name = cleanField(b.name, 24) || '管理员';
+    const password = typeof b.password === 'string' ? b.password : '';
+    if (password.length < 6) return json(res, 400, { error: '管理员密码至少 6 位' });
+    if (password.length > 200) return json(res, 400, { error: '管理员密码过长' });
+    const salt = crypto.randomBytes(16).toString('hex');
+    state.admin = { name, salt, hash: hashPassword(password, salt), createdAt: new Date().toISOString() };
+    saveState();
+    return json(res, 200, { token: createAdminSession(name), admin: { name }, ...publicState() });
+  }
+
+  if (p === '/api/admin/login' && m === 'POST') {
+    const b = await readBody(req);
+    if (!state.admin) return json(res, 409, { error: '尚未创建管理员，请先完成首次设置', needSetup: true });
+    if (!verifyPassword(String(b.password || ''), state.admin)) return json(res, 401, { error: '管理员密码不正确' });
+    return json(res, 200, { token: createAdminSession(state.admin.name), admin: { name: state.admin.name }, ...publicState() });
+  }
+
+  if (p === '/api/admin/state' && m === 'GET') {
+    const a = requireAdmin(req, res); if (!a) return;
+    return json(res, 200, publicState());
+  }
+
+  if (p === '/api/admin/global' && m === 'POST') {
+    const a = requireAdmin(req, res); if (!a) return;
+    const b = await readBody(req);
+    if (typeof b.allowAll !== 'boolean') return json(res, 400, { error: 'allowAll 必须是布尔值' });
+    state.settings.allowAll = b.allowAll; saveState();
+    console.log('[admin] global allowAll=' + state.settings.allowAll + ' by ' + a.name);
+    return json(res, 200, publicState());
+  }
+
+  if (p === '/api/admin/entry' && m === 'POST') {
+    const a = requireAdmin(req, res); if (!a) return;
+    const b = await readBody(req);
+    const e = state.entries.find(x => x.id === b.id);
+    if (!e) return json(res, 404, { error: '找不到该登记记录' });
+    if (typeof b.allowed !== 'boolean') return json(res, 400, { error: 'allowed 必须是布尔值' });
+    e.allowed = b.allowed; saveState();
+    console.log('[admin] entry ' + e.name + '/' + e.className + ' allowed=' + e.allowed + ' by ' + a.name);
+    return json(res, 200, publicState());
+  }
+
+  if (p === '/api/admin/bulk' && m === 'POST') {
+    const a = requireAdmin(req, res); if (!a) return;
+    const b = await readBody(req);
+    if (typeof b.allowed !== 'boolean') return json(res, 400, { error: 'allowed 必须是布尔值' });
+    for (const e of state.entries) e.allowed = b.allowed;
+    saveState();
+    console.log('[admin] bulk entries allowed=' + b.allowed + ' by ' + a.name);
+    return json(res, 200, publicState());
+  }
+
+  if (p === '/api/admin/clear' && m === 'POST') {
+    const a = requireAdmin(req, res); if (!a) return;
+    state.entries = []; saveState();
+    console.log('[admin] entries cleared by ' + a.name);
+    return json(res, 200, publicState());
+  }
+
+  if (p === '/api/admin/password' && m === 'POST') {
+    const a = requireAdmin(req, res); if (!a) return;
+    const b = await readBody(req);
+    if (!state.admin || !verifyPassword(String(b.current || ''), state.admin)) return json(res, 403, { error: '当前密码不正确' });
+    const next = typeof b.next === 'string' ? b.next : '';
+    if (next.length < 6 || next.length > 200) return json(res, 400, { error: '新密码长度需为 6~200 位' });
+    const salt = crypto.randomBytes(16).toString('hex');
+    state.admin.salt = salt; state.admin.hash = hashPassword(next, salt); saveState();
+    adminSessions.clear(); return json(res, 200, { ok: true, message: '密码已修改，请重新登录' });
+  }
+
+  if (p === '/api/admin/logout' && m === 'POST') {
+    const a = adminFrom(req); if (a) adminSessions.delete(a.token);
+    return json(res, 200, { ok: true });
+  }
+
+  if (p.startsWith('/api/')) return json(res, 404, { error: '接口不存在' });
+  return text(res, 404, 'Not found');
+}
+
+const server = http.createServer((req, res) => {
+  route(req, res).catch(err => {
+    const code = err && err.status ? err.status : 500;
+    console.error('[request error]', req.method, req.url, err && err.stack || err);
+    if (!res.headersSent) json(res, code, { error: code === 500 ? '服务器内部错误' : String(err.message || '请求失败') });
+    else try { res.end(); } catch (_) {}
+  });
+});
+server.on('error', err => { console.error('无法启动准入平台：' + err.message); process.exit(1); });
+server.listen(PORT, HOST, () => {
+  console.log('==============================================================');
+  console.log('介休一中 · 校园漫游 — 入校登记 / 准入平台已启动');
+  console.log(`学生入口（网页）: http://127.0.0.1:${PORT}/`);
+  console.log(`管理员后台:       http://127.0.0.1:${PORT}/admin`);
+  console.log(`数据文件:         ${STATE_FILE}`);
+  console.log(`游戏页面:         ${GAME_FILE}`);
+  console.log(`默认准入: 所有人允许进入；个人登记默认 allowed=true`);
+  console.log('首次打开管理员后台时需要创建管理员姓名和密码。');
+  console.log('==============================================================');
+});

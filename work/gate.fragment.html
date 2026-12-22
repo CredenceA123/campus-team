@@ -1,0 +1,61 @@
+<style>
+#campusGate{position:fixed;inset:0;z-index:500;display:flex;align-items:center;justify-content:center;padding:24px;overflow:auto;color:#eef4ec;font:14px/1.55 "Microsoft YaHei",system-ui,sans-serif;text-align:left;background:radial-gradient(ellipse at 20% 12%,#1c5145 0,#0a2b25 40%,#061714 78%)}
+#campusGate[hidden]{display:none!important}
+#campusGate *,#campusGate *:before,#campusGate *:after{box-sizing:border-box}
+#campusGate .cg-card{position:relative;width:min(540px,100%);padding:30px 34px 22px;border:1px solid rgba(255,255,255,.14);border-radius:26px;background:linear-gradient(160deg,rgba(14,46,40,.96),rgba(6,24,21,.98));box-shadow:0 32px 100px rgba(0,0,0,.52);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px)}
+#campusGate .cg-head{display:flex;align-items:center;gap:12px;margin-bottom:26px}
+#campusGate .cg-mark{width:42px;height:42px;flex:0 0 auto;border-radius:12px;display:grid;place-items:center;background:linear-gradient(145deg,#c24e37,#8f2e22);color:#fff3d3;font:700 24px "KaiTi","STKaiti",serif;box-shadow:inset 0 0 0 1px #ffffff26}
+#campusGate .cg-head b{display:block;font:700 23px/1.2 "KaiTi","STKaiti",serif;letter-spacing:.07em;color:#fffaf0}
+#campusGate .cg-head span{display:block;margin-top:3px;color:#a9bdb5;font-size:10px;letter-spacing:.15em}
+#campusGate .cg-eyebrow{margin:0 0 9px;color:#f1cb80;font:700 10.5px Consolas,monospace;letter-spacing:.17em}
+#campusGate h1{margin:0 0 9px;color:#fffaf0;font:700 34px/1.25 "KaiTi","STKaiti",serif;letter-spacing:.03em}
+#campusGate .cg-desc{margin:0 0 18px;color:#b6cbc1;font-size:13.5px;line-height:1.75}
+#campusGate .cg-desc b{color:#f1cb80;font-weight:600}
+#campusGate label{display:block;margin:12px 0 0;color:#d4e2da;font-size:12px;font-weight:600}
+#campusGate input{display:block;width:100%;margin-top:6px;padding:11px 13px;border:1px solid #ffffff26;border-radius:12px;background:#061b17d9;color:#fff;font:14px "Microsoft YaHei",system-ui,sans-serif;outline:0}
+#campusGate input:focus{border-color:#f1cb80aa;box-shadow:0 0 0 3px #f1cb801c}
+#campusGate .cg-urlrow{font-size:11.5px;color:#a5bdb4;font-weight:500}
+#campusGate .cg-primary{display:inline-flex;align-items:center;justify-content:center;gap:8px;border:0;border-radius:13px;padding:12px 18px;background:linear-gradient(135deg,#f6d592,#dbad5c);color:#19382e;font:700 14px "Microsoft YaHei",system-ui,sans-serif;box-shadow:0 10px 28px #00000026;cursor:pointer;white-space:nowrap}
+#campusGate .cg-primary:hover{filter:brightness(1.05)}
+#campusGate .cg-primary:disabled{opacity:.5;cursor:wait}
+#campusGate #cgSubmit{width:100%;margin-top:19px;font-size:14px}
+#campusGate .cg-ghost{border:1px solid #ffffff2e;border-radius:12px;padding:12px 18px;background:transparent;color:#eef4ec;font:14px "Microsoft YaHei",system-ui,sans-serif;cursor:pointer}
+#campusGate .cg-ghost:hover{background:#ffffff0d}
+#campusGate .cg-status{min-height:21px;margin:11px 0 0;color:#ffb09d;font-size:12.5px}
+#campusGate .cg-status.ok{color:#8fe1bf}
+#campusGate .cg-note{margin:15px 0 0;color:#87a39b;font-size:11.5px;line-height:1.65}
+#campusGate .cg-who{display:inline-block;margin:2px 0 4px;padding:6px 11px;border:1px solid #ffffff24;border-radius:10px;background:#061b17a6;color:#e6eee8;font-size:13px}
+#campusGate .cg-actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:17px}
+#campusGate .cg-foot{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:17px;padding-top:13px;border-top:1px solid #ffffff14;color:#7f9c93;font:10px Consolas,monospace;letter-spacing:.09em}
+#campusGate .cg-credit{color:#f1cb80;letter-spacing:.06em}
+#campusGate .cg-view[hidden]{display:none!important}
+@media(max-width:560px){#campusGate{padding:14px}#campusGate .cg-card{padding:24px 20px 18px}#campusGate h1{font-size:29px}#campusGate .cg-head b{font-size:20px}#campusGate .cg-foot{font-size:9px}}
+</style>
+<div id="campusGate" role="dialog" aria-modal="true" aria-labelledby="cgTitle">
+  <div class="cg-card">
+    <div class="cg-head"><div class="cg-mark">校</div><div><b>介休一中 · 校园漫游</b><span>光启 MAX 复刻 · 入校登记</span></div></div>
+    <div class="cg-view" id="cgLoginView">
+      <p class="cg-eyebrow">CAMPUS ACCESS · ONLINE REGISTRATION</p>
+      <h1 id="cgTitle">进校前，先登记。</h1>
+      <p class="cg-desc">填写你的<b>姓名、班级</b>，联网提交给校园漫游平台记录。管理员可查看名单并设置准入；<b>新登记默认允许进入</b>。</p>
+      <form id="cgForm" autocomplete="on">
+        <label for="cgName">姓名<input id="cgName" name="name" maxlength="24" placeholder="你的姓名" autocomplete="name" required></label>
+        <label for="cgClass">班级<input id="cgClass" name="className" maxlength="24" placeholder="例如：647班" required></label>
+        <label id="cgUrlRow" class="cg-urlrow" for="cgUrl">平台地址（本程序连的登录平台）<input id="cgUrl" name="platform" placeholder="http://127.0.0.1:8787" spellcheck="false" autocomplete="url"></label>
+        <button id="cgSubmit" class="cg-primary" type="submit">联网登记并进入校园 <span aria-hidden="true">→</span></button>
+      </form>
+      <div id="cgErr" class="cg-status" role="alert"></div>
+      <p class="cg-note">姓名、班级与最近在线时间仅用于校园准入管理。管理员可在管理台查看登记记录、对所有人或某个人开启/暂停准入。关闭浏览器后会在本机记住你的登记，下次自动验证。</p>
+    </div>
+    <div class="cg-view" id="cgBlockedView" hidden>
+      <p class="cg-eyebrow">ADMISSION PAUSED · 准入暂时关闭</p>
+      <h1>暂时不能进入</h1>
+      <p class="cg-desc" id="cgBlockedText">管理员暂时关闭了进入权限。</p>
+      <div class="cg-who" id="cgWho"></div>
+      <div class="cg-actions"><button id="cgRetry" class="cg-primary" type="button">刷新准入状态</button><button id="cgSwitch" class="cg-ghost" type="button">切换账号</button></div>
+      <div id="cgBlockErr" class="cg-status" role="alert"></div>
+      <p class="cg-note">管理员重新允许后，这里会自动放行（每 5 秒检查一次）；如果只是你自己，管理员可在后台把“个人许可”切回允许。</p>
+    </div>
+    <div class="cg-foot"><span>JIE XIU NO.1 HIGH SCHOOL · CAMPUS ACCESS</span><span class="cg-credit">647 Contributors: Fengu · Cair_TUK · Credence</span></div>
+  </div>
+</div>

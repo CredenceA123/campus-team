@@ -1,3 +1,21 @@
-require('fs').mkdirSync('outputs',{recursive:true})
-const fs=require("fs"),read=s=>fs.readFileSync("work/"+s,"utf8")
-fs.writeFileSync("outputs/介休一中·校园漫游.html",read('page.html').replace('/*THREE*/',()=> '/*'+read('license.txt')+'*/\n'+read('three.js')).replace('/*CODE*/',()=>read('scene.js').replace(/INK_([0-8])/g,(_,i)=>fs.readFileSync('work/ink'+i+'.png').toString('base64')).replace('GATE_CONTOURS',()=>read('glyphs.json')).replace(/ATLAS_(\w+)/g,(_,id)=>fs.readFileSync('work/'+id+'.jpg').toString('base64'))+'\n'+read('play.js')+'\n'+read('basketball.js')+'\n'+read('heli.js')+'\n'+read('winter.js').replace(/PCM_(snowsteps|leaves|contacts)/g,(_,id)=>fs.readFileSync('work/'+id+'.pcm').toString('base64'))))
+require('fs').mkdirSync('outputs', { recursive: true });
+const fs = require('fs');
+const read = s => fs.readFileSync('work/' + s, 'utf8');
+let scene = read('scene.js');
+scene = scene.replace(/INK_([0-8])/g, (_, i) => fs.readFileSync('work/ink' + i + '.png').toString('base64'));
+scene = scene.replace('GATE_CONTOURS', () => read('glyphs.json'));
+scene = scene.replace(/ATLAS_(\w+)/g, (_, id) => fs.readFileSync('work/' + id + '.jpg').toString('base64'));
+const winter = read('winter.js').replace(/PCM_(snowsteps|leaves|contacts)/g, (_, id) => fs.readFileSync('work/' + id + '.pcm').toString('base64'));
+// v55 内容在前；其后是 37 MAX 的渲染层（rt_core 先定义管线，rt_world 扩场景，rt_ui 负责接管 render + 启动）。
+// gate.js 放在 rt_ui 之前：先锁定入校登记门，再让 rt_ui 接管启动和键盘。
+const code = [scene, read('play.js'), read('basketball.js'), read('heli.js'), winter, read('ambience.js'), read('music.js'), read('gate.js'), read('rt/rt_core.js'), read('rt/rt_world.js'), read('rt/rt_ui.js')].join('\n');
+let html = read('page.html');
+const bodyAt = html.indexOf('<body>');
+if (bodyAt < 0) throw new Error('page.html missing <body>');
+html = html.slice(0, bodyAt + 6) + '\n' + read('gate.fragment.html') + html.slice(bodyAt + 6);
+html = html.replace('/*THREE*/', () => '/*' + read('license.txt') + '*/\n' + read('three.js'));
+html = html.replace('/*MUSIC*/', () => 'data:audio/mpeg;base64,' + fs.readFileSync('work/music.mp3').toString('base64'));
+html = html.replace('/*PLATFORM_URL*/', () => String(process.env.CAMPUS_PLATFORM_URL || 'http://127.0.0.1:8787').replace(/['"<>\\]/g, ''));
+html = html.replace('/*CODE*/', () => code);
+fs.writeFileSync('outputs/介休一中·校园漫游.html', html);
+console.log('Built 光启MAX-v55.html', (html.length / 1048576).toFixed(2) + ' MB');

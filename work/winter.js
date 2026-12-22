@@ -26,7 +26,9 @@ gl_FragColor=vec4(col`)
 const winterMats=new Set()
 for(const root of [land,world])root.traverse(o=>{
  const m=o.material
- if(!m?.isMeshLambertMaterial||m.transparent||m===pane||m===pondSurface||m===poolWater||winterMats.has(m))return
+  // v55 MAX: PBR materials are MeshStandardMaterial / MeshPhysicalMaterial. Keep the
+  // original stylised (Lambert) path too, so winter works on both renderers.
+  if(!(m?.isMeshLambertMaterial||m?.isMeshStandardMaterial||m?.isMeshPhysicalMaterial)||m.transparent||m===pane||m===pondSurface||m===poolWater||winterMats.has(m))return
  winterMats.add(m)
  const road=[wornRoad,dippedRoad,asphalt,brickWalk,paving].includes(m),leaf=m===leafMat||m===shrubMat
  const key=m.customProgramCacheKey(),prev=m.onBeforeCompile
@@ -176,10 +178,13 @@ function samplePCM(encoded){
  return b
 }
 let boots,contacts,grassIndex=0,ballIndex=0
+// v55-MAX: 环境白噪/风噪的独立音量（只缩放 canopy/wind 两个环境总线，不影响脚步、球声、master）。
+let ambientVolume=.60
+try{const av=parseFloat(localStorage.getItem('campusAmbientVolume'));if(Number.isFinite(av))ambientVolume=Math.min(1,Math.max(0,av))}catch(e){}
 // Switch the mix on scene changes, independently of render speed.
 function syncCampusAudio(){
  if(!aud)return
- const state=[snowy,inside,muted,snowLevel,document.hidden].join('/')
+ const state=[snowy,inside,muted,snowLevel,document.hidden,ambientVolume].join('/')
  if(state===mixState)return
  mixState=state
  const now=aud.currentTime
@@ -197,12 +202,12 @@ function syncCampusAudio(){
  footBus=aud.createGain()
  footBus.connect(master)
  fade(master,muted||document.hidden?0:1,.025)
- fade(canopy,!snowy&&!inside?1.68:0,.12)
- fade(wind,snowy&&!inside?.048+.021*snowLevel:0,.12)
+ fade(canopy,!snowy&&!inside?1.68*ambientVolume:0,.12)
+ fade(wind,snowy&&!inside?(.048+.021*snowLevel)*ambientVolume:0,.12)
 }
 document.addEventListener('visibilitychange',syncCampusAudio)
 function audioLabel(){
- $('sound').textContent=muted?'声音关':aud?.state==='running'?'声音开':'启用声音'
+ $('sound').textContent=muted?'音效关':aud?.state==='running'?'音效开':'开启音效'
 }
 function unlockCampusAudio(){
  if(muted||!window.AudioContext)return
@@ -231,7 +236,7 @@ function unlockCampusAudio(){
  audioLabel()
 }
 for(let event of ['pointerdown','keydown','click','touchend'])addEventListener(event,e=>{
- if(e.target!==$('sound')&&!e.repeat)unlockCampusAudio()
+ if(!window.__campusGateLocked&&e.target!==$('sound')&&!e.repeat)unlockCampusAudio()
 },true)
 audioLabel()
 function impactSound(kind,side=0,heavy=false){
@@ -524,4 +529,3 @@ function winterFrame(dt){
  p.position.y+=.012;p.rotation.set(-pi/2,yaw-side*.08,0,'YXZ')
  p.userData.at=uTime.value;p.visible=true
 }
-
