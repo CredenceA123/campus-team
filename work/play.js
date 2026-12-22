@@ -591,7 +591,7 @@ joy.onpointerdown=e=>{if(capture(joy,e))joy.onpointermove(e)}
 joy.onpointermove=e=>{if(!joy.hasPointerCapture(e.pointerId))return;let r=joy.getBoundingClientRect(),x=e.clientX-r.x-56,y=e.clientY-r.y-56,d=max(41,Math.hypot(x,y));joyX=x/d;joyY=y/d;$('stick').style.transform='translate('+41*joyX+'px,'+41*joyY+'px)'}
 function stop(){speed=0;keys={};joyX=joyY=0;$('stick').style.transform=''}
 joy.onlostpointercapture=onblur=stop
-onkeydown=e=>{if(e.code==='KeyM'&&!e.repeat){if(document.pointerLockElement)document.exitPointerLock?.();showMap();return}if($('dlg').open)return;
+onkeydown=e=>{if(window.__rtKeyFilter&&window.__rtKeyFilter(e))return;if(window.__rtBlockGameplay)return;if(e.code==='KeyM'&&!e.repeat){if(document.pointerLockElement)document.exitPointerLock?.();showMap();return}if($('dlg').open)return;
  const skill=basketball.keys[e.code]
  if(skill){e.preventDefault();if(!e.repeat)skill();return}
  if(e.code==='KeyT'&&!e.repeat&&!inside){timePhase=(timePhase+1)%4;light();return}
@@ -721,11 +721,12 @@ function frame(now){
  fpsFrames++
  if(now-fpsLast>=500){let fps=Math.round(fpsFrames*1000/(now-fpsLast));let ms=((now-fpsLast)/fpsFrames).toFixed(1);$('fps').textContent=fps+' FPS ('+ms+' ms)';window.__fps=fps;
  if(fps<26&&fpsFrames>1)slow++;else slow=0
- if(slow>=4&&cap>960){cap=Math.max(960,cap-320);slow=0;resize()}
+ if(!window.__rtActive&&slow>=4&&cap>960){cap=Math.max(960,cap-320);slow=0;resize()}
  if(safeMode)$('fps').textContent+=' · 低负载';fpsFrames=0;fpsLast=now}
  dirty=true
  if(touring){let t=(now-touring)/55000;fly(clamp(t,0,1));if(t>=1)cancelTour()}
  let dt=min(.085,(now-last)/1000);last=now;let dx=(keys.KeyD||0)-(keys.KeyA||0)+joyX,dz=(keys.KeyS||0)-(keys.KeyW||0)+(mode?((keys.ArrowDown||0)-(keys.ArrowUp||0)):0)+joyY,len=Math.hypot(dx,dz),run=keys.ShiftLeft||keys.ShiftRight||Math.hypot(joyX,joyY)>.86
+ if(window.__rtFrameHook)window.__rtFrameHook(now,dt)
  let spd=(mode?humanScale*(inside?2:run?8:3.5):max(14,dist*.48)*(run?2:1))*dt/max(1,len)
  if(window.heliTick)heliTick(dt)
  if(!flying&&(vy||air)){
@@ -771,4 +772,4 @@ function frame(now){
  scene.fog.density/=siteScale;if(!inside)for(const part of staticParts)part.o.visible=!mode||flying||part.center.distanceToSquared(cam.position)<part.limit*part.limit
  cam.position.multiplyScalar(siteScale);render.render(scene,cam);dirty=false}
  requestAnimationFrame(frame)}
-Promise.all(jxMaps).then(()=>{home();actor.position.set(0,walkY(0,14),14);yaw=0;pitch=.08;switchMode(1,false);last=fpsLast=performance.now();frame(last);$('load').style.display='none';window.ready=true})
+window.__startCampus=()=>Promise.all(jxMaps).then(()=>{home();actor.position.set(0,walkY(0,14),14);yaw=0;pitch=.08;switchMode(1,false);last=fpsLast=performance.now();frame(last);$('load').style.display='none';window.ready=true})
