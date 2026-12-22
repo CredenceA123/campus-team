@@ -843,7 +843,7 @@ function advanceClassDoors(dt){
   if(!doorHit(d,x,z,.306*humanScale,next))d.pivot.rotation.y=next
  }
 }
-onkeydown=e=>{if(e.code==='KeyM'&&!e.repeat){if(document.pointerLockElement)document.exitPointerLock?.();showMap();return}if($('dlg').open)return;
+onkeydown=e=>{if(window.__rtKeyFilter&&window.__rtKeyFilter(e))return;if(window.__rtBlockGameplay)return;if(e.code==='KeyM'&&!e.repeat){if(document.pointerLockElement)document.exitPointerLock?.();showMap();return}if($('dlg').open)return;
  if(e.code==='KeyO'&&inside&&mode){if(!e.repeat)cycleClassDoor();return}
  if(e.code==='KeyP'&&mode&&!riding&&!flying){if(!e.repeat)setPace(pace+1);return}
  if(e.code==='KeyQ'&&riding&&rideType===1){if(!e.repeat)ringBell();return}
@@ -1314,11 +1314,12 @@ function frame(now){
  fpsFrames++
  if(now-fpsLast>=500){let fps=Math.round(fpsFrames*1000/(now-fpsLast));let ms=((now-fpsLast)/fpsFrames).toFixed(1);$('fps').textContent=fps+' FPS ('+ms+' ms)';window.__fps=fps;
  if(fps<26&&fpsFrames>1)slow++;else slow=0
- if(slow>=4&&cap>960){cap=Math.max(960,cap-320);slow=0;resize()}
+ if(!window.__rtActive&&slow>=4&&cap>960){cap=Math.max(960,cap-320);slow=0;resize()}
  if(safeMode)$('fps').textContent+=' · 低负载';fpsFrames=0;fpsLast=now}
  dirty=true
  if(touring){let t=(now-touring)/55000;fly(clamp(t,0,1));if(t>=1)cancelTour()}
  let dt=min(.085,(now-last)/1000);last=now;let dx=(keys.KeyD||0)-(keys.KeyA||0)+joyX,dz=(keys.KeyS||0)-(keys.KeyW||0)+(mode?((keys.ArrowDown||0)-(keys.ArrowUp||0)):0)+joyY,len=Math.hypot(dx,dz),run=keys.ShiftLeft||keys.ShiftRight||Math.hypot(joyX,joyY)>.86
+ if(window.__rtFrameHook)window.__rtFrameHook(now,dt)
  leafClock.value+=dt*leafSpeed.value/100
  if(inside)advanceClassDoors(dt)
  const walking=mode&&!riding&&!flying
@@ -1401,4 +1402,4 @@ function frame(now){
  for(const tile of meadowTiles)tile.o.visible=!inside&&!snowy&&tile.center.distanceToSquared(cam.position)<max(tile.limit,grassRadius.value+16)**2
  fillGrass(cam.position);fillDistantGrass(cam.position);drift(cam.position);blowLeaves(cam.position,dt);cam.position.multiplyScalar(siteScale);winterFrame(dt);updateDriveAudio();captureClassroom();render.render(scene,cam);renderedWinterFrames++;dirty=false}
  requestAnimationFrame(frame)}
-Promise.all(jxMaps).then(()=>{home();actor.position.set(0,walkY(0,14),14);yaw=0;pitch=.08;switchMode(1,false);last=fpsLast=performance.now();frame(last);$('load').style.display='none';window.ready=true})
+window.__startCampus=()=>Promise.all(jxMaps).then(()=>{home();actor.position.set(0,walkY(0,14),14);yaw=0;pitch=.08;switchMode(1,false);last=fpsLast=performance.now();frame(last);$('load').style.display='none';window.ready=true})

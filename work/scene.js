@@ -38,16 +38,51 @@ gl_FragColor=vec4(col,1.);
 #include <colorspace_fragment>
 }`}))
 scene.add(sky)
-const mat=(opts={})=>new T.MeshLambertMaterial(opts)
-function surface(code){
- let m=mat();m.customProgramCacheKey=()=>code;m.onBeforeCompile=s=>{
- s.uniforms.dusk=dusk;s.uniforms.uTime=uTime;s.uniforms.uNight=uNight;s.uniforms.uSunDir=uSunDir;s.uniforms.contactMap={value:occlusion};s.vertexShader='varying vec3 wp;\n'+s.vertexShader.replace('#include <worldpos_vertex>',`#include <worldpos_vertex>
+const mat=(opts={})=>new T.MeshStandardMaterial(Object.assign({roughness:.86,metalness:0,envMapIntensity:.42},opts))
+// RT-UPGRADE · 光启 MAX: PBR surfaces, world-space procedural relief, physical glazing and energy-aware lighting.
+const glassUniforms=[]
+const detailFns={
+ basic:`float rtwH(vec3 p,vec3 wn){
+  if(abs(wn.y)>.62){
+   vec2 q=p.xz;vec2 f=abs(fract(q*vec2(.91,1.82))-.5);
+   float joint=smoothstep(.425,.497,max(f.x,f.y));
+   return -joint*.006+fb(q*17.)*.004+noise(q*78.)*.001;
+  }
+  float u=abs(wn.z)>abs(wn.x)?p.x:p.z;
+  float rows=smoothstep(.43,.497,abs(fract(p.y*7.)-.5));
+  float seams=smoothstep(.476,.497,abs(fract(u*.31)-.5));
+  return -rows*.009-seams*.0025+fb(vec2(u,p.y)*9.)*.0045+noise(vec2(u,p.y)*67.)*.001;
+ }`,
+ paving:`float rtwH(vec3 p,vec3 wn){
+  vec2 q=p.xz*vec2(.91,1.82);q.x+=mod(floor(q.y),2.)*.5;
+  vec2 f=abs(fract(q)-.5);
+  return -smoothstep(.43,.496,max(f.x,f.y))*.008+fb(p.xz*21.)*.0018+noise(p.xz*98.)*.0008;
+ }`,
+ grass:`float rtwH(vec3 p,vec3 wn){return fb(p.xz*14.)*.006+noise(p.xz*70.)*.0025;}`,
+ asphalt:`float rtwH(vec3 p,vec3 wn){return noise(p.xz*48.)*.0022+noise(p.xz*137.)*.0009;}`,
+ detail:`float rtwH(vec3 p,vec3 wn){return 0.;}`
+}
+function surface(code,kind='basic'){
+ let m=mat();m.roughness=kind==='paving'?.58:kind==='asphalt'?.82:kind==='grass'?.92:.77
+ m.customProgramCacheKey=()=>'rt-max-'+kind+'-'+code;m.onBeforeCompile=s=>{
+ s.uniforms.dusk=dusk;s.uniforms.uTime=uTime;s.uniforms.uNight=uNight;s.uniforms.uSunDir=uSunDir;s.uniforms.contactMap={value:occlusion};
+ s.vertexShader='varying vec3 wp;\n'+s.vertexShader.replace('#include <worldpos_vertex>',`#include <worldpos_vertex>
  vec4 px=vec4(transformed,1.);
  #ifdef USE_INSTANCING
  px=instanceMatrix*px;
  #endif
  wp=(modelMatrix*px).xyz/${siteScale};`)
- s.fragmentShader='varying vec3 wp;uniform float dusk;uniform float uTime;uniform float uNight;uniform vec3 uSunDir;uniform sampler2D contactMap;\n'+shader+s.fragmentShader.replace('#include <opaque_fragment>',code+'\nif(wp.y<.25){vec2 uv=(wp.xz+vec2(320.,452.))/512.;float cm=texture2D(contactMap,uv).r;outgoingLight*=mix(cm,1.,smoothstep(.08,.25,wp.y));}\n#include <opaque_fragment>')};return m}
+ s.fragmentShader='varying vec3 wp;uniform float dusk;uniform float uTime;uniform float uNight;uniform vec3 uSunDir;uniform sampler2D contactMap;\n'+shader+(detailFns[kind]||'')+'\n'+s.fragmentShader
+  .replace('#include <normal_fragment_begin>',`#include <normal_fragment_begin>
+ { vec3 rwn=normalize(inverseTransformDirection(normal,viewMatrix));
+  vec3 rwt=abs(rwn.y)>.65?vec3(1.,0.,0.):normalize(cross(vec3(0.,1.,0.),rwn));
+  vec3 rwb=normalize(cross(rwn,rwt));
+  float rwe=.028,rwh=rtwH(wp,rwn);
+  float rwdx=(rtwH(wp+rwt*rwe,rwn)-rwh)/rwe,rwdy=(rtwH(wp+rwb*rwe,rwn)-rwh)/rwe;
+  vec3 rn=normalize(rwn-.9*(rwdx*rwt+rwdy*rwb));
+  normal=normalize((viewMatrix*vec4(rn,0.)).xyz);
+ }`)
+  .replace('#include <opaque_fragment>',code+'\nif(wp.y<.25){vec2 uv=(wp.xz+vec2(320.,452.))/512.;float cm=texture2D(contactMap,uv).r;outgoingLight*=mix(cm,1.,smoothstep(.08,.25,wp.y));}\n#include <opaque_fragment>');};return m}
 const basic=surface(`
 vec3 wn=abs(inverseTransformDirection(normal,viewMatrix));
 vec3 wnorm=normalize(inverseTransformDirection(normal,viewMatrix));
@@ -62,25 +97,37 @@ outgoingLight*=.74+.26*smoothstep(.0,1.9,wp.y);
 vec3 vdir=normalize(cameraPosition/${siteScale}-wp);
 float spec=pow(max(0.,dot(reflect(-normalize(uSunDir),wnorm),vdir)),22.)*(1.-uNight)*.12;
 outgoingLight+=vec3(1.,.95,.86)*spec*fades;
-`), pane=surface(`
-vec3 wnorm=normalize(inverseTransformDirection(normal,viewMatrix));
-vec3 vdir=normalize(cameraPosition/${siteScale}-wp);
-vec3 rr=reflect(-vdir,wnorm);
-float fres=mix(.24,.88,pow(1.-max(0.,dot(wnorm,vdir)),3.));
-float v=clamp(rr.y*.95+.36,.0,1.);
-vec3 skyRef=mix(mix(vec3(.04,.09,.12),vec3(.28,.62,1.),v),mix(vec3(.08,.07,.10),vec3(1.,.50,.28),v),dusk);
-skyRef=mix(skyRef,vec3(.03,.05,.10),uNight);
-skyRef+=.32*(1.-uNight*.7)*smoothstep(.46,.76,fb(rr.xz/(abs(rr.y)+.09)*2.1+vec2(uTime*.006,0.)))*v;
-float sunGlint=pow(max(0.,dot(rr,normalize(uSunDir))),96.)*(1.-uNight)*1.35;
-float winLit=step(.62,hash(floor(vec2((wp.x+wp.z)*.24,wp.y*.28))));
-vec3 warmGlow=vec3(1.,.72,.34)*winLit*max(dusk*.75,uNight*1.15);
-outgoingLight=mix(outgoingLight*.38,skyRef+vec3(1.,.92,.78)*sunGlint,fres)+warmGlow;`)
+`)
+const pane=(()=>{
+ const m=new T.MeshPhysicalMaterial({color:0xffffff,roughness:.085,metalness:.16,ior:1.5,clearcoat:1,clearcoatRoughness:.05,envMapIntensity:1.35})
+ m.color.setRGB(1.14,1.17,1.21)
+ m.customProgramCacheKey=()=>'rt-glass-v3'
+ m.onBeforeCompile=s=>{
+  glassUniforms.push(s.uniforms);s.uniforms.uNight={value:0};s.uniforms.uTime={value:0}
+  s.vertexShader='varying vec3 vRtW;\n'+s.vertexShader.replace('#include <worldpos_vertex>',`#include <worldpos_vertex>
+  vec4 rtgp=vec4(transformed,1.);
+  #ifdef USE_INSTANCING
+  rtgp=instanceMatrix*rtgp;
+  #endif
+  vRtW=(modelMatrix*rtgp).xyz;`)
+  s.fragmentShader='varying vec3 vRtW;uniform float uNight;uniform float uTime;\n'+s.fragmentShader.replace('#include <emissivemap_fragment>',`#include <emissivemap_fragment>
+  {
+   vec3 gq=vRtW/${siteScale};
+   vec2 gid=floor(vec2((gq.x+gq.z)*.37,gq.y*.54));vec2 gid2=floor(vec2((gq.x-gq.z)*.23+4.1,gq.y*.38+8.7));
+   float room=fract(sin(dot(gid,vec2(127.1,311.7)))*43758.5453);
+   float tone=fract(sin(dot(gid2,vec2(269.5,183.3)))*43758.5453);
+   float isLit=step(.54,room)*smoothstep(1.15,2.1,gq.y)*step(gq.y,34.);
+   float flicker=.86+.14*sin(uTime*1.6+room*40.);
+   totalEmissiveRadiance+=mix(vec3(1.,.46,.20),vec3(1.,.72,.43),tone)*isLit*flicker*(uNight*.78+.025);
+  }`)
+ };return m
+})()
 const paving=surface(`vec2 p=wp.xz*vec2(.91,1.82);p.x+=mod(floor(p.y),2.)*.5;
 vec2 grid=abs(fract(p)-.5)/max(fwidth(p),vec2(.001));
 outgoingLight*=.91+.12*hash(floor(p))+.06*noise(wp.xz*110.);
-outgoingLight*=1.-.26*(1.-smoothstep(.05,.75,min(grid.x,grid.y)))*(1.-smoothstep(26.,70.,distance(cameraPosition/${siteScale},wp)));`)
+outgoingLight*=1.-.26*(1.-smoothstep(.05,.75,min(grid.x,grid.y)))*(1.-smoothstep(26.,70.,distance(cameraPosition/${siteScale},wp)));`,'paving')
 // Independent seed keeps the campus layout stable when detail settings change.
-const campusLawn=surface('outgoingLight*=.9+.24*noise(wp.xz*2.);')
+const campusLawn=surface('outgoingLight*=.9+.24*noise(wp.xz*2.);','grass')
 const leafClock={value:0}
 const foliageEnabled={value:!safeMode},leafSources=[]
 let meadowSeed=173
@@ -137,7 +184,7 @@ function botanical(m,lawn=false){
  }`:'')+litterCode+'\n#include <opaque_fragment>')
  }
 }
-const grass=surface(`outgoingLight*=.69+.46*fb(wp.xz*.18)+.18*noise(wp.xz*39.);`)
+const grass=surface(`outgoingLight*=.69+.46*fb(wp.xz*.18)+.18*noise(wp.xz*39.);`,'grass')
 const lit=new T.MeshBasicMaterial(),cube=new T.BoxGeometry(),plane=new T.PlaneGeometry(),cylinder=new T.CylinderGeometry(1,1,1,12),ball=new T.IcosahedronGeometry(1,1),cone=new T.ConeGeometry(1,1,10)
 const white=0xf4f2e8,con=0xc5c6c2,roof=0x707984,ink=0x27323b,grey=0x949697,blue=0x35627d,gold=0xffbf45,red=0xd52225,green=0x52762f,pink=0xd6bda8
 let area='地面',base=land,batches=new Map(),obj=new T.Object3D(),blocks=[],trees=[]
@@ -402,8 +449,8 @@ brickRect(-268.65,-218,1.72,429,.047)
 
 // Model coordinates below remain in the original survey grid. World lengths are metres.
 const carriageWidth=9/1.25,roads9=[],roadRadius=carriageWidth*.5
-botanical(campusLawn,true);botanical(paving);const slopeLawn=surface("outgoingLight*=.84+.24*fb(wp.xz*1.4);");botanical(slopeLawn)
-const asphalt=surface(`float sand=noise(wp.xz*95.);outgoingLight*=.82+.17*fb(wp.xz*.48)+.22*sand;`)
+botanical(campusLawn,true);botanical(paving);const slopeLawn=surface("outgoingLight*=.84+.24*fb(wp.xz*1.4);",'grass');botanical(slopeLawn)
+const asphalt=surface(`float sand=noise(wp.xz*95.);outgoingLight*=.82+.17*fb(wp.xz*.48)+.22*sand;`,'asphalt')
 botanical(asphalt)
 const savedRoadArea=area
 area='② · 11.25米沥青路'
@@ -637,7 +684,7 @@ const leafPrint=mat({alphaTest:.42,side:T.DoubleSide,map:texture(128,128,g=>{
  for(let j=-6;j<=6;j++){g.beginPath();g.moveTo(64,91);g.lineTo(64+52*sin(j*.14),91-54*cos(j*.14));g.stroke()}
  g.fillStyle='#c99650';g.fillRect(62,88,4,38)
 })})
-const wetStone=new T.MeshPhongMaterial({specular:0xe3f2fc,shininess:78,transparent:true,opacity:.73,depthWrite:false,map:texture(256,256,g=>{
+const wetStone=new T.MeshPhysicalMaterial({clearcoat:1,clearcoatRoughness:.035,roughness:.07,metalness:.06,envMapIntensity:1.2,transparent:true,opacity:.70,depthWrite:false,map:texture(256,256,g=>{
  g.fillStyle='#c5d9e2';g.beginPath()
  for(let i=0;i<100;i++){const a=tau*i/100,r=92+13*sin(3*a)+8*sin(7*a)+5*cos(19*a);g.lineTo(128+r*cos(a),128+r*sin(a))}
  g.fill();g.strokeStyle='#ffffff';g.lineWidth=2;g.stroke()
@@ -649,7 +696,9 @@ function flowerBed(x,z,y){
   if(i%2)E(u,y+.36,v,.075,.056,.075,i%3?0xefba49:0xd97254)
  }
 }
+const lampPositions=[]
 function lamp(x,z,flag=false){
+ lampPositions.push([x,z])
  B(x,1.74,z,.22,3.48,.22,con)
  B(x,.25,z,.36,.47,.36,grey);B(x,4.42,z,.13,2.78,.13,ink)
  for(let i=0;i<4;i++){let y=3.58+i*.5;B(x,y,z,.51,.398,.5,0xffe4ae,0,lit)
@@ -1112,7 +1161,7 @@ for(let s of [-1,1]){
   Y(xD,h+.7,z-1,3.14,1.25,white)
   Y(xD,h+1.39,z-1,3.21,.19,roof)
   let dome=new T.SphereGeometry(1,32,12,0,tau,0,pi/2)
-  put(dome,new T.MeshPhongMaterial({shininess:84,specular:0xc0cdda}),0xb9c6cf,xD,h+1.47,z-1,3.12,3.12,3.12)
+  put(dome,new T.MeshPhysicalMaterial({metalness:.72,roughness:.2,clearcoat:.8,clearcoatRoughness:.12,envMapIntensity:1.25}),0xb9c6cf,xD,h+1.47,z-1,3.12,3.12,3.12)
   for(let s of [-1,1])put(new T.TorusGeometry(3.12,.075,6,24,pi),basic,0x8c9ca8,xD+s*.46,h+1.48,z-1,1,1,1,pi/2)
   area=name
  }
@@ -2292,7 +2341,7 @@ B(garageX,-1.94,-54.05,2*garageHalf+.3,4,.22,0x171f27);B(garageX,.08,-50.7,2*gar
 for(let i=0;i<23;i++)B(garageX,-3.72+.147*i,-53.81,2*garageHalf-.5,.103,.09,0x38444c)
 B(garageX,-.44,-47.51,2*garageHalf-.06,.13,.11,0xf2bc43)
 block(garageX,-50.8,2*garageHalf+.2,7.24)
-const roofPanel=mat({transparent:true,opacity:.66,depthWrite:false,side:T.DoubleSide,color:0xffffff})
+const roofPanel=mat({transparent:true,opacity:.55,depthWrite:false,side:T.DoubleSide,color:0xffffff,roughness:.25,metalness:.35,envMapIntensity:1.35})
 function barrelCanopy(x,z,w,d,h,rise,n,tint,solid=false){
  let arc=(i,zz)=>[x+w*(i/14-.5),h+rise*(1-(i/7-1)**2),zz]
  for(let i=0;i<14;i++){
@@ -2934,7 +2983,7 @@ function outline(x,z,w,d,y=.086,c=white){for(let s of [-1,1]){ground(x+s*w/2,z,.
  B(fx-53.44,.44,fz,4.08,.88,18.4,0xe8e6df)
  B(fx-54.74,5.22,fz,6.68,.49,18.4,0xe8e6df)
  // 两面玻璃之间保持透视，留言从西侧通道正读。
- const clearPane=new T.MeshPhongMaterial({transparent:true,opacity:.155,side:T.DoubleSide,depthWrite:false,specular:0xbcd8ea,shininess:76})
+ const clearPane=new T.MeshPhysicalMaterial({color:0xffffff,transparent:true,opacity:.18,side:T.DoubleSide,depthWrite:false,roughness:.045,metalness:.12,ior:1.5,clearcoat:1,clearcoatRoughness:.035,envMapIntensity:1.45})
  function viewingWindow(x,y,h,n,a){
   panel(x,y,fz,18.37,h,0x88afbc,a,clearPane)
   for(let i=0;i<=n;i++)B(x,y,fz+18.37*(i/n-.5),.065,h,i%3?.018:.052,0x8e9796)
@@ -3304,7 +3353,7 @@ const stepStone=surface(`
  float lip=step(${westSteps.rise}-.048,mod(wp.y-.05,${westSteps.rise}));
  outgoingLight*=mix(vec3(.52,.53,.49),vec3(1.),max(top,lip));
  outgoingLight*=1.-top*max(.66*lines.x,.46*lines.y);
-`)
+`,'detail')
 for(const [start,end] of westSteps.runs){
  const {edge,count,tread,rise}=westSteps
  for(let i=0;i<count;i++){
@@ -3404,23 +3453,10 @@ function updateCourtDoors(p){
  for(const {leaf,angle} of pitchDoors)leaf.rotation.y=angle+.18+pitchDoorOpen*1.32
 }
 area='篮球场 · 运动群雕'
-const silver=new T.MeshPhongMaterial({specular:0xbac8da,shininess:68})
-silver.onBeforeCompile=shader=>{
- shader.vertexShader="varying vec3 alloyPoint;\n"+shader.vertexShader.replace("#include <begin_vertex>","#include <begin_vertex>\n alloyPoint=(instanceMatrix*vec4(position,1.)).xyz;")
- shader.fragmentShader="varying vec3 alloyPoint;\n"+shader.fragmentShader
- shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
- vec3 refl=inverseTransformDirection(reflect(-normalize(vViewPosition),normal),viewMatrix);
- float horizon=refl.y+.044*sin(21.*refl.x)+.018*cos(35.*refl.z);
- vec3 env=mix(vec3(.063,.044,.036),vec3(.53,.67,.79),smoothstep(.01,.15,horizon));
- env+=vec3(.33,.18,.083)*smoothstep(.16,.94,-horizon)+vec3(.42,.35,.26)*exp(-abs(horizon-.19)*18.);
- env+=vec3(1.,.87,.71)*pow(max(dot(refl,normalize(vec3(-.6,.5,.3))),0.),38.);
- float scratch=fract(sin(dot(floor(vec2(alloyPoint.x+alloyPoint.z,alloyPoint.y)*vec2(96.,410.)),vec2(15.77,32.11)))*4375.);
- outgoingLight=outgoingLight*.22+env*(.79+.06*scratch);
- #include <opaque_fragment>`)
-}
+const silver=new T.MeshStandardMaterial({color:0xffffff,metalness:1,roughness:.22,envMapIntensity:1.35})
 {
  const sx=-143.45,sz=-98,stone=0x763f2b,trim=0x9c5435
- const marble=new T.MeshPhongMaterial({shininess:52,specular:0x725152})
+ const marble=new T.MeshStandardMaterial({roughness:.28,metalness:.08,envMapIntensity:.8})
  B(sx,.4,sz,3.7,.8,5,stone,0,marble)
  B(sx,.82,sz,3.78,.08,5.08,trim,0,marble)
  Y(sx-.81,.395,sz,1.93,.79,stone,new T.CylinderGeometry(1,1,1,48),marble)
@@ -4230,36 +4266,30 @@ seed=4048261035
  }
  seed=hold
 }
-// Branchlet texture with staggered leaf pairs and openings for dappled light.
-const leaves=texture(384,384,g=>{
- g.translate(192,192);g.lineCap='round'
- for(let i=0;i<19;i++){
-   g.save();g.rotate(2.4*i+R(-.12,.12));const l=R(95,178)
-   g.strokeStyle='#766e5d';g.lineWidth=2;g.beginPath();g.moveTo(0,0);g.lineTo(l,0);g.stroke()
-   for(let j=1;j<=9;j++)for(let s of [-1,1]){
-    g.save();g.translate(l*j/10+R(-5,5),0);g.rotate(s*R(.4,1.46))
-    let c=R(153,255)|0,w=R(4,10),h=R(16,34)
-    g.fillStyle='rgb('+c+','+c+','+c+')';g.beginPath();g.moveTo(0,0);g.bezierCurveTo(h*.32,-w,h*.65,-w,h,0);g.bezierCurveTo(h*.5,w*1.21,3,w,0,0);g.fill();g.restore()
-   }
+const leaves=texture(768,768,g=>{
+ g.translate(384,384);g.lineCap='round';let ls=64197
+ const lr=(a,b)=>a+((ls=Math.imul(ls,1664525)+1013904223>>>0)/4294967296)*(b-a)
+ for(let i=0;i<22;i++){
+  g.save();g.rotate(2.399*i+lr(-.14,.14));const L=lr(224,344),bend=lr(-34,34)
+  g.strokeStyle='rgba(102,91,68,.94)';g.lineWidth=3.1;g.beginPath();g.moveTo(0,0);g.quadraticCurveTo(L*.5,bend,L,0);g.stroke()
+  for(let j=1;j<=11;j++)for(let s of [-1,1]){
+   const t=j/12,x=L*t,y=bend*4*t*(1-t)
+   g.save();g.translate(x,y);g.rotate(s*lr(.42,1.28)+atan2(bend*4*(1-2*t),L)*.55)
+   const h=lr(30,59)*(1-.18*t),w=lr(9,17),b=Math.round(lr(155,255)),d=Math.round(b*.66)
+   let gr=g.createLinearGradient(0,0,h,0);gr.addColorStop(0,'rgb('+d+','+Math.round(d*1.06)+','+Math.round(d*.84)+')');gr.addColorStop(.48,'rgb('+b+','+b+','+b+')');gr.addColorStop(1,'rgb('+Math.round(b*.86)+','+Math.round(b*.88)+','+Math.round(b*.79)+')')
+   g.fillStyle=gr;g.beginPath();g.moveTo(0,0);g.bezierCurveTo(h*.28,-w,h*.71,-w*.86,h,0);g.bezierCurveTo(h*.69,w,h*.27,w*.94,0,0);g.fill()
+   g.strokeStyle='rgba(64,64,54,.44)';g.lineWidth=1.15;g.stroke()
+   g.strokeStyle='rgba(78,75,64,.48)';g.lineWidth=.95;g.beginPath();g.moveTo(2,0);g.lineTo(h*.91,0);g.stroke()
+   for(let k of [.3,.5,.68]){g.strokeStyle='rgba(75,73,62,.18)';g.lineWidth=.75;g.beginPath();g.moveTo(h*k,0);g.lineTo(h*(k+.18),s<0?w*.43:-w*.43);g.stroke()}
    g.restore()
+  }
+  g.restore()
  }
 })
-let leafMat=mat({map:leaves,alphaTest:.42,side:T.DoubleSide,vertexColors:true})
-leafMat.customProgramCacheKey=()=>'leaf-wind-v15'
-leafMat.onBeforeCompile=s=>{
- s.uniforms.uTime=uTime
- s.vertexShader='uniform float uTime;\n'+s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
- vec3 wpos=vec3(0.);
- #ifdef USE_INSTANCING
- wpos=(modelMatrix*instanceMatrix*vec4(0.,0.,0.,1.)).xyz;
- #else
- wpos=(modelMatrix*vec4(0.,0.,0.,1.)).xyz;
- #endif
- float gust=sin(uTime*1.65+wpos.x*.17+wpos.z*.13)+.45*sin(uTime*3.1+wpos.x*.43-wpos.z*.29);
- float bend=max(0.,transformed.y+.45)*.065;
- transformed.x+=gust*bend;
- transformed.z+=cos(uTime*1.35+wpos.z*.19)*bend*.75;`)
-}
+let leafMat=mat({map:leaves,alphaTest:.31,side:T.DoubleSide,vertexColors:true,roughness:.78,metalness:0,envMapIntensity:.3})
+leafMat.alphaToCoverage=true
+leafMat.color.setRGB(1.08,1.1,.95)
+leafMat.envMapIntensity=.45
 function crown(type){
  let positions=[],uv=[],cols=[],norm=[],idx=[]
  for(let i=0;i<124;i++){
@@ -4504,7 +4534,7 @@ const classPaint=surface(`
  float patina=fb(p*vec2(2.5,1.9))-.5;
  float rub=smoothstep(.58,.84,fb(p*vec2(6.,31.)))*(1.-smoothstep(.43,1.25,p.y));
  outgoingLight*=.987+.086*grain+.104*patina-.13*rub-.18*exp(-max(p.y,0.)*5.);
-`)
+`,'detail')
 const honeyWood=surface(`
  vec3 face=abs(inverseTransformDirection(normal,viewMatrix));
  vec2 p=vec2(wp.x+.45*wp.z,wp.z+wp.y*.64);
@@ -4516,7 +4546,7 @@ const honeyWood=surface(`
  outgoingLight*=vec3(tone,tone*.987,tone*.94)*(.77+.23*face.y);
  vec3 view=normalize(cameraPosition/${siteScale}-wp);
  outgoingLight+=vec3(.095,.077,.046)*pow(max(0.,dot(view,normalize(vec3(1.,.61,.14)))),8.)*face.y;
-`)
+`,'detail')
 const rostrum={left:-3.79,right:3.93,back:-4.85,front:-2.81,top:.152,entry:1.36}
 const lectern={x:-2.54,z:-3.23,w:1.7,d:.71}
 function classroomFloor(x,z){
@@ -4652,7 +4682,7 @@ function interiorHit(x,z,camera=false,eyeY=null){
  float gap=1.-smoothstep(.001,.006+fwidth(p.x),min(d.x,d.y));
  float chip=smoothstep(.71,.93,noise(wp.xz*173.));
  outgoingLight*=.98-.21*gap-.26*chip+.064*noise(wp.xz*41.);
- `)
+ `,'detail')
  B(0,-.055,ext/2,8.26,.12,10.21+ext,0xd9d6cd,0,terrazzo)
  B(0,3.71,ext/2,8.3,.14,10.2+ext,pale)
  // 后门前的走廊窗与前窗同高。壁扇和挂钩留在实墙上。
@@ -5384,6 +5414,6 @@ for(let {area,base,g,m,inst} of batches.values()){
  let mesh=new T.InstancedMesh(g,m,inst.length)
  if(g===netCord)netMesh=mesh
  inst.forEach(([mat,c],i)=>{mesh.setMatrixAt(i,mat);mesh.setColorAt(i,c)})
- mesh.name=area;mesh.receiveShadow=m!==ao;mesh.castShadow=base!==world&&g!==plane&&m!==pane;mesh.frustumCulled=true
+ mesh.name=area;mesh.receiveShadow=m!==ao;mesh.castShadow=base!==world&&g!==plane&&m!==pane&&m!==roofPanel;mesh.frustumCulled=true
  if(area!=="棚内车辆")base.add(mesh)
 }

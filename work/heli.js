@@ -299,9 +299,13 @@ function heliToggle(){
   flying=false;heli.visible=false;heliShadow.visible=false;contact.visible=true
   heliSpeed=heliVx=heliVz=heliVy=heliPitch=heliBank=0
   actor.rotation.set(0,yaw,0,'YXZ');p.set(p.x,walkY(p.x,p.z),p.z)
-  for(const r of [1.85,2.4,3.1])for(let k=0;k<12;k++){
-   const a=yaw+k*pi/6,x=p.x+r*cos(a),z=p.z-r*sin(a)
-   if(!hit(x,z)&&abs(walkY(x,z)-gY)<.35){p.set(x,walkY(x,z),z);r=99;break}
+  let foundLanding=false
+  for(const r of [1.85,2.4,3.1]){
+   for(let k=0;k<12;k++){
+    const a=yaw+k*pi/6,x=p.x+r*cos(a),z=p.z-r*sin(a)
+    if(!hit(x,z)&&abs(walkY(x,z)-gY)<.35){p.set(x,walkY(x,z),z);foundLanding=true;break}
+   }
+   if(foundLanding)break
   }
   stop();actions();dirty=true;light();return
  }

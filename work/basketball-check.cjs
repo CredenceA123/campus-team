@@ -8,8 +8,9 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict')
    const raf=requestAnimationFrame
    window.requestAnimationFrame=f=>f.name==='frame'?0:raf(f)
   })
-  await p.goto(require('url').pathToFileURL(process.cwd()+'/outputs/介休一中·校园漫游.html').href)
+  await p.goto(require('url').pathToFileURL(process.cwd()+'/outputs/介休一中·校园漫游.html').href,{timeout:180000})
   await p.waitForFunction(()=>window.ready,null,{timeout:60000})
+  await p.waitForFunction(()=>{if(typeof rtEnterGame==='function'){if(typeof rtState==='undefined'||!rtState.introShown)return false;rtEnterGame('walk');document.exitPointerLock?.();}return true},null,{timeout:15000});await p.waitForTimeout(120)
   await p.evaluate(()=>{
    go(10)
    render.render=()=>{}

@@ -1,4 +1,4 @@
-const fs=require('fs'),path=require('path'),{chromium}=require('playwright'),assert=require('node:assert/strict')
+﻿const fs=require('fs'),path=require('path'),{chromium}=require('playwright'),assert=require('node:assert/strict')
 ;(async()=>{
 const browser=await chromium.launch({channel:process.env.BROWSER_CHANNEL||'chrome',args:['--enable-unsafe-swiftshader']})
 try{
@@ -6,6 +6,7 @@ try{
  p.on('pageerror',e=>{console.log(e.message);errs.push(e.message)});p.on('console',e=>{if(e.type()==='error')errs.push(e.text())})
  await p.goto(require('url').pathToFileURL(path.resolve('outputs/介休一中·校园漫游.html')).href,{timeout:90000})
  await p.waitForFunction(()=>window.ready,null,{timeout:90000})
+ await p.waitForFunction(()=>{if(typeof rtEnterGame==='function'){if(typeof rtState==='undefined'||!rtState.introShown)return false;rtEnterGame('walk');document.exitPointerLock?.();}return true},null,{timeout:15000});await p.waitForTimeout(120)
  const report=await p.evaluate(()=>{
  let errors=[],stats={points:0,ramps:0,checks:0,errors}
  function test(truth,what){stats.checks++;if(!truth)errors.push(what)}
