@@ -553,6 +553,17 @@ function drive(dt,dx,dz){
  if(n||steer)dirty=true
 }
 const buttons=['航拍','第三人称','第一人称'].map((v,i)=>{let b=document.createElement('button');b.innerHTML=ico(paths[i])+' '+v;b.onclick=()=>{b.blur();switchMode(i)};$('modes').append(b);return b})
+function aerialAllowed(){return window.__campusAerialAllowed === true}
+const aerialNavButtons=[['rtAerial','先看校园全景'],['overview','全校鸟瞰（F）'],['north','北区鸟瞰（N）'],['home','回到校门（H）']];
+window.__campusApplyAerialAccess=function(flag){
+ let ok=flag===undefined?aerialAllowed():flag===true;
+ for(const [id,orig] of aerialNavButtons){const el=$(id);if(!el)continue;el.disabled=!ok;if(id==='rtAerial')el.textContent=ok?'先看校园全景':'先看校园全景 · 未开启';if(ok){if(orig==='先看校园全景')el.removeAttribute('title');else el.title=orig;}else el.title='航拍视角暂未开放 · 管理员后台可开启';}
+ if(buttons[0]){buttons[0].disabled=!ok;buttons[0].title=ok?'航拍视角 · 自由环绕校园':'航拍视角暂未开放 · 管理员后台可开启';}
+ if(!ok&&mode===0&&!touring&&typeof rtState!=='undefined'&&rtState.started){
+  switchMode(1);
+  if(typeof rtToast==='function')rtToast('管理员已关闭航拍视角，已切回第三人称');
+ }
+};
 let timePhase=1 // 0:清晨 1:晴午 2:晚霞 3:夜景
 const timeLabels=['清晨','晴午','晚霞','夜景']
 function light(){
@@ -596,7 +607,11 @@ function easeLook(dt){
  if(Math.abs(lookX)<.00001)lookX=0
  if(Math.abs(lookY)<.00001||pitch===1.22||pitch===-1.14)lookY=0
 }
-function switchMode(i,reset=true){
+function switchMode(i,reset=true,force=false){
+ if(i===0&&!force&&!aerialAllowed()){
+  if(typeof rtToast==='function')rtToast('航拍视角暂未开放 · 管理员后台可开启');
+  return false;
+ }
  lookX=lookY=0
  if(!i)resetMotion()
  if(i===0&&inside){inside=false;room.visible=false;land.visible=world.visible=true;actor.position.set(-12,.09,-19);yaw=0}
@@ -604,7 +619,7 @@ function switchMode(i,reset=true){
  else if(!mode&&abs(target.x)<.1&&target.z===-54){actor.position.set(0,.1,14);pitch=-.05;yaw=0}else if(!mode){let x=target.x+sin(yaw)*12,z=target.z+cos(yaw)*12;for(let r=12;r<115;r+=1.6){x=target.x+sin(yaw)*r;z=target.z+cos(yaw)*r;if(!hit(x,z))break}if(hit(x,z)){x=9;z=-45}actor.position.set(x,walkY(x,z),z);pitch=.13}}
  mode=i;if(!i&&document.pointerLockElement)document.exitPointerLock?.();if(i===2&&riding)pitch=.235;if(i===2&&flying)pitch=.16;actor.visible=mode===1;buttons.forEach((b,j)=>b.classList.toggle('selected',i===j))
  $('help').textContent=!i?'拖动环绕　·　滚轮缩放　·　右键或 WASD 平移　·　M 地图　·　T 昼夜':'点击画面锁定视角（ESC 退出）　·　WASD 移动　·　P 切换步速　·　Shift 奔跑　·　空格跳跃　·　V 切换车型　·　E 上下车　·　T 昼夜'
- actions();dirty=true;light()}
+ actions();dirty=true;light();return true}
 function go(i){
  resetMotion()
  dormReturn=null
@@ -617,8 +632,8 @@ function go(i){
 }
 
 
-function home(){resetMotion();dormReturn=null;inside=room.visible=false;land.visible=world.visible=true;target.set(0,5.4,-54);actor.position.set(0,.1,14);yaw=0;pitch=.214;dist=innerWidth<innerHeight?123:107;switchMode(0,false)}
-$('home').onclick=home
+function home(force){if(!force&&!aerialAllowed()){if(typeof rtToast==='function')rtToast('航拍视角暂未开放 · 管理员后台可开启');return false}resetMotion();dormReturn=null;inside=room.visible=false;land.visible=world.visible=true;target.set(0,5.4,-54);actor.position.set(0,.1,14);yaw=0;pitch=.214;dist=innerWidth<innerHeight?123:107;switchMode(0,false,true);return true}
+$('home').onclick=()=>home()
 // 分块碰撞，水平面用圆与朝向盒相交。显式墙、自动道具和室内各自判定。
 const buckets=new Map()
 function cellKey(x,z){return Math.floor(x/8)*1024+Math.floor(z/8)}
@@ -765,7 +780,7 @@ function move(dx,dz){
    }
   }
  }else if(dormReturn&&p.x>15&&abs(p.x-28)<1.18&&p.z>3.77&&z>0){
-  let [xx,zz,a]=dormReturn;dormReturn=null;home();p.set(xx,walkY(xx,zz),zz);yaw=a;pitch=0;switchMode(2,false);return true
+  let [xx,zz,a]=dormReturn;dormReturn=null;home(true);p.set(xx,walkY(xx,zz),zz);yaw=a;pitch=0;switchMode(2,false);return true
  }
  if(!inside&&p.distanceTo(sun.target.position)>34)light()
  let a=atan2(-x,-z)-actor.rotation.y;actor.rotation.y+=atan2(sin(a),cos(a))*.34
@@ -934,8 +949,8 @@ function chart(){
  for(let c of [mc,rc]){c.save();c.translate(c===mc?x:128,c===mc?y:128);c.rotate(-yaw);c.fillStyle='#d64b27';c.lineWidth=3;c.strokeStyle='white';c.beginPath();c.moveTo(0,-19);c.lineTo(12,12);c.lineTo(0,7);c.lineTo(-12,12);c.closePath();c.fill();c.stroke();c.restore()}}
 spots.forEach(([name],i)=>{let b=document.createElement('button');b.innerHTML='<b>'+(i+1)+'</b>'+name;b.onclick=()=>go(i);$('places').append(b)})
 $('map').onclick=e=>{let r=$('map').getBoundingClientRect(),x=e.offsetX*920/r.width,y=e.offsetY*960/r.height;let k=marks.find(m=>Math.hypot(x-m.x,y-m.y)<22);if(k)go(k.i)}
-function overview(){home();dist=max(cam.aspect<.8?443:578, (cam.aspect<.8?397:530)/cam.aspect);pitch=1.49;target.set(-65,0,-207);yaw=0;dirty=true}
-function north(){home();dist=max(308,(cam.aspect<.8?295:388)/cam.aspect);pitch=1.12;target.set(-24,0,-310);yaw=0;dirty=true}
+function overview(){if(!home())return;dist=max(cam.aspect<.8?443:578, (cam.aspect<.8?397:530)/cam.aspect);pitch=1.49;target.set(-65,0,-207);yaw=0;dirty=true}
+function north(){if(!home())return;dist=max(308,(cam.aspect<.8?295:388)/cam.aspect);pitch=1.12;target.set(-24,0,-310);yaw=0;dirty=true}
 $('north').onclick=north
 $('overview').onclick=overview
 function showMap(){stop();if($('dlg').open)$('dlg').close();else{chart();$('dlg').showModal()}}
@@ -966,8 +981,8 @@ $('fps').onclick=()=>{location.hash=safeMode?'normal':'safe';location.reload()}
 let touring=0
 function tourBtn(){ $('tour').innerHTML=ico(touring?'M6 5h4v14H6zM14 5h4v14h-4z':'M6 4l14 8-14 8Z')+'<span>'+(touring?'停止':'导览')+'</span>' }
 tourBtn()
-function cancelTour(){if(!touring)return;touring=0;tourBtn();dirty=true}
-$('tour').onclick=()=>{if(touring){cancelTour();return}home();touring=performance.now();tourBtn()}
+function cancelTour(){if(!touring)return;touring=0;tourBtn();dirty=true;if(!aerialAllowed()&&mode===0)switchMode(1)}
+$('tour').onclick=()=>{if(touring){cancelTour();return}home(true);touring=performance.now();tourBtn()}
 for(let event of ['pointerdown','keydown','wheel'])window.addEventListener(event,e=>{if(!e.target.closest?.('#tour'))cancelTour()},{capture:true})
 const route=[
  [0,6,-54,0,.212,107],[0,6,-68,0,.31,110],[0,5,-108,-.23,.38,101],[-15,4,-182,-.56,.49,146],[-92,5,-211,-.52,.68,212],[-183,4,-293,-.9,.63,180],[-198,3,-330,-1.62,.38,124],[-137,8,-216,-2.34,.33,142],[-68,0,-213,-2.98,.95,413],[-64,0,-205,-4.62,1.25,476],[-31,3,-302,-5.83,.61,53],[28,6,-330,-6.78,.64,134],[54,6,-265,-6.98,.61,123],[-24,0,-127,-5.83,.74,289],[0,6,-54,-tau,.212,107]]
@@ -1402,4 +1417,4 @@ function frame(now){
  for(const tile of meadowTiles)tile.o.visible=!inside&&!snowy&&tile.center.distanceToSquared(cam.position)<max(tile.limit,grassRadius.value+16)**2
  fillGrass(cam.position);fillDistantGrass(cam.position);drift(cam.position);blowLeaves(cam.position,dt);cam.position.multiplyScalar(siteScale);winterFrame(dt);updateDriveAudio();captureClassroom();render.render(scene,cam);renderedWinterFrames++;dirty=false}
  requestAnimationFrame(frame)}
-window.__startCampus=()=>Promise.all(jxMaps).then(()=>{home();actor.position.set(0,walkY(0,14),14);yaw=0;pitch=.08;switchMode(1,false);last=fpsLast=performance.now();frame(last);$('load').style.display='none';window.ready=true})
+window.__startCampus=()=>Promise.all(jxMaps).then(()=>{home(true);actor.position.set(0,walkY(0,14),14);yaw=0;pitch=.08;switchMode(1,false);last=fpsLast=performance.now();frame(last);$('load').style.display='none';window.ready=true})

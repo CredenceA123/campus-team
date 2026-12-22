@@ -210,7 +210,8 @@ function rtUpdateKeys() {
 let rtLastHint = null;
 function rtUpdateHint() {
   const dlg = rt$('dlg');
-  const show = RT_FINE && rtState.started && !rtState.intro && !rtState.panel && !rtState.hudless && mode !== 0 && !rtState.locked && !(dlg && dlg.open);
+  const donate = rt$('donateDlg');
+  const show = RT_FINE && rtState.started && !rtState.intro && !rtState.panel && !rtState.hudless && mode !== 0 && !rtState.locked && !(dlg && dlg.open) && !(donate && donate.open);
   if (show === rtLastHint) return; rtLastHint = show;
   const e = rt$('rtMouseHint'); if (e) e.classList.toggle('show', show);
 }
@@ -355,6 +356,7 @@ function rtRequestLock() {
   if (window.__campusGateLocked) return;
   if (!RT_FINE || rtState.intro || rtState.panel || rtState.hudless || mode === 0) return;
   const d = rt$('dlg'); if (d && d.open) return;
+  const donate = rt$('donateDlg'); if (donate && donate.open) return;
   const c = render.domElement;
   try { const p = c.requestPointerLock && c.requestPointerLock(); if (p && p.catch) p.catch(() => { }); } catch (e) { }
 }
@@ -391,12 +393,13 @@ function rtShowIntro() {
 function rtEnterGame(choice) {
   if (window.__campusGateLocked) return;
   if (!rtState.intro) return;
+  if (choice === 'aerial' && window.__campusAerialAllowed !== true) { rtToast('航拍视角暂未开放 · 管理员后台可开启'); return; }
   rtState.intro = false; rtState.introShown = false; rtState.started = true;
   document.body.classList.add('rt-started');
   rtSetIntroOverlay(false);
   rtState.cfg.flow = true; rtSyncToggles();
   if (choice === 'aerial') {
-    home(); if (document.pointerLockElement) document.exitPointerLock();
+    home(true); if (document.pointerLockElement) document.exitPointerLock();
     rtToast('校园全景 · 按 2 跟随人物，按 3 第一人称，或按 1 / 2 / 3 随时切换', 3200);
   } else {
     go(0); rtState.lastNow = performance.now();
@@ -418,6 +421,8 @@ window.__rtFrameHook = (now, dt) => {
 };
 window.__rtKeyFilter = e => {
   if (window.__campusGateLocked) return true; // let the admission gate handle input; gameplay stays frozen
+  const donateDlg = document.getElementById('donateDlg');
+  if (donateDlg && donateDlg.open) return true; // 打赏弹窗打开时暂停游戏按键，Esc 交给原生 dialog 关闭
   if (rtState.intro) {
     if (rtState.introShown && e.code === 'Enter' && !e.repeat) { e.preventDefault(); rtEnterGame('walk'); return true; }
     if (['KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space', 'KeyE', 'ShiftLeft', 'ShiftRight', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) { e.preventDefault(); return true; }

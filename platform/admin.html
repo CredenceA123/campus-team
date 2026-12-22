@@ -55,6 +55,10 @@
         <div><h2 id="masterTitle">所有人可以进入</h2><p id="masterDesc">总开关已打开。已登记学生还会受各自“个人许可”开关控制，新登记默认允许。</p></div>
         <label class="switch"><input id="masterToggle" type="checkbox" checked><i></i><em id="masterText">允许所有人进入</em></label>
       </div>
+      <div id="aerialCard" class="master off">
+        <div><h2 id="aerialTitle">航拍视角已禁用</h2><p id="aerialDesc">默认关闭：学生端不能用「航拍」「先看校园全景」「北区 / 全景」「H / N / 1」；自动导览仍可使用。开启后学生端 5 秒内生效。</p></div>
+        <label class="switch"><input id="aerialToggle" type="checkbox"><i></i><em id="aerialText">禁用航拍视角</em></label>
+      </div>
       <div class="bar">
         <h2>入校登记名单</h2>
         <button id="refreshBtn" class="ghost">刷新</button>
@@ -89,6 +93,8 @@
     currentState=s;$('adminName').textContent=s.admin?s.admin.name:'管理员';$('countTotal').textContent=s.counts.total;$('countAllowed').textContent=s.counts.allowedNow;
     const on=s.settings.allowAll;$('globalLabel').textContent=on?'允许':'暂停';$('masterToggle').checked=on;$('masterText').textContent=on?'允许所有人进入':'暂停所有人进入';
     $('masterCard').classList.toggle('on',on);$('masterCard').classList.toggle('off',!on);$('masterTitle').textContent=on?'所有人可以进入':'所有人已暂停进入';$('masterDesc').textContent=on?'总开关已打开。已登记学生还会受各自“个人许可”开关控制，新登记默认允许。':'总开关已关闭：不论个人许可如何，所有学生当前都会被挡在入校界面。';
+    const aerial=s.settings.aerialEnabled===true;$('aerialToggle').checked=aerial;$('aerialText').textContent=aerial?'允许航拍视角':'禁用航拍视角';
+    $('aerialCard').classList.toggle('on',aerial);$('aerialCard').classList.toggle('off',!aerial);$('aerialTitle').textContent=aerial?'航拍视角已开启':'航拍视角已禁用';$('aerialDesc').textContent=aerial?'学生端已开放「航拍」「先看校园全景」「北区 / 全景」和 H / N / 1；自动导览同样可用。':'默认关闭：学生端不能用「航拍」「先看校园全景」「北区 / 全景」「H / N / 1」；自动导览仍可使用。开启后学生端 5 秒内生效。';
     const tb=$('rows');tb.textContent='';$('empty').classList.toggle('hidden',s.entries.length>0);
     for(const e of s.entries){
       const tr=document.createElement('tr');
@@ -123,6 +129,7 @@
   $('logoutBtn').onclick=async()=>{try{await api('/api/admin/logout',{method:'POST'});}catch(e){}token='';sessionStorage.removeItem('campusAdminToken');show('loginView');};
   $('refreshBtn').onclick=()=>loadState();
   $('masterToggle').onchange=async e=>{try{render(await api('/api/admin/global',{method:'POST',body:{allowAll:e.target.checked}}));}catch(ex){err('dashMsg',ex.message);loadState();}};
+  $('aerialToggle').onchange=async e=>{try{render(await api('/api/admin/aerial',{method:'POST',body:{aerialEnabled:e.target.checked}}));err('dashMsg',e.target.checked?'已开启航拍视角 · 学生端 5 秒内生效':'已禁用航拍视角 · 学生端 5 秒内生效',true);}catch(ex){err('dashMsg',ex.message);loadState();}};
   async function toggleEntry(id,allowed){try{render(await api('/api/admin/entry',{method:'POST',body:{id,allowed}}));}catch(ex){err('dashMsg',ex.message);}}
   $('allowAllBtn').onclick=async()=>{try{render(await api('/api/admin/bulk',{method:'POST',body:{allowed:true}}));err('dashMsg','已把所有人的个人许可设为允许',true);}catch(ex){err('dashMsg',ex.message);}};
   $('denyAllBtn').onclick=async()=>{if(!confirm('把每个人的“个人许可”都设为拒绝？之后仍可逐个允许。'))return;try{render(await api('/api/admin/bulk',{method:'POST',body:{allowed:false}}));err('dashMsg','已把所有人的个人许可设为拒绝',true);}catch(ex){err('dashMsg',ex.message);}};

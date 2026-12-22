@@ -26,7 +26,7 @@ const SESSION_TTL = 12 * 3600 * 1000;
 fs.mkdirSync(DATA_DIR, { recursive: true });
 
 function freshState() {
-  return { version: 1, createdAt: new Date().toISOString(), settings: { allowAll: true }, entries: [], admin: null };
+  return { version: 1, createdAt: new Date().toISOString(), settings: { allowAll: true, aerialEnabled: false }, entries: [], admin: null };
 }
 function loadState() {
   try {
@@ -34,6 +34,7 @@ function loadState() {
     s.entries = Array.isArray(s.entries) ? s.entries : [];
     s.settings = s.settings && typeof s.settings === 'object' ? s.settings : { allowAll: true };
     if (typeof s.settings.allowAll !== 'boolean') s.settings.allowAll = true;
+    if (typeof s.settings.aerialEnabled !== 'boolean') s.settings.aerialEnabled = false;
     s.admin = s.admin || null;
     for (const e of s.entries) if (typeof e.allowed !== 'boolean') e.allowed = true;
     return s;
@@ -103,7 +104,7 @@ function clientIp(req) { return String(req.socket.remoteAddress || '').replace(/
 function accessFor(e) {
   const allowAll = state.settings.allowAll !== false;
   const allowed = allowAll && e.allowed !== false;
-  return { allowed, allowAll, reason: allowed ? null : (!allowAll ? 'global' : 'personal') };
+  return { allowed, allowAll, reason: allowed ? null : (!allowAll ? 'global' : 'personal'), aerialEnabled: state.settings.aerialEnabled === true };
 }
 function publicEntry(e) {
   return { id: e.id, name: e.name, className: e.className, allowed: e.allowed !== false, allowedNow: state.settings.allowAll !== false && e.allowed !== false, createdAt: e.createdAt, lastSeenAt: e.lastSeenAt, lastIp: e.lastIp || '' };
@@ -112,7 +113,7 @@ function publicState() {
   const entries = state.entries.map(publicEntry).sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
   return {
     admin: state.admin ? { name: state.admin.name } : null,
-    settings: { allowAll: state.settings.allowAll !== false },
+    settings: { allowAll: state.settings.allowAll !== false, aerialEnabled: state.settings.aerialEnabled === true },
     entries,
     counts: { total: entries.length, allowedNow: entries.filter(e => e.allowedNow).length }
   };
@@ -171,7 +172,7 @@ async function route(req, res) {
   if (m === 'GET' && p === '/__rt_log') { res.writeHead(204, { 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'Content-Type, Authorization' }); return res.end(); }
 
   if (p === '/api/health' && m === 'GET') return json(res, 200, { ok: true, service: 'campus-gate', time: new Date().toISOString(), entryCount: state.entries.length, initialized: !!state.admin });
-  if (p === '/api/admin/status' && m === 'GET') return json(res, 200, { initialized: !!state.admin, adminName: state.admin ? state.admin.name : null, allowAll: state.settings.allowAll !== false, entryCount: state.entries.length });
+  if (p === '/api/admin/status' && m === 'GET') return json(res, 200, { initialized: !!state.admin, adminName: state.admin ? state.admin.name : null, allowAll: state.settings.allowAll !== false, aerialEnabled: state.settings.aerialEnabled === true, entryCount: state.entries.length });
 
   if (p === '/api/login' && m === 'POST') {
     const b = await readBody(req);
@@ -230,6 +231,15 @@ async function route(req, res) {
     if (typeof b.allowAll !== 'boolean') return json(res, 400, { error: 'allowAll 必须是布尔值' });
     state.settings.allowAll = b.allowAll; saveState();
     console.log('[admin] global allowAll=' + state.settings.allowAll + ' by ' + a.name);
+    return json(res, 200, publicState());
+  }
+
+  if (p === '/api/admin/aerial' && m === 'POST') {
+    const a = requireAdmin(req, res); if (!a) return;
+    const b = await readBody(req);
+    if (typeof b.aerialEnabled !== 'boolean') return json(res, 400, { error: 'aerialEnabled 必须是布尔值' });
+    state.settings.aerialEnabled = b.aerialEnabled; saveState();
+    console.log('[admin] aerialEnabled=' + state.settings.aerialEnabled + ' by ' + a.name);
     return json(res, 200, publicState());
   }
 

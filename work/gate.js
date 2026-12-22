@@ -8,6 +8,7 @@
   const gate = document.getElementById('campusGate');
   if (!gate) return;
   window.__campusGateLocked = true;
+  window.__campusAerialAllowed = false;
   document.body.classList.add('campus-gate-locked');
   const $ = id => document.getElementById(id);
   const loginView = $('cgLoginView'), blockedView = $('cgBlockedView');
@@ -52,7 +53,8 @@
     if (document.pointerLockElement) document.exitPointerLock?.();
   }
   function showBlocked(data) {
-    lastAccess = { allowed: data.allowed, allowAll: data.allowAll, reason: data.reason || null, name: data.name, className: data.className, id: data.id };
+    applyAerialAccess(data);
+    lastAccess = { allowed: data.allowed, allowAll: data.allowAll, reason: data.reason || null, name: data.name, className: data.className, id: data.id, aerialEnabled: data.aerialEnabled === true };
     blockedText.textContent = data.reason === 'global'
       ? '管理员已暂时暂停所有人的进入权限，请稍后再试。'
       : '管理员暂时关闭了你的个人进入权限，请等待管理员重新允许。';
@@ -61,7 +63,8 @@
     lockGate('blocked');
   }
   function acceptAccess(data) {
-    lastAccess = { allowed: data.allowed, allowAll: data.allowAll, reason: data.reason || null, name: data.name, className: data.className, id: data.id };
+    lastAccess = { allowed: data.allowed, allowAll: data.allowAll, reason: data.reason || null, name: data.name, className: data.className, id: data.id, aerialEnabled: data.aerialEnabled === true };
+    applyAerialAccess(data);
     if (data.allowed) {
       savedName = data.name || savedName; savedClass = data.className || savedClass;
       writeStore('campusGateName', savedName); writeStore('campusGateClass', savedClass);
@@ -71,6 +74,11 @@
     }
     showBlocked(data);
     return false;
+  }
+  function applyAerialAccess(data) {
+    const enabled = !!(data && data.aerialEnabled === true);
+    window.__campusAerialAllowed = enabled;
+    try { if (typeof window.__campusApplyAerialAccess === 'function') window.__campusApplyAerialAccess(enabled); } catch (e) { console.warn('aerial access', e); }
   }
   async function request(path, opts) {
     const o = opts || {};
@@ -95,7 +103,7 @@
       const data = await request('/api/access?token=' + encodeURIComponent(token));
       if (gate.hidden) {
         if (!data.allowed) showBlocked(data); // revoked while playing: lock immediately
-        else lastAccess = data;
+        else { lastAccess = data; applyAerialAccess(data); }
       } else {
         acceptAccess(data);
         if (manual && data.allowed) setErr(err, '', false);

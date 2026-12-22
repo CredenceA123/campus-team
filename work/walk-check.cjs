@@ -355,12 +355,12 @@ for(let i of [4,5,6,8]){
  test(travel(44,-257,.125,0,244)[0]>74,'北面接路')
  test(travel(62,-218,.125,0,100)[0]>74,'南面接路')
  test(travel(70,-257,0,.125,312)[2]>-219,'食堂外墙人行道')
- home();return stats
+  home(true);return stats
  })
  console.log(JSON.stringify(report))
  fs.writeFileSync('positions.json',JSON.stringify(await p.evaluate(()=>({px,pz,sxGarden,szGarden,gardenPaths,blocks:blocks.filter(o=>o.w*o.d>2),trees,fx,fz}))))
  await p.evaluate(()=>go(13));await p.waitForFunction(()=>!dirty);await p.screenshot({path:'look.jpg'})
- await p.evaluate(()=>{north();pitch=1.38;dist=298;target.set(-5,1,-254);dirty=true});await p.waitForFunction(()=>!dirty);await p.screenshot({path:'north.jpg'})
+  await p.evaluate(()=>{window.__campusAerialAllowed=true;window.__campusApplyAerialAccess(true);north();pitch=1.38;dist=298;target.set(-5,1,-254);dirty=true});await p.waitForFunction(()=>!dirty);await p.screenshot({path:'north.jpg'})
  await p.click('#mapOpen');await p.locator('#places button').nth(26).click()
  await p.waitForFunction(()=>!dirty)
  await p.keyboard.down('w');await p.waitForTimeout(620);await p.keyboard.up('w')
