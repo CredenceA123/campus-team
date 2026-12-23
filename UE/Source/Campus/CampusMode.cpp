@@ -464,7 +464,11 @@ void ACampusMode::Verify(){
    Blast({-695,-3100,300},{-1,0,0});
    Stage=3;
   }
-  if(Stage==3&&Age>12.2){
+  if(Stage==3&&Age-DustTime>.25&&!FScreenshotRequest::IsScreenshotRequested()){
+   FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/TEXT("Burst.png"),true,false);
+   Stage=7;
+  }
+  if(Stage==7&&Age>12.2){
    FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/TEXT("Wall.png"),true,false);
    Stage=4;
   }
@@ -601,10 +605,10 @@ void ACampusMode::Blast(FVector Point,FVector Normal){
  DustTime=Age;DustPoint=Point;DustNormal=Normal;
  if(Dust.IsEmpty()){
   auto* Ball=LoadObject<UStaticMesh>(nullptr,TEXT("/Engine/BasicShapes/Plane.Plane"));
-  for(int i=0;i<32;i++){
+  for(int i=0;i<98;i++){
    auto* Puff=SpawnBox(Point,{1,1,1},FColor(181,169,155),"glass",0,true);
    Puff->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-   Puff->SetStaticMesh(Ball);
+   Puff->SetStaticMesh(Ball);Puff->SetCastShadow(false);Puff->SetVisibility(false);
    auto* M=UMaterialInstanceDynamic::Create(Smoke,Campus);
    Puff->SetMaterial(0,M);
    M->SetVectorParameterValue("Tint",FLinearColor(.17f,.15f,.13f));
@@ -615,6 +619,7 @@ void ACampusMode::Blast(FVector Point,FVector Normal){
   if(Pane->IsVisible()&&FVector::Dist(Pane->GetComponentLocation(),Point)<327)
    BreakPart(Pane,Point,Normal);
  int Budget=Quality==0?22:Quality==1?46:76;
+ TArray<int> Sources;
  for(auto& B:Blocks){
   if(B.Gone)continue;
   const FVector P=B.Pose.GetLocation();
@@ -627,14 +632,23 @@ void ACampusMode::Blast(FVector Point,FVector Normal){
   const double A=FMath::Atan2(Delta.Z,FVector::DotProduct(Delta,FVector::CrossProduct(Normal,FVector::UpVector)));
   const double Phase=(Variation%613)*.01+HitCount;
   const double Edge=319.+53.*FMath::Sin(A*3+Phase)+28.*FMath::Cos(A*7-Phase)+R.FRandRange(-15,15);
-  if(Dist>Edge)continue;
+  const FVector Bounds=B.Pose.GetScale3D()*100.;
+  const bool TrimPiece=Bounds.Z<24&&Bounds.GetMax()>65;
+  if(Dist>Edge+(TrimPiece?Bounds.GetMax()*.46:0.))continue;
   B.Gone=true;
   auto Hidden=B.Pose;
   Hidden.SetLocation({0,0,-100000});
   B.Batch->UpdateInstanceTransform(B.Index,Hidden,true,true,true);
+  if(B.Pose.GetScale3D().GetMax()>=.12)Sources.Add(int(&B-Blocks.GetData()));
+ }
+ // Distribute the limited number of simulated pieces across the entire silhouette.
+ for(int j=0;j<Sources.Num()&&Budget>0;j++){
+  Sources.Swap(j,R.RandRange(j,Sources.Num()-1));
+  const auto& B=Blocks[Sources[j]];
   const FVector Size=B.Pose.GetScale3D()*100.;
-  if(Size.GetMax()<12)continue;
-  for(int i=0;i<2&&Budget>0;i++,Budget--){
+  const FVector P=B.Pose.GetLocation()+B.Pose.GetRotation().RotateVector(Size*R.VRand()*.28);
+  const int Count=R.RandRange(1,3);
+  for(int i=0;i<Count&&Budget>0;i++,Budget--){
    const FVector V=(P-Point).GetSafeNormal()+Normal*.8+R.VRand()*.7;
    FVector D=Size*FVector(R.FRandRange(.14,.49),R.FRandRange(.17,.56),R.FRandRange(.13,.49));
    D=D.ComponentMax(FVector(3));
@@ -669,10 +683,32 @@ void ACampusMode::Equip(FVector Eye,FRotator Look){
   Glow->SetCastShadows(false);Glow->RegisterComponent();
  }
  Glow->SetWorldLocation(DustPoint+DustNormal*120);
- Glow->SetIntensity(180000.f*FMath::Square(FMath::Max(0.f,1.f-4.f*T)));
+ Glow->SetIntensity(290000.f*FMath::Square(FMath::Max(0.f,1.f-2.f*T)));
  if(T<3.f)for(int i=0;i<Dust.Num();i++){
   const FVector V(FMath::Sin(i*7.),FMath::Cos(i*3.),FMath::Sin(i*4.));
   auto* Puff=Dust[i];
+  if(i>=32){
+   // Short white core, rising orange lobes, then thin glowing embers.
+   FRandomStream FX(Variation^(i*193+int(DustTime*100)));
+   const bool Spark=i>=54;
+   const double Life=Spark?FX.FRandRange(.4,.97):FX.FRandRange(.32,.72);
+   const double F=T/Life;
+   Puff->SetVisibility(F<1);
+   if(F>=1)continue;
+   const FVector Axis=(FX.VRand()+DustNormal*.73).GetSafeNormal();
+   const double Travel=Spark?FX.FRandRange(220,630):FX.FRandRange(65,190);
+   const FVector Pos=DustPoint+DustNormal*96+Axis*(Travel*(1-FMath::Square(1-F)))+
+    FVector::UpVector*((Spark?-225.:170.)*F*F);
+   const FVector View=(Eye-Pos).GetSafeNormal();
+   const FVector Sweep=Axis*(Travel*2*(1-F))-FVector::UpVector*(450*F);
+   const double Size=FX.FRandRange(.85,2.1)*(.55+FMath::Sin(F*PI));
+   const FVector Scale=Spark?FVector(.38*(1-F)+.09,.047,1):FVector(Size,Size*(1+F),1);
+   Puff->SetWorldTransform(FTransform(FRotationMatrix::MakeFromZX(View,Spark?Sweep:FVector::RightVector).ToQuat(),Pos,Scale));
+   auto* Ember=CastChecked<UMaterialInstanceDynamic>(Puff->GetMaterial(0));
+   Ember->SetVectorParameterValue("Tint",Spark?FLinearColor(36,7,.33):FLinearColor(18,3,.08)*(1-F)+FLinearColor(35,26,9)*FMath::Max(0.,1-7*F));
+   Ember->SetScalarParameterValue("Alpha",(1-F*F)*(Spark?1.:.92));
+   continue;
+  }
   Puff->SetVisibility(T<2.7f);
   const float Drift=1.f-FMath::Exp(-2.2f*T);
   Puff->SetWorldLocation(DustPoint+(V+DustNormal*.7)*(55+225*Drift)+FVector(0,28*T,(i%3?60:-115)*T));
@@ -799,8 +835,8 @@ void ACampusMode::Detach(const FDrop& Drop){
   const auto Q=Face.Pose.GetLocation();
   const double Spread=D.X*.5+(Face.Kind=="stone"?86.:144.);
   const double Radius=FMath::Square((Q.Z-P.Z)/200.)+FMath::Square(FVector::Dist2D(P,Q)/Spread);
-  if(Radius>1.48)continue;
-  const double Jag=.21*FMath::Sin(Q.Y*.035+Q.X*.026+Q.Z*.018)+.13*FMath::Cos(Q.Z*.09-Q.X*.057);
+  if(Radius>1.64)continue;
+  const double Jag=(Face.Pose.GetScale3D().Z<.24?.24:0.)+.21*FMath::Sin(Q.Y*.035+Q.X*.026+Q.Z*.018)+.13*FMath::Cos(Q.Z*.09-Q.X*.057);
   if(Radius>1.+Jag+R.FRandRange(-.10,.10))continue;
   Face.Gone=true;
   Hidden=Face.Pose;Hidden.SetLocation({0,0,-100000});
@@ -993,19 +1029,32 @@ void ACampusMode::CleanWalls(FVector Point,bool Cracks){
    --RayBudget;
    const FVector Face=(Cracks?H:-H)>=0?W:-W;
    FVector Tip=Center+Face*(Depth*.5+.68)+Side*8;
-   const FVector Dir=((Center-Point).GetSafeNormal2D().Dot(U)*U+Z*((Center.Z-Point.Z)/340.)-Side*.6).GetSafeNormal();
+   const FVector Radial=Center-Point;
+   const FVector Dir=((U*Radial.Dot(U)+Z*Radial.Z).GetSafeNormal()-Side*.37).GetSafeNormal();
    const FVector Cross=Face.Cross(Dir);
-   for(int j=0;j<12;j++){
-    const FVector End=Tip+Dir*R.FRandRange(8,19)+Cross*R.FRandRange(-7,7);
+   const int Length=R.RandRange(10,21);
+   double Bend=R.FRandRange(-.5,.5);
+   for(int j=0;j<Length;j++){
+    Bend=.62*Bend+R.FRandRange(-.53,.53);
+    const FVector End=Tip+Dir*R.FRandRange(6,16)+Cross*(Bend*12+R.FRandRange(-4,4));
     const FVector Mid=(End+Tip)*.5;
     int Col=FMath::RoundToInt((Mid-Origin).Dot(U)/Width);
     int Row=FMath::RoundToInt((Mid-Origin).Z/Ext.Z);
     if(Col<0||Col>=G.Across||Row<0||Row>=G.Rows||!Live(Col*G.Rows+Row))break;
     const int WallIndex=G.Base+Col*G.Rows+Row;
-    Scar(WallIndex,Mid,{(End-Tip).Size()+.8,3.1-.209*j,.75},FRotationMatrix::MakeFromXZ(End-Tip,Face).ToQuat(),false);
-    if(j==3||j==7){
-     const FVector Branch=Dir*10+Cross*R.FRandRange(9,17);
-     Scar(WallIndex,Tip+Branch*.5,{Branch.Size(),1.1,.72},FRotationMatrix::MakeFromXZ(Branch,Face).ToQuat(),false);
+    Scar(WallIndex,Mid,{(End-Tip).Size()+.8,2.75-2.42*j/Length,.75},FRotationMatrix::MakeFromXZ(End-Tip,Face).ToQuat(),false);
+    if(j>1&&j<Length-3&&R.FRand()<.19){
+     FVector Fork=Tip;
+     const double Sign=R.FRand()<.5?-1.:1.;
+     const int Steps=R.RandRange(3,6);
+     for(int k=0;k<Steps;k++){
+      const FVector Branch=Dir*R.FRandRange(3,11)+Cross*(Sign*R.FRandRange(3,10)+R.FRandRange(-4,4));
+      const FVector At=Fork+Branch*.5;
+      const int bx=FMath::RoundToInt((At-Origin).Dot(U)/Width),by=FMath::RoundToInt((At-Origin).Z/Ext.Z);
+      if(bx<0||bx>=G.Across||by<0||by>=G.Rows||!Live(bx*G.Rows+by))break;
+      Scar(G.Base+bx*G.Rows+by,At,{Branch.Size()+.45,1.35-1.1*k/Steps,.65},FRotationMatrix::MakeFromXZ(Branch,Face).ToQuat(),false);
+      Fork+=Branch;
+     }
     }
     Tip=End;
    }
@@ -1068,8 +1117,8 @@ void ACampusMode::Vary(UStaticMeshComponent* Chip){
  if(!Chip->ComponentHasTag("rubble")&&!Chip->ComponentHasTag("glass"))return;
  FVector Size=Chip->GetComponentScale();
  const float Draw=Shapes.FRand();
- const double Factor=Draw<.21?.44:Draw<.68?.81:1.08;
- Size*=Factor;
+ const double Factor=.33+.95*FMath::Pow(double(Draw),1.35);
+ Size*=Factor*FVector(Shapes.FRandRange(.68,1.13),Shapes.FRandRange(.71,1.12),Shapes.FRandRange(.64,1.14));
  Size[Shapes.RandRange(0,2)]*=Shapes.FRandRange(.38f,.97f);
  Size=Size.ComponentMax(FVector(.018));
  // Rotate the hull inside its original bounds, keeping the thin axis of walls.
@@ -1171,7 +1220,10 @@ void ACampusMode::CutEdges(){
     double dx=0,dy=0;
     if(bl+br+tl+tr){
      FRandomStream J(Variation^(G.Base+i*65537+j));
-     const double Pull=bl+br+tl+tr==3?.29:.15;
+     // Relax inward and outward turns in opposite directions. A straight
+     // section has no systematic offset toward either side of the grid.
+     const int Count=bl+br+tl+tr;
+     const double Pull=Count==1?-.32:Count==3?.34:0.;
      dx=FMath::Clamp((bl+tl-br-tr)*Pull+J.FRandRange(-.1,.1),-.36,.36);
      dy=FMath::Clamp((bl+br-tl-tr)*Pull+J.FRandRange(-.1,.1),-.36,.36);
      if(i==0||i==G.Across)dx=0;
@@ -1204,9 +1256,9 @@ void ACampusMode::CutEdges(){
      FVector P=FMath::Lerp(L,R,double(j)/Count);
      FVector Q=P;
      if(j<Count){
-      const double Bias=FMath::Sin((Id+e)*1.72)*.26*(2.*j/Count-1.);
-      P+=(Mid-P)*(Bias+Noise.FRandRange(-.08,.56));
-      Q+=(Mid-Q)*(Bias+Noise.FRandRange(-.06,.51));
+      const double Bias=.13*FMath::Sin((Id+e)*1.72+j*.73);
+      P+=(Mid-P)*(Bias+Noise.FRandRange(-.14,.26));
+      Q+=(Mid-Q)*(Bias+Noise.FRandRange(-.14,.24));
      }
      P+=W*D;Q-=W*D;
      Tri(0,Mid+W*D,F,P,W);Tri(0,Mid-W*D,H,Q,-W);
