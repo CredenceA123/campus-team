@@ -1,4 +1,5 @@
 #include "CampusMode.h"
+#include "ProceduralMeshComponent.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/DirectionalLightComponent.h"
 #include "Components/SkyAtmosphereComponent.h"
@@ -81,7 +82,7 @@ void ACampusMode::AddPart(FName Id,FName Kind,FVector Centre,FVector Dim,FColor 
    }
    for(int i=0;i<NX;i++)for(int j=0;j<NY;j++)for(int k=0;k<NZ;k++){
     const int Seq=i*NY+j;
-    const bool Reorder=WallPanel&&NX>NY;
+    const bool Reorder=WallPanel&&NX>=NY;
     const FVector Local=Offset-Size*.5+Step*FVector((Reorder?Seq%NX:i)+.5,(Reorder?Seq/NX:j)+.5,k+.5);
     SpawnBox(Centre+Orient.RotateVector(Local),Step,Color,Kind,Yaw,false);
    }
@@ -263,7 +264,11 @@ void ACampusMode::Switch(bool Active){
  if(Glow)Glow->SetIntensity(0);
  for(auto* Puff:Dust)Puff->SetVisibility(false);
  DustTime=-5;
- for(auto& B:Blocks)if(B.Gone){
+ for(auto& Pair:Edges){
+  Pair.Value->SetVisibility(Active);
+  Pair.Value->SetCollisionEnabled(Active?ECollisionEnabled::QueryAndPhysics:ECollisionEnabled::NoCollision);
+ }
+ for(auto& B:Blocks)if(B.Gone||Edges.Contains(int(&B-Blocks.GetData()))){
   auto T=B.Pose;
   if(Active)T.SetLocation({0,0,-100000});
   B.Batch->UpdateInstanceTransform(B.Index,T,true,true,true);
@@ -299,6 +304,8 @@ void ACampusMode::ResetScene(){
  Switch(false);
  for(auto* Box:Loose)if(!Furniture.Contains(Box))Box->DestroyComponent();
  for(auto& Mark:Scars)Mark.Value->DestroyComponent();
+ for(auto& Pair:Edges)Pair.Value->DestroyComponent();
+ Edges.Reset();Masks.Reset();
  Scars.Reset();Rim.Reset();Islands=0;
  Queue.Reset();Falling.Reset();Dropped=Chains=0;MaxTilt=0;
  Loose.Reset();Broken.Reset();Speeds.Reset();Spins.Reset();InitialPoses.Reset();
@@ -512,7 +519,7 @@ void ACampusMode::Verify(){
  }else if(Stage==6&&Pulses.IsEmpty()){
   int Crater=0;for(const auto& B:Blocks)if(B.Gone)++Crater;
   for(const auto& Mark:Scars)if(!Check(!Blocks[Mark.Key].Gone,TEXT("mark owner")))return;
-  if(!Check(Scars.Num()>0,TEXT("fracture rim")))return;
+  if(!Check(!Edges.IsEmpty()&&Scars.Num()>0,TEXT("fracture rim")))return;
   if(!Check(Crater>3&&Loose.Num()>9,TEXT("cannon")))return;
   Switch(false);Switch(true);
   Stage=4;ShotTime=Age;
@@ -535,7 +542,7 @@ void ACampusMode::Verify(){
   UE_LOG(LogTemp,Display,TEXT("JIEZI WALLS scars=%d detached=%d"),Scars.Num(),Islands);
   UE_LOG(LogTemp,Display,TEXT("JIEZI REBREAK PASS"));
   ResetScene();
-  if(!Check(Scars.IsEmpty()&&!Blocks.ContainsByPredicate([](const FBlock& B){return B.Gone;}),TEXT("restore")))return;
+  if(!Check(Edges.IsEmpty()&&Scars.IsEmpty()&&!Blocks.ContainsByPredicate([](const FBlock& B){return B.Gone;}),TEXT("restore")))return;
   UE_LOG(LogTemp,Display,TEXT("JIEZI PANELS %d crater %d"),Blocks.Num(),Crater);
   UE_LOG(LogTemp,Display,TEXT("JIEZI PASS fracture motion walk resume reset throw"));
   Stage=3;FPlatformMisc::RequestExit(false);
@@ -611,7 +618,8 @@ void ACampusMode::Blast(FVector Point,FVector Normal){
   }
   const FVector Delta=P-Point;
   const double A=FMath::Atan2(Delta.Z,FVector::DotProduct(Delta,FVector::CrossProduct(Normal,FVector::UpVector)));
-  const double Edge=319.+47.*FMath::Sin(A*5+HitCount)+27.*FMath::Cos(A*9)+R.FRandRange(-31,31);
+  const double Phase=(Variation%613)*.01+HitCount;
+  const double Edge=319.+53.*FMath::Sin(A*3+Phase)+28.*FMath::Cos(A*7-Phase)+R.FRandRange(-15,15);
   if(Dist>Edge)continue;
   B.Gone=true;
   auto Hidden=B.Pose;
@@ -935,13 +943,6 @@ void ACampusMode::CleanWalls(FVector Point,bool Cracks){
    else continue;
    Rim.Add(G.Base+i);
    const FVector Center=Blocks[G.Base+i].Pose.GetLocation();
-   const FVector Along=Side.Z==0?Z:U;
-   const double L=Side.Z==0?Ext.Z:Width;
-   const FVector Lip=Center+Side*(Side.Z==0?Width:Ext.Z)*.46;
-   for(int j=0;j<3;j++){
-    const FVector At=Lip+Along*((j-1)*L*.32);
-    Scar(G.Base+i,At,{L*.61,Depth*1.16,R.FRandRange(18,49)},FRotationMatrix::MakeFromXZ(Along,Side).ToQuat(),true);
-   }
    if(RayBudget<=0||R.FRand()>(Cracks?.45:.23))continue;
    --RayBudget;
    const FVector Face=(Cracks?H:-H)>=0?W:-W;
@@ -1010,6 +1011,7 @@ void ACampusMode::CleanWalls(FVector Point,bool Cracks){
   Bit->SetPhysicsAngularVelocityInDegrees(R.VRand()*125);
   Loose.Add(Bit);Speeds.Add(FVector::ZeroVector);Spins.Add(FVector::ZeroVector);
  }
+ CutEdges();
  for(auto It=Scars.CreateIterator();It;++It)if(Blocks[It.Key()].Gone){
   It.Value()->DestroyComponent();It.RemoveCurrent();
  }
@@ -1079,6 +1081,96 @@ void ACampusMode::Fly(FVector Eye){
    const double Diameter=i==0?39:i<14?27-i:18+(i-14)*2;
    Sprite->SetWorldTransform(FTransform(FRotationMatrix::MakeFromZ(Eye-Pos).ToQuat(),Pos,FVector(Diameter*.01)));
    CastChecked<UMaterialInstanceDynamic>(Sprite->GetMaterial(0))->SetScalarParameterValue("Alpha",(i<14?1.:.54)*(1.-i/28.));
+  }
+ }
+}
+
+// Neighbouring cells share displaced corners, including the diagonal neighbours.
+// Only exposed sides receive a chipped profile. Unbroken surfaces retain their material.
+void ACampusMode::CutEdges(){
+ for(auto It=Edges.CreateIterator();It;++It)if(Blocks[It.Key()].Gone){
+  Masks.Remove(It.Key());It.Value()->DestroyComponent();It.RemoveCurrent();
+ }
+ for(const auto& G:Walls){
+  const auto& Base=Blocks[G.Base].Pose;
+  const FVector U=Base.GetRotation().RotateVector(G.AlongX?FVector::ForwardVector:FVector::RightVector);
+  const FVector Z=FVector::UpVector,W=U.Cross(Z);
+  const FVector Dim=Base.GetScale3D()*100;
+  const double A=G.AlongX?Dim.X:Dim.Y,B=Dim.Z,D=(G.AlongX?Dim.Y:Dim.X)*.5;
+  auto Missing=[&](int x,int y){
+   return x>=0&&x<G.Across&&y>=0&&y<G.Rows&&Blocks[G.Base+x*G.Rows+y].Gone;
+  };
+  for(int x=0;x<G.Across;x++)for(int y=0;y<G.Rows;y++){
+   const int Id=G.Base+x*G.Rows+y;
+   auto& Cell=Blocks[Id];
+   if(Cell.Gone)continue;
+   int Mask=0;
+   for(int a=-1;a<=1;a++)for(int b=-1;b<=1;b++)Mask=Mask*2+Missing(x+a,y+b);
+   if(!Mask||Masks.FindRef(Id)==Mask)continue;
+   Masks.Add(Id,Mask);
+   auto*& Mesh=Edges.FindOrAdd(Id);
+   if(!Mesh){
+    auto Hidden=Cell.Pose;Hidden.SetLocation({0,0,-100000});
+    Cell.Batch->UpdateInstanceTransform(Cell.Index,Hidden,true,true,true);
+    Mesh=NewObject<UProceduralMeshComponent>(Campus);
+    Mesh->SetWorldLocation(Cell.Pose.GetLocation());
+    Mesh->SetCollisionProfileName(TEXT("BlockAllDynamic"));
+    Mesh->SetGenerateOverlapEvents(false);
+    Mesh->RegisterComponent();
+   }
+   auto Corner=[&](int a,int b){
+    const int i=x+a,j=y+b;
+    const int bl=Missing(i-1,j-1),br=Missing(i,j-1),tl=Missing(i-1,j),tr=Missing(i,j);
+    double dx=0,dy=0;
+    if(bl+br+tl+tr){
+     FRandomStream J(Variation^(G.Base+i*65537+j));
+     const double Pull=bl+br+tl+tr==3?.29:.15;
+     dx=FMath::Clamp((bl+tl-br-tr)*Pull+J.FRandRange(-.1,.1),-.36,.36);
+     dy=FMath::Clamp((bl+br-tl-tr)*Pull+J.FRandRange(-.1,.1),-.36,.36);
+     if(i==0||i==G.Across)dx=0;
+     if(j==0||j==G.Rows)dy=0;
+    }
+    return U*((a-.5+dx)*A)+Z*((b-.5+dy)*B);
+   };
+   const FVector C[]={Corner(0,0),Corner(1,0),Corner(1,1),Corner(0,1)};
+   const FVector Mid=(C[0]+C[1]+C[2]+C[3])*.25;
+   const bool Cut[]={Missing(x,y-1),Missing(x+1,y),Missing(x,y+1),Missing(x-1,y)};
+   TArray<FVector> V[2],Normals[2];
+   TArray<int32> Ind[2];
+   TArray<FVector2D> UV[2];
+   auto Tri=[&](int k,FVector p,FVector q,FVector r,FVector Out){
+    FVector n=(q-p).Cross(r-p).GetSafeNormal();
+    if(n.Dot(Out)<0){Swap(q,r);n=-n;}
+    const int t=V[k].Num();
+    Ind[k].Append({t,t+2,t+1});
+    for(FVector v:{p,q,r}){
+     V[k].Add(v);Normals[k].Add(n);
+     UV[k].Add(FVector2D(k?v.Dot(U+Z)/60:v.Dot(U)/A+.5,k?v.Dot(W)/60:.5-v.Z/B));
+    }
+   };
+   FRandomStream Noise(Variation^(Id*173));
+   for(int e=0;e<4;e++){
+    const FVector L=C[e],R=C[(e+1)%4],Out=(R-L).Cross(W).GetSafeNormal();
+    FVector F=L+W*D,H=L-W*D;
+    const int Count=Cut[e]?7:1;
+    for(int j=1;j<=Count;j++){
+     FVector P=FMath::Lerp(L,R,double(j)/Count);
+     FVector Q=P;
+     if(j<Count){
+      P+=(Mid-P)*Noise.FRandRange(-.16,.42);
+      Q+=(Mid-Q)*Noise.FRandRange(-.12,.39);
+     }
+     P+=W*D;Q-=W*D;
+     Tri(0,Mid+W*D,F,P,W);Tri(0,Mid-W*D,H,Q,-W);
+     Tri(Cut[e],F,H,Q,Out);Tri(Cut[e],F,Q,P,Out);
+     F=P;H=Q;
+    }
+   }
+   Mesh->ClearAllMeshSections();
+   for(int k=0;k<2;k++)if(V[k].Num()){
+    Mesh->CreateMeshSection(k,V[k],Ind[k],Normals[k],UV[k],TArray<FColor>(),TArray<FProcMeshTangent>(),true);
+    Mesh->SetMaterial(k,k?Concrete.Get():Cell.Batch->GetMaterial(0));
+   }
   }
  }
 }

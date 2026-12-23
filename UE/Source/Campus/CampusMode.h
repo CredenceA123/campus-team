@@ -46,6 +46,9 @@ public:
  struct FWallGrid {int Base,Across,Rows; bool AlongX;};
  TArray<FWallGrid> Walls;
  TMultiMap<int,UStaticMeshComponent*> Scars;
+ TMap<int,class UProceduralMeshComponent*> Edges;
+ TMap<int,int> Masks;
+ void CutEdges();
  TSet<int> Rim;
  void CleanWalls(FVector Point,bool Cracks);
  void Scar(int Index,FVector P,FVector Dimensions,FQuat Rotation,bool Stone);
