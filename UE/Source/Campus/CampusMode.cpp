@@ -29,7 +29,7 @@ UStaticMeshComponent* ACampusMode::SpawnBox(FVector Centre,FVector Size,FColor T
  const uint64 Key=uint64(Tint.ToPackedARGB()) | (uint64(Glass?1:Metal?2:Tile?3:0)<<32);
  const FTransform Pose(FRotator(0,Yaw,0),Centre,Size/100.);
  if(!Movable){
-  if(auto* Batch=Groups.FindRef(Key)){ Batch->AddInstance(Pose,true); return Batch; }
+  if(auto* Batch=Groups.FindRef(Key)){ Blocks.Add(FBlock{Batch,Batch->AddInstance(Pose,true),Pose,Kind,Tint,false}); return Batch; }
  }
  auto* Mat=Palette.FindRef(Key);
  if(!Mat){
@@ -59,11 +59,33 @@ UStaticMeshComponent* ACampusMode::SpawnBox(FVector Centre,FVector Size,FColor T
  Box->SetGenerateOverlapEvents(false);
  Box->SetCastShadow(!Glass);
  Box->RegisterComponent();
- if(!Movable) Groups[Key]->AddInstance(Pose,true);
+ if(!Movable) Blocks.Add(FBlock{Groups[Key],Groups[Key]->AddInstance(Pose,true),Pose,Kind,Tint,false});
  return Box;
 }
 
 void ACampusMode::AddPart(FName Id,FName Kind,FVector Centre,FVector Dim,FColor Color,double Yaw,bool Interactive){
+ if(!Interactive){
+  // Panelize in local space so that rotated window bands keep their original alignment.
+  const FQuat Orient=FRotator(0,Yaw,0).Quaternion();
+  auto Panel=[&](FVector Offset,FVector Size){
+   const int NX=FMath::CeilToInt(Size.X/155.),NY=FMath::CeilToInt(Size.Y/155.),NZ=FMath::CeilToInt(Size.Z/140.);
+   const FVector Step(Size.X/NX,Size.Y/NY,Size.Z/NZ);
+   for(int i=0;i<NX;i++)for(int j=0;j<NY;j++)for(int k=0;k<NZ;k++){
+    const FVector Local=Offset-Size*.5+Step*FVector(i+.5,j+.5,k+.5);
+    SpawnBox(Centre+Orient.RotateVector(Local),Step,Color,Kind,Yaw,false);
+   }
+  };
+  if(Dim.GetMin()>220){
+   for(double Side:{-1.,1.}){
+    Panel({Side*(Dim.X*.5-10),0,0},{20,Dim.Y,Dim.Z});
+    Panel({0,Side*(Dim.Y*.5-10),0},{Dim.X-40,20,Dim.Z});
+   }
+   int Floors=FMath::Max(1,FMath::RoundToInt(Dim.Z/385.));
+   for(int L=1;L<=Floors;L++)
+    Panel({0,0,Dim.Z*(double(L)/Floors-.5)-10},{Dim.X-40,Dim.Y-40,20});
+  }else Panel(FVector::ZeroVector,Dim);
+  return;
+ }
  auto* Box=SpawnBox(Centre,Dim,Color,Kind,Yaw,Interactive);
  if(!Interactive)return;
  Box->ComponentTags={Kind,Id};
@@ -116,7 +138,7 @@ void ACampusMode::BeginPlay(){
   AddPart(*Id,Kind,Pos,Dim,FColor(C>>16,C>>8,C,255),-FMath::RadiansToDegrees(Part->GetNumberField(TEXT("yaw"))),Pane);
  }
  const FColor Wall(192,192,182),Stone(162,153,140),Al(86,103,112),Blue(70,155,184);
- auto Solid=[&](FVector At,FVector Size,FColor Tint,FName Kind="stone"){SpawnBox(At,Size,Tint,Kind,0,false);};
+ auto Solid=[&](FVector At,FVector Size,FColor Tint,FName Kind="stone"){AddPart(NAME_None,Kind,At,Size,Tint,0,false);};
  // Read the vertical name in narrow gold relief strips on the south wall.
  FString SignJson;
  TArray<TSharedPtr<FJsonValue>> Rows;
@@ -129,7 +151,8 @@ void ACampusMode::BeginPlay(){
          {11,(B-A)*1.68,2.35},FColor(255,203,85),"metal");
   }
  }
- Solid({0,0,-26},{22000,27000,50},Stone);
+ SpawnBox({0,0,-26},{22000,27000,50},Stone,"stone",0,false);
+ Blocks.Pop();
  Solid({130,0,24},{1530,1290,50},FColor(166,159,146));
  Solid({885,0,965},{18,1300,1930},Wall);
  for(int Sign:{-1,1}){
@@ -209,6 +232,15 @@ void ACampusMode::Switch(bool Active){
   Pawn->SetActorLocation(Active?LastPlay:LastWalk,false,nullptr,ETeleportType::TeleportPhysics);
  }
  Sandbox=Active;
+ for(auto* Tube:Barrel)Tube->SetVisibility(false);
+ if(Flash)Flash->SetIntensity(0);
+ for(auto* Puff:Dust)Puff->SetVisibility(false);
+ DustTime=-5;
+ for(auto& B:Blocks)if(B.Gone){
+  auto T=B.Pose;
+  if(Active)T.SetLocation({0,0,-100000});
+  B.Batch->UpdateInstanceTransform(B.Index,T,true,true,true);
+ }
  for(auto* Box:Broken)Reveal(Box,!Active);
  if(Active){
   for(auto& It:Furniture)if(!Loose.Contains(It.Key)){
@@ -240,6 +272,7 @@ void ACampusMode::ResetScene(){
  Switch(false);
  for(auto* Box:Loose)if(!Furniture.Contains(Box))Box->DestroyComponent();
  Loose.Reset();Broken.Reset();Speeds.Reset();Spins.Reset();InitialPoses.Reset();
+ for(auto& B:Blocks)B.Gone=false;
  HitCount=0;
  Switch(Active);
 }
@@ -263,6 +296,10 @@ void ACampusMode::BreakPart(UStaticMeshComponent* Part,FVector Point,FVector Dir
   Chip->SetPhysicsAngularVelocityInDegrees(Rand.VRand()*Rand.FRandRange(90,420));
   Loose.Add(Chip);Speeds.Add(FVector::ZeroVector);Spins.Add(FVector::ZeroVector);
  }
+ Trim();
+}
+
+void ACampusMode::Trim(){
  const int Limit=Quality==0?72:Quality==1?180:360;
  while(Loose.Num()>Limit+Furniture.Num()){
   const int I=Furniture.Num();
@@ -323,6 +360,16 @@ void ACampusMode::Tick(float Dt){
  if(Sandbox){
   FVector Eye;FRotator Look;PC->GetPlayerViewPoint(Eye,Look);
   const auto Dir=Look.Vector();
+  if(PC->WasInputKeyJustPressed(EKeys::C)){Cannon=!Cannon;Hand->ReleaseComponent();}
+  Equip(Eye,Look);
+  if(Cannon){
+   if(PC->IsInputKeyDown(EKeys::LeftMouseButton)&&Age-FireTime>.58f){
+    FireTime=Age;
+    FHitResult Aim;
+    if(GetWorld()->LineTraceSingleByChannel(Aim,Eye,Eye+Dir*20000,ECC_Visibility,FCollisionQueryParams(NAME_None,false,Pawn)))
+     Blast(Aim.ImpactPoint,Aim.ImpactNormal);
+   }
+  }else{
   FHitResult Hit;
   GetWorld()->LineTraceSingleByChannel(Hit,Eye,Eye+Dir*520,ECC_Visibility,FCollisionQueryParams(NAME_None,false,Pawn));
   auto* Box=Cast<UStaticMeshComponent>(Hit.GetComponent());
@@ -343,6 +390,7 @@ void ACampusMode::Tick(float Dt){
    Hand->SetTargetLocationAndRotation(Eye+Dir*GripDistance,FRotator(0,Look.Yaw+GripYaw,0));
    if(PC->WasInputKeyJustPressed(EKeys::LeftMouseButton))Launch(Dir);
   }else if(Strike&&PC->WasInputKeyJustPressed(EKeys::LeftMouseButton))BreakPart(Box,Hit.ImpactPoint,Dir);
+  }
   CheckImpact();
  }
  if(Test||Shot)Verify();
@@ -351,6 +399,10 @@ void ACampusMode::Tick(float Dt){
 void ACampusMode::Verify(){
  if(Age>120){FPlatformMisc::RequestExitWithStatus(false,4);return;}
  if(Shot){
+  if(Stage==0&&Age>2&&!Sandbox)Switch(true);
+  if(Age>5.65&&Stage==0&&HitCount==0){
+   Blast({-1146,-100,960},{-1,0,0});FireTime=Age;
+  }
   if(Age>6&&Stage==0){
    FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/TEXT("Jiezi.png"),true,false);
    Stage=1;
@@ -389,6 +441,13 @@ void ACampusMode::Verify(){
  }else if(Stage==2&&Age-ShotTime>.4){
   if(!Check(HitCount>0,TEXT("throw")))return;
   Switch(false);ResetScene();
+  Switch(true);
+  Blast({-694,-3100,950},{-1,0,0});
+  int Crater=0;for(const auto& B:Blocks)if(B.Gone)++Crater;
+  if(!Check(Crater>3&&Loose.Num()>9,TEXT("cannon")))return;
+  Switch(false);Switch(true);ResetScene();
+  if(!Check(!Blocks.ContainsByPredicate([](const FBlock& B){return B.Gone;}),TEXT("restore")))return;
+  UE_LOG(LogTemp,Display,TEXT("JIEZI PANELS %d crater %d"),Blocks.Num(),Crater);
   UE_LOG(LogTemp,Display,TEXT("JIEZI PASS fracture motion walk resume reset throw"));
   Stage=3;FPlatformMisc::RequestExit(false);
  }
@@ -427,8 +486,91 @@ void ACampusHUD::DrawHUD(){
  DrawText(FString::Printf(TEXT("JIEZI    /    %s      F8  %s"),Mode->Sandbox?TEXT("SANDBOX"):TEXT("WALK"),Tier),FLinearColor::White,33,26,nullptr,1.25);
  DrawText(TEXT("WASD  Move     F6  Mode     F7  Reset     Home  Return"),FLinearColor::White,33,51);
  if(Mode->Sandbox){
-  DrawText(TEXT("LMB  Hit / Throw    Hold RMB  Grab    Q/E  Rotate    Wheel  Reach"),FLinearColor::White,33,75);
+  DrawText(Mode->Cannon?TEXT("C   Pulse cannon   /   Hold LMB to fire     C   Switch tool"):TEXT("C   Grab tool    LMB  Hit / Throw    RMB  Grab    Q/E  Rotate"),FLinearColor::White,33,75);
   DrawRect(Ink,X-7,Y-1,14,2);DrawRect(Ink,X-1,Y-7,2,14);
   DrawText(Mode->Focus,Ink,X+14,Y-8);
  }
+}
+
+void ACampusMode::Blast(FVector Point,FVector Normal){
+ FRandomStream R(1771+HitCount++);
+ DustTime=Age;DustPoint=Point;DustNormal=Normal;
+ if(Dust.IsEmpty()){
+  auto* Ball=LoadObject<UStaticMesh>(nullptr,TEXT("/Engine/BasicShapes/Sphere.Sphere"));
+  for(int i=0;i<18;i++){
+   auto* Puff=SpawnBox(Point,{1,1,1},FColor(181,169,155),"glass",0,true);
+   Puff->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+   Puff->SetStaticMesh(Ball);
+   auto* M=Puff->CreateDynamicMaterialInstance(0);
+   M->SetScalarParameterValue("Rough",1.f);
+   M->SetScalarParameterValue("Metal",0.f);
+   Dust.Add(Puff);
+  }
+ }
+ for(auto* Pane:Targets)
+  if(Pane->IsVisible()&&FVector::Dist(Pane->GetComponentLocation(),Point)<327)
+   BreakPart(Pane,Point,Normal);
+ int Budget=Quality==0?22:Quality==1?46:76;
+ for(auto& B:Blocks){
+  if(B.Gone)continue;
+  const FVector P=B.Pose.GetLocation();
+  if(FVector::DistSquared(P,Point)>FMath::Square(325.+R.FRandRange(-38,38)))continue;
+  B.Gone=true;
+  auto Hidden=B.Pose;
+  Hidden.SetLocation({0,0,-100000});
+  B.Batch->UpdateInstanceTransform(B.Index,Hidden,true,true,true);
+  const FVector Size=B.Pose.GetScale3D()*100.;
+  if(Size.GetMax()<12)continue;
+  for(int i=0;i<3&&Budget>0;i++,Budget--){
+   const FVector V=(P-Point).GetSafeNormal()+Normal*.8+R.VRand()*.7;
+   FVector D=Size*FVector(R.FRandRange(.14,.49),R.FRandRange(.17,.56),R.FRandRange(.13,.49));
+   D=D.ComponentMax(FVector(3));
+   auto* Bit=SpawnBox(P+V*45,D,B.Color,B.Kind=="stone"?"paint":B.Kind,R.FRandRange(-180,180),true);
+   Bit->SetCollisionResponseToChannel(ECC_Pawn,ECR_Ignore);
+   Bit->SetSimulatePhysics(true);
+   Bit->SetPhysicsLinearVelocity(V*R.FRandRange(260,570)+FVector(0,0,180));
+   Bit->SetPhysicsAngularVelocityInDegrees(R.VRand()*410);
+   Loose.Add(Bit);Speeds.Add(FVector::ZeroVector);Spins.Add(FVector::ZeroVector);
+  }
+ }
+ Trim();
+}
+
+void ACampusMode::Equip(FVector Eye,FRotator Look){
+ const float T=Age-DustTime;
+ if(T<2.5f)for(int i=0;i<Dust.Num();i++){
+  const FVector V(FMath::Sin(i*7.),FMath::Cos(i*3.),FMath::Sin(i*4.));
+  auto* Puff=Dust[i];
+  Puff->SetVisibility(T<2);
+  Puff->SetWorldLocation(DustPoint+(V+DustNormal*.6)*(75+150*T)+FVector(0,0,65*T));
+  Puff->SetWorldScale3D(FVector((.75+T*1.5)*(1+i%4*.15)));
+  CastChecked<UMaterialInstanceDynamic>(Puff->GetMaterial(0))->SetScalarParameterValue("Alpha",FMath::Max(0.f,.16f-.08f*T));
+ }
+ if(!Flash){
+  Flash=NewObject<UPointLightComponent>(Campus);
+  Flash->SetMobility(EComponentMobility::Movable);
+  Flash->SetAttenuationRadius(310);
+  Flash->SetLightColor(FLinearColor(1,.42f,.08f));
+  Flash->SetCastShadows(false);Flash->RegisterComponent();
+  auto* TubeMesh=LoadObject<UStaticMesh>(nullptr,TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
+  for(int i=0;i<7;i++){
+   auto* Tube=SpawnBox(Eye,{1,1,1},i==2||i==5?FColor(235,134,38):i%2?FColor(49,61,68):FColor(105,119,126),"metal",0,true);
+   Tube->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+   Tube->SetCastShadow(false);
+   Tube->SetStaticMesh(TubeMesh);Barrel.Add(Tube);
+  }
+ }
+ const float Kick=FMath::Clamp(1.f-(Age-FireTime)*5.f,0.f,1.f);
+ const double Width[]={19,17,17.6,14,15,15.5,16};
+ const double Length[]={9,14,3,25,5,3,5};
+ double X=18.-Kick*9;
+ const FQuat Q=Look.Quaternion();
+ for(int i=0;i<7;i++){
+  auto* Tube=Barrel[i];Tube->SetVisibility(Cannon);
+  Tube->SetWorldTransform(FTransform(Q*FQuat(FVector::RightVector,PI*.5),
+    Eye+Q.RotateVector({X+Length[i]*.5,21,-18}),FVector(Width[i],Width[i],Length[i])/100.));
+  X+=Length[i];
+ }
+ Flash->SetWorldLocation(Eye+Q.RotateVector({X+9,21,-18}));
+ Flash->SetIntensity(Cannon?Kick*Kick*18000:0);
 }

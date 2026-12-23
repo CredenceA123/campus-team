@@ -41,6 +41,18 @@ public:
  void Launch(FVector Direction);
  void CheckImpact();
  void Verify();
+ struct FBlock { UInstancedStaticMeshComponent* Batch; int32 Index; FTransform Pose; FName Kind; FColor Color; bool Gone; };
+ TArray<FBlock> Blocks;
+ void Blast(FVector Point,FVector Normal);
+ void Trim();
+ void Equip(FVector Eye,FRotator Look);
+ TArray<UStaticMeshComponent*> Dust;
+ float DustTime=-5;
+ FVector DustPoint,DustNormal;
+ bool Cannon=true;
+ float FireTime=-10;
+ TArray<UStaticMeshComponent*> Barrel;
+ class UPointLightComponent* Flash=nullptr;
  int32 Stage=0;
  FVector Initial;
  TMap<UStaticMeshComponent*,FTransform> InitialPoses;
