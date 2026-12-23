@@ -26,9 +26,10 @@ public:
  UPROPERTY() TObjectPtr<UMaterialInterface> Glazing;
  TMap<uint64,UMaterialInstanceDynamic*> Palette;
  TMap<uint64,class UInstancedStaticMeshComponent*> Groups;
- TArray<UStaticMeshComponent*> Broken,Loose;
+ TArray<UStaticMeshComponent*> Broken;
+ TArray<UPrimitiveComponent*> Loose;
  TArray<FVector> Speeds,Spins;
- TMap<UStaticMeshComponent*,FTransform> Furniture;
+ TMap<UPrimitiveComponent*,FTransform> Furniture;
  FVector Start,LastWalk,LastPlay;
  float Age=0;
  int32 Quality=1;
@@ -43,8 +44,8 @@ public:
  void Verify();
  struct FBlock { UInstancedStaticMeshComponent* Batch; int32 Index; FTransform Pose; FName Kind; FColor Color; bool Gone; };
  TArray<FBlock> Blocks;
- struct FWallGrid {int Base,Across,Rows; bool AlongX;};
- TArray<FWallGrid> Walls;
+ struct FWallGrid {int Base,Across,Rows; bool AlongX; bool Flat=false;};
+ TArray<FWallGrid> Walls,Surfaces;
  TMultiMap<int,UStaticMeshComponent*> Scars;
  TMap<int,class UProceduralMeshComponent*> Edges;
  TMap<int,int> Masks;
@@ -61,7 +62,7 @@ public:
  UPROPERTY() TObjectPtr<UMaterialInterface> Concrete;
  struct FDrop {int Index; float Delay; int Generation; FVector Push;};
  TArray<FDrop> Queue;
- TMap<UStaticMeshComponent*,int> Falling;
+ TMap<UPrimitiveComponent*,int> Falling;
  int Dropped=0,Chains=0;
  float MaxTilt=0;
  bool IsPlate(const FBlock& B) const;
@@ -92,7 +93,7 @@ public:
  class UPointLightComponent* Flash=nullptr;
  int32 Stage=0;
  FVector Initial;
- TMap<UStaticMeshComponent*,FTransform> InitialPoses;
+ TMap<UPrimitiveComponent*,FTransform> InitialPoses;
  double ShotTime=0;
 
 };

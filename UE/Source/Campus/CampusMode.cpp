@@ -71,9 +71,15 @@ void ACampusMode::AddPart(FName Id,FName Kind,FVector Centre,FVector Dim,FColor 
   const FQuat Orient=FRotator(0,Yaw,0).Quaternion();
   auto Panel=[&](FVector Offset,FVector Size){
    const bool WallPanel=Kind=="stone"&&Size.Z>38&&FMath::Min(Size.X,Size.Y)<=220;
-   const double Span=WallPanel?55.:(Kind=="stone"&&Size.Z>=14&&Size.Z<=36&&Size.X>240&&Size.Y>240)?410.:155.;
+   const double Span=WallPanel?55.:Kind=="metal"?48.:Kind=="glass"?76.:(Kind=="stone"&&Size.Z>=14&&Size.Z<=36&&Size.X>240&&Size.Y>240)?410.:155.;
    const int NX=FMath::CeilToInt(Size.X/Span),NY=FMath::CeilToInt(Size.Y/Span),NZ=FMath::CeilToInt(Size.Z/(WallPanel?46.:140.));
    const FVector Step(Size.X/NX,Size.Y/NY,Size.Z/NZ);
+   if(!WallPanel){
+    // Thin horizontal surfaces use XY, vertical strips use XZ or YZ.
+    const bool Flat=NZ==1&&Size.Z<=FMath::Max(Size.X,Size.Y);
+    if(Flat)Surfaces.Add({Blocks.Num(),NX,NY,true,true});
+    else if(NX==1||NY==1)Surfaces.Add({Blocks.Num(),FMath::Max(NX,NY),NZ,NX>=NY,false});
+   }
    if(WallPanel){
     for(int layer=0;layer<FMath::Min(NX,NY);layer++){
      // Each wall skin uses contiguous columns with height as the fast axis.
@@ -240,7 +246,7 @@ void ACampusMode::BeginPlay(){
  UE_LOG(LogTemp,Display,TEXT("JIEZI READY targets=%d props=%d groups=%d"),Targets.Num(),Furniture.Num(),Groups.Num());
 }
 
-static void Reveal(UStaticMeshComponent* Part,bool On){
+static void Reveal(UPrimitiveComponent* Part,bool On){
  Part->SetVisibility(On);
  Part->SetCollisionEnabled(On?ECollisionEnabled::QueryAndPhysics:ECollisionEnabled::NoCollision);
 }
@@ -421,8 +427,9 @@ void ACampusMode::Tick(float Dt){
   }else{
   FHitResult Hit;
   GetWorld()->LineTraceSingleByChannel(Hit,Eye,Eye+Dir*520,ECC_Visibility,FCollisionQueryParams(NAME_None,false,Pawn));
-  auto* Box=Cast<UStaticMeshComponent>(Hit.GetComponent());
-  const bool Strike=Targets.Contains(Box);
+  auto* Box=Hit.GetComponent();
+  auto* Target=Cast<UStaticMeshComponent>(Box);
+  const bool Strike=Targets.Contains(Target);
   const bool Grab=Box&&Box->IsSimulatingPhysics();
   if(Strike)Focus=Box->ComponentHasTag("glass")?TEXT("GLASS"):TEXT("TILE");
   if(Grab)Focus=TEXT("GRAB");
@@ -438,7 +445,7 @@ void ACampusMode::Tick(float Dt){
    GripDistance=FMath::Clamp(GripDistance+PC->GetInputAnalogKeyState(EKeys::MouseWheelAxis)*15.f,95.f,355.f);
    Hand->SetTargetLocationAndRotation(Eye+Dir*GripDistance,FRotator(0,Look.Yaw+GripYaw,0));
    if(PC->WasInputKeyJustPressed(EKeys::LeftMouseButton))Launch(Dir);
-  }else if(Strike&&PC->WasInputKeyJustPressed(EKeys::LeftMouseButton))BreakPart(Box,Hit.ImpactPoint,Dir);
+  }else if(Strike&&PC->WasInputKeyJustPressed(EKeys::LeftMouseButton))BreakPart(Target,Hit.ImpactPoint,Dir);
   }
   AdvanceFracture(Dt);
   CheckImpact();
@@ -637,7 +644,7 @@ void ACampusMode::Blast(FVector Point,FVector Normal){
    const bool Masonry=B.Kind=="stone";
    const uint8 Grey=R.RandRange(83,154);
    auto* Bit=SpawnBox(P+V*(Slab?18:65),D,Masonry?FColor(Grey,Grey-4,Grey-10):B.Color,Masonry?"paint":B.Kind,Slab?B.Pose.Rotator().Yaw:R.FRandRange(-180,180),true);
-   if(B.Kind!="metal")Bit->SetStaticMesh(Rocks[Masonry?R.RandRange(0,3):R.RandRange(4,5)]);
+   Bit->SetStaticMesh(Rocks[Masonry?R.RandRange(0,3):R.RandRange(4,5)]);
    if(Masonry){Bit->SetMaterial(0,Concrete);Bit->ComponentTags.Add("rubble");}
    Bit->SetCastShadow(Masonry);
    Bit->SetCollisionResponseToChannel(ECC_Pawn,ECR_Ignore);
@@ -728,9 +735,48 @@ void ACampusMode::Detach(const FDrop& Drop){
  const auto D=B.Pose.GetScale3D()*100.;
  const FVector Out=Drop.Push.GetSafeNormal2D();
  FRandomStream R(Variation^(231+Drop.Index));
- auto* Plate=SpawnBox(P,D*FVector(.95,.95,1),FColor(126,119,108),"paint",B.Pose.Rotator().Yaw,true);
- Plate->SetStaticMesh(Slabs[Drop.Index%3]);
+ // Generate a new footprint for each slab. Its convex collision uses the same rim.
+ auto* Plate=NewObject<UProceduralMeshComponent>(Campus);
+ Plate->SetWorldTransform(B.Pose);
+ Plate->SetCollisionProfileName(TEXT("BlockAllDynamic"));
+ Plate->SetGenerateOverlapEvents(false);
+ Plate->bUseComplexAsSimpleCollision=false;
+ Plate->RegisterComponent();
+ FRandomStream Grain(Variation^(Drop.Index*7919+HitCount));
+ TArray<FVector> Top,Bottom,Hull;
+ const int N=Grain.RandRange(29,43);
+ const double Phase=Grain.FRandRange(0,6.28);
+ for(int i=0;i<N;i++){
+  const double Angle=Phase+2*PI*(i+Grain.FRandRange(-.23,.23))/N;
+  const FVector Axis(FMath::Cos(Angle),FMath::Sin(Angle),0);
+  const double Radius=(.78+.14*FMath::Cos(3*Angle+Phase)+.09*FMath::Sin(5*Angle)+Grain.FRandRange(-.1,.09))*48/Axis.GetAbsMax();
+  const FVector Edge=Axis*Radius;
+  Top.Add(Edge+FVector(0,0,50));
+  Bottom.Add(Edge*Grain.FRandRange(.84,1.06)-FVector(0,0,50));
+  Hull.Add(Top.Last());Hull.Add(Bottom.Last());
+ }
+ TArray<FVector> V,Normals;
+ TArray<FVector2D> UV;
+ TArray<int32> Ind;
+ auto FaceTri=[&](FVector a,FVector b,FVector c,bool Cap){
+  const int k=V.Num();
+  const FVector n=(b-a).Cross(c-a).GetSafeNormal();
+  Ind.Append({k,k+2,k+1});
+  for(FVector v:{a,b,c}){
+   V.Add(v);Normals.Add(n);
+   UV.Add(FVector2D(Cap?v.X/30:(v.X+v.Y)/30,Cap?v.Y/30:v.Z/100));
+  }
+ };
+ for(int i=0;i<N;i++){
+  int j=(i+1)%N;
+  FaceTri({0,0,50},Top[i],Top[j],true);
+  FaceTri({0,0,-50},Bottom[j],Bottom[i],true);
+  FaceTri(Top[i],Bottom[i],Bottom[j],false);
+  FaceTri(Top[i],Bottom[j],Top[j],false);
+ }
+ Plate->CreateMeshSection(0,V,Ind,Normals,UV,TArray<FColor>(),TArray<FProcMeshTangent>(),false);
  Plate->SetMaterial(0,Concrete);
+ Plate->AddCollisionConvexMesh(Hull);
  Plate->ComponentTags.Add("slab");
  Plate->SetCollisionResponseToChannel(ECC_Pawn,ECR_Ignore);
  Plate->SetSimulatePhysics(true);
@@ -836,10 +882,10 @@ int ACampusMode::Refracture(FVector Point,FVector Normal){
   const bool Large=Old->ComponentHasTag("slab");
   RemoveLoose(H.Index);
   if(D.GetMax()<18)continue;
-  const int N=Large?5:2;
+  const int N=Large?R.RandRange(4,6):2;
   const FVector Cell=D/FVector(N,N,1);
   for(int X=0;X<N&&Slots>0;X++)for(int Y=0;Y<N&&Slots>0;Y++,Slots--){
-   FVector Local=Cell*FVector(X+.5-N*.5,Y+.5-N*.5,0);
+   FVector Local=Cell*FVector(X+R.FRandRange(.19,.81)-N*.5,Y+R.FRandRange(.19,.81)-N*.5,0);
    const FVector P=Pose.TransformPositionNoScale(Local);
    FVector S=Cell*R.FRandRange(.48,.91);
    S.Z=FMath::Min(S.Z,Cell.GetMax()*.55);
@@ -1001,6 +1047,7 @@ void ACampusMode::CleanWalls(FVector Point,bool Cracks){
   B.Batch->UpdateInstanceTransform(B.Index,Hidden,true,true,true);
   if(LooseBudget--<=0)continue;
   auto* Bit=SpawnBox(B.Pose.GetLocation(),B.Pose.GetScale3D()*80,B.Color,B.Kind,B.Pose.Rotator().Yaw,true);
+  if(B.Kind!="stone")Bit->SetStaticMesh(Rocks[R.RandRange(4,5)]);
   if(B.Kind=="stone"){
    Bit->SetStaticMesh(Rocks[R.RandRange(0,3)]);
    Bit->SetMaterial(0,Concrete);Bit->ComponentTags.Add("rubble");
@@ -1091,12 +1138,12 @@ void ACampusMode::CutEdges(){
  for(auto It=Edges.CreateIterator();It;++It)if(Blocks[It.Key()].Gone){
   Masks.Remove(It.Key());It.Value()->DestroyComponent();It.RemoveCurrent();
  }
- for(const auto& G:Walls){
+ for(const auto* Set:{&Walls,&Surfaces})for(const auto& G:*Set){
   const auto& Base=Blocks[G.Base].Pose;
   const FVector U=Base.GetRotation().RotateVector(G.AlongX?FVector::ForwardVector:FVector::RightVector);
-  const FVector Z=FVector::UpVector,W=U.Cross(Z);
+  const FVector Z=G.Flat?Base.GetRotation().GetRightVector():FVector::UpVector,W=U.Cross(Z);
   const FVector Dim=Base.GetScale3D()*100;
-  const double A=G.AlongX?Dim.X:Dim.Y,B=Dim.Z,D=(G.AlongX?Dim.Y:Dim.X)*.5;
+  const double A=G.AlongX?Dim.X:Dim.Y,B=G.Flat?Dim.Y:Dim.Z,D=(G.Flat?Dim.Z:G.AlongX?Dim.Y:Dim.X)*.5;
   auto Missing=[&](int x,int y){
    return x>=0&&x<G.Across&&y>=0&&y<G.Rows&&Blocks[G.Base+x*G.Rows+y].Gone;
   };
@@ -1157,8 +1204,9 @@ void ACampusMode::CutEdges(){
      FVector P=FMath::Lerp(L,R,double(j)/Count);
      FVector Q=P;
      if(j<Count){
-      P+=(Mid-P)*Noise.FRandRange(-.16,.42);
-      Q+=(Mid-Q)*Noise.FRandRange(-.12,.39);
+      const double Bias=FMath::Sin((Id+e)*1.72)*.26*(2.*j/Count-1.);
+      P+=(Mid-P)*(Bias+Noise.FRandRange(-.08,.56));
+      Q+=(Mid-Q)*(Bias+Noise.FRandRange(-.06,.51));
      }
      P+=W*D;Q-=W*D;
      Tri(0,Mid+W*D,F,P,W);Tri(0,Mid-W*D,H,Q,-W);
@@ -1169,7 +1217,7 @@ void ACampusMode::CutEdges(){
    Mesh->ClearAllMeshSections();
    for(int k=0;k<2;k++)if(V[k].Num()){
     Mesh->CreateMeshSection(k,V[k],Ind[k],Normals[k],UV[k],TArray<FColor>(),TArray<FProcMeshTangent>(),true);
-    Mesh->SetMaterial(k,k?Concrete.Get():Cell.Batch->GetMaterial(0));
+    Mesh->SetMaterial(k,k&&Cell.Kind=="stone"?Concrete.Get():Cell.Batch->GetMaterial(0));
    }
   }
  }
