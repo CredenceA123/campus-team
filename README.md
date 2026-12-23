@@ -34,3 +34,9 @@
 ## 测试和模型导出
 
 安装 Edge，运行 npm ci，再依次运行 node work/walk-check.cjs 和 node work/motion-check.cjs。用 node work/views.cjs 生成预览图。需要 Blender 工程时，先运行 node work/glb.cjs 和 node work/valid.cjs，再执行 blender -b --factory-startup -P work/blend.py。重新生成会覆盖输出目录中的同名模型，手工编辑前请另存副本。
+
+## 上线与运维
+
+线上网站使用腾讯云 EdgeOne Pages（Makers）+ Node 云函数 + Blob，地址是 `https://jxyz-campus.top/`。
+部署、域名/DNS、HTTPS、管理员后台和 exe 发布请看 [docs/运维接手手册.md](docs/运维接手手册.md)。
+`platform/README.md` 描述的是旧的本地 Node 原型，不再是线上服务。

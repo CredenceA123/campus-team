@@ -1,0 +1,220 @@
+/*
+ * 介休一中 · 校园漫游 — EdgeOne Makers Cloud Function (Node.js) 入校登记 / 准入平台
+ * Storage: EdgeOne Makers Blob (@edgeone/pages-blob), store "campus-gate", consistency "strong".
+ * Same API as platform/server.cjs. Deploy by makers CLI to project jxyz-campus.
+ */
+import { getStore } from '@edgeone/pages-blob';
+
+const STORE_NAME = 'campus-gate';
+let _store = null;
+function store() {
+  // Tests inject a memory store; in Makers Functions the SDK auto-provisions the namespace on first use.
+  if (globalThis.__TEST_BLOB_STORE) return globalThis.__TEST_BLOB_STORE;
+  if (!_store) _store = getStore({ name: STORE_NAME, consistency: 'strong' });
+  return _store;
+}
+async function getJson(key) { return await store().get(key, { type: 'json' }); }
+async function setJson(key, value) { await store().setJSON(key, value); }
+async function del(key) { await store().delete(key); }
+async function listKeys(prefix) {
+  const { blobs } = await store().list({ prefix });
+  return (blobs || []).map(b => b.key);
+}
+async function clearPrefix(prefix) {
+  const keys = await listKeys(prefix);
+  for (const k of keys) await del(k);
+}
+
+const SESSION_TTL = 12 * 3600 * 1000;
+const CORS = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Headers': 'Content-Type, Authorization',
+  'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+  'Access-Control-Max-Age': '600'
+};
+function json(data, status = 200) {
+  return new Response(JSON.stringify(data), { status, headers: Object.assign({ 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' }, CORS) });
+}
+function preflight() { return new Response(null, { status: 204, headers: Object.assign({ 'Cache-Control': 'no-store' }, CORS) }); }
+const enc = new TextEncoder();
+function bytesToHex(bytes) { return Array.from(bytes, b => b.toString(16).padStart(2, '0')).join(''); }
+function hexToBytes(h) { const out = new Uint8Array(h.length / 2); for (let i = 0; i < out.length; i++) out[i] = parseInt(h.substring(i * 2, i * 2 + 2), 16); return out; }
+function randomHex(n) { const b = new Uint8Array(n); crypto.getRandomValues(b); return bytesToHex(b); }
+function safeEqual(a, b) { if (typeof a !== 'string' || typeof b !== 'string' || a.length !== b.length) return false; let d = 0; for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i); return d === 0; }
+async function hashPassword(password, saltHex) {
+  const key = await crypto.subtle.importKey('raw', enc.encode(String(password)), 'PBKDF2', false, ['deriveBits']);
+  const bits = await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: hexToBytes(saltHex), iterations: 25000 }, key, 256);
+  return bytesToHex(new Uint8Array(bits));
+}
+async function shaHex(text) {
+  const bits = await crypto.subtle.digest('SHA-256', enc.encode(String(text)));
+  return bytesToHex(new Uint8Array(bits));
+}
+function cleanField(v, max = 30) {
+  if (typeof v !== 'string') return '';
+  return v.replace(/[\u0000-\u001f\u007f]/g, '').trim().replace(/\s+/g, ' ').slice(0, max);
+}
+function normField(v) { return String(v || '').trim().replace(/\s+/g, ' ').toLocaleLowerCase('zh-CN'); }
+function bearer(req) { const h = req.headers.get('Authorization') || ''; const m = /^Bearer\s+(.+)$/i.exec(h); return m ? m[1].trim() : ''; }
+async function bodyJson(req) {
+  const len = +(req.headers.get('Content-Length') || 0);
+  if (len > 32768) throw Object.assign(new Error('请求体过大'), { status: 413 });
+  return req.json().catch(() => { throw Object.assign(new Error('请求格式不是有效 JSON'), { status: 400 }); });
+}
+async function getSettings() {
+  const s = await getJson('settings.json');
+  return { allowAll: !s || s.allowAll !== false, aerialEnabled: !!(s && s.aerialEnabled === true) };
+}
+async function saveSettings(s) { await setJson('settings.json', s); }
+function accessFor(settings, e) {
+  const allowed = settings.allowAll && e.allowed !== false;
+  return { allowed, allowAll: settings.allowAll, reason: allowed ? null : (!settings.allowAll ? 'global' : 'personal'), aerialEnabled: settings.aerialEnabled === true };
+}
+async function getAdmin() { return await getJson('admin.json'); }
+async function allEntries() {
+  const keys = await listKeys('entries/');
+  const vals = await Promise.all(keys.map(k => getJson(k)));
+  return vals.filter(v => v && typeof v === 'object');
+}
+function publicEntry(e, settings) {
+  return { id: e.id, name: e.name, className: e.className, allowed: e.allowed !== false, allowedNow: settings.allowAll && e.allowed !== false, createdAt: e.createdAt, lastSeenAt: e.lastSeenAt, lastIp: e.lastIp || '' };
+}
+async function publicState() {
+  const settings = await getSettings();
+  const entries = (await allEntries()).map(e => publicEntry(e, settings)).sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
+  const admin = await getAdmin();
+  return { admin: admin ? { name: admin.name } : null, settings, entries, counts: { total: entries.length, allowedNow: entries.filter(e => e.allowedNow).length } };
+}
+async function createSession() {
+  const token = randomHex(32);
+  await setJson('sessions/' + token + '.json', { expires: Date.now() + SESSION_TTL });
+  return token;
+}
+async function requireAdmin(req) {
+  const token = bearer(req); if (!token) return null;
+  const s = await getJson('sessions/' + token + '.json');
+  if (!s || s.expires < Date.now()) return null;
+  const a = await getAdmin(); if (!a) return null;
+  return { token, name: a.name };
+}
+async function verifyPassword(password, admin) { return safeEqual(await hashPassword(password, admin.salt), admin.hash); }
+
+async function handle(req) {
+  const u = new URL(req.url), p = u.pathname, m = req.method;
+  if (m === 'OPTIONS') return preflight();
+  if (m === 'GET' && p === '/api/health') {
+    const entries = await allEntries(), admin = await getAdmin();
+    return json({ ok: true, service: 'campus-gate-edgeone-blob', time: new Date().toISOString(), entryCount: entries.length, initialized: !!admin });
+  }
+  if (m === 'GET' && p === '/api/admin/status') {
+    const settings = await getSettings(), a = await getAdmin(), entries = await allEntries();
+    return json({ initialized: !!a, adminName: a ? a.name : null, allowAll: settings.allowAll, aerialEnabled: settings.aerialEnabled, entryCount: entries.length });
+  }
+  if (m === 'POST' && p === '/api/login') {
+    const b = await bodyJson(req);
+    const name = cleanField(b.name, 24), className = cleanField(b.className === undefined ? b.class : b.className, 24);
+    if (!name || !className) return json({ error: '请填写姓名和班级' }, 400);
+    const ekey = normField(name) + '\u0000' + normField(className), now = new Date().toISOString(), ip = req.headers.get('CF-Connecting-IP') || req.headers.get('X-Forwarded-For') || '';
+    const identityKey = 'identities/' + await shaHex(ekey) + '.json';
+    let id = await getJson(identityKey), e = null;
+    if (id) e = await getJson('entries/' + id + '.json');
+    if (!e) {
+      id = randomHex(10);
+      e = { id, name, className, allowed: true, token: randomHex(24), createdAt: now, lastSeenAt: now, lastIp: ip };
+      await setJson('entries/' + id + '.json', e);
+      await setJson('tokens/' + e.token + '.json', id);
+      await setJson(identityKey, id);
+    } else {
+      e.name = name; e.className = className; e.lastSeenAt = now; e.lastIp = ip;
+      await setJson('entries/' + e.id + '.json', e);
+    }
+    const settings = await getSettings();
+    return json(Object.assign({ token: e.token, id: e.id, name: e.name, className: e.className }, accessFor(settings, e)));
+  }
+  if (m === 'GET' && p === '/api/access') {
+    const token = u.searchParams.get('token') || '';
+    const id = token ? await getJson('tokens/' + token + '.json') : null;
+    const e = id ? await getJson('entries/' + id + '.json') : null;
+    if (!e) return json({ error: '登记已失效，请重新填写姓名和班级' }, 401);
+    if (Date.now() - (Date.parse(e.lastSeenAt) || 0) > 300000) {
+      e.lastSeenAt = new Date().toISOString();
+      e.lastIp = req.headers.get('CF-Connecting-IP') || req.headers.get('X-Forwarded-For') || '';
+      await setJson('entries/' + e.id + '.json', e);
+    }
+    const settings = await getSettings();
+    return json(Object.assign({ id: e.id, name: e.name, className: e.className }, accessFor(settings, e)));
+  }
+  if (m === 'POST' && p === '/api/admin/setup') {
+    if (await getAdmin()) return json({ error: '管理员已经创建，请直接登录' }, 409);
+    const b = await bodyJson(req), name = cleanField(b.name, 24) || '管理员', password = typeof b.password === 'string' ? b.password : '';
+    if (password.length < 6) return json({ error: '管理员密码至少 6 位' }, 400);
+    if (password.length > 200) return json({ error: '管理员密码过长' }, 400);
+    const salt = randomHex(16), hash = await hashPassword(password, salt);
+    await setJson('admin.json', { name, salt, hash, createdAt: new Date().toISOString() });
+    const token = await createSession();
+    return json(Object.assign({ token, admin: { name } }, await publicState()));
+  }
+  if (m === 'POST' && p === '/api/admin/login') {
+    const b = await bodyJson(req), a = await getAdmin();
+    if (!a) return json({ error: '尚未创建管理员，请先完成首次设置', needSetup: true }, 409);
+    if (!await verifyPassword(String(b.password || ''), a)) return json({ error: '管理员密码不正确' }, 401);
+    const token = await createSession();
+    return json(Object.assign({ token, admin: { name: a.name } }, await publicState()));
+  }
+  if (p.startsWith('/api/admin/')) {
+    const a = await requireAdmin(req);
+    if (!a) return json({ error: '管理员登录已失效，请重新登录' }, 401);
+    if (m === 'GET' && p === '/api/admin/state') return json(await publicState());
+    if (m === 'POST' && p === '/api/admin/global') {
+      const b = await bodyJson(req); if (typeof b.allowAll !== 'boolean') return json({ error: 'allowAll 必须是布尔值' }, 400);
+      const s = await getSettings(); s.allowAll = b.allowAll; await saveSettings(s);
+      return json(await publicState());
+    }
+    if (m === 'POST' && p === '/api/admin/aerial') {
+      const b = await bodyJson(req); if (typeof b.aerialEnabled !== 'boolean') return json({ error: 'aerialEnabled 必须是布尔值' }, 400);
+      const s = await getSettings(); s.aerialEnabled = b.aerialEnabled; await saveSettings(s);
+      return json(await publicState());
+    }
+    if (m === 'POST' && p === '/api/admin/entry') {
+      const b = await bodyJson(req); if (typeof b.allowed !== 'boolean') return json({ error: 'allowed 必须是布尔值' }, 400);
+      const e = await getJson('entries/' + String(b.id || '') + '.json');
+      if (!e) return json({ error: '找不到该登记记录' }, 404);
+      e.allowed = b.allowed; await setJson('entries/' + e.id + '.json', e);
+      return json(await publicState());
+    }
+    if (m === 'POST' && p === '/api/admin/bulk') {
+      const b = await bodyJson(req); if (typeof b.allowed !== 'boolean') return json({ error: 'allowed 必须是布尔值' }, 400);
+      const es = await allEntries();
+      for (const e of es) { e.allowed = b.allowed; await setJson('entries/' + e.id + '.json', e); }
+      return json(await publicState());
+    }
+    if (m === 'POST' && p === '/api/admin/clear') {
+      await clearPrefix('entries/'); await clearPrefix('tokens/'); await clearPrefix('identities/');
+      return json(await publicState());
+    }
+    if (m === 'POST' && p === '/api/admin/password') {
+      const b = await bodyJson(req), adm = await getAdmin();
+      if (!adm || !await verifyPassword(String(b.current || ''), adm)) return json({ error: '当前密码不正确' }, 403);
+      const next = typeof b.next === 'string' ? b.next : '';
+      if (next.length < 6 || next.length > 200) return json({ error: '新密码长度需为 6~200 位' }, 400);
+      const salt = randomHex(16), hash = await hashPassword(next, salt);
+      adm.salt = salt; adm.hash = hash; await setJson('admin.json', adm);
+      await clearPrefix('sessions/');
+      return json({ ok: true, message: '密码已修改，请重新登录' });
+    }
+    if (m === 'POST' && p === '/api/admin/logout') {
+      await del('sessions/' + a.token + '.json');
+      return json({ ok: true });
+    }
+  }
+  if (p.startsWith('/api/')) return json({ error: '接口不存在' }, 404);
+  return new Response('Not found', { status: 404, headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
+}
+export async function onRequest(context) {
+  try { return await handle(context.request); }
+  catch (e) {
+    console.error('[campus-gate-edgeone]', e && (e.stack || e));
+    const status = (e && e.status) || 500;
+    return json({ error: status === 500 ? '服务器内部错误' : String(e.message || '请求失败') }, status);
+  }
+}
