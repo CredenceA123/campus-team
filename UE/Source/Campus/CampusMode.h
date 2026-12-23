@@ -49,6 +49,9 @@ public:
  TArray<UStaticMeshComponent*> Dust;
  float DustTime=-5;
  FVector DustPoint,DustNormal;
+ UPROPERTY() TArray<TObjectPtr<UStaticMesh>> Rocks;
+ UPROPERTY() TObjectPtr<UMaterialInterface> Smoke;
+ class UPointLightComponent* Glow=nullptr;
  bool Cannon=true;
  float FireTime=-10;
  TArray<UStaticMeshComponent*> Barrel;

@@ -53,6 +53,7 @@ UStaticMeshComponent* ACampusMode::SpawnBox(FVector Centre,FVector Size,FColor T
   Box=Batch;
  }
  Box->SetMobility(Movable?EComponentMobility::Movable:EComponentMobility::Static);
+ if(Glass&&Movable)Box->bDisallowNanite=true;
  Box->SetStaticMesh(Cube);
  Box->SetMaterial(0,Mat);
  Box->SetCollisionProfileName(Movable?TEXT("BlockAllDynamic"):TEXT("BlockAll"));
@@ -113,9 +114,14 @@ void ACampusMode::BeginPlay(){
  Cube=LoadObject<UStaticMesh>(nullptr,TEXT("/Engine/BasicShapes/Cube.Cube"));
  Surface=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/M_Campus.M_Campus"));
  Glazing=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/M_Glass.M_Glass"));
+ Smoke=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/M_Dust.M_Dust"));
+ for(int i=0;i<6;i++){
+  auto* Rock=LoadObject<UStaticMesh>(nullptr,*FString::Printf(TEXT("/Game/Rubble/Chunk%d.Chunk%d"),i,i));
+  Rocks.Add(Rock?Rock:Cube.Get());
+ }
  FString Json;
  TSharedPtr<FJsonObject> Doc;
- if(!Cube||!Surface||!Glazing||!FFileHelper::LoadFileToString(Json,*(FPaths::ProjectContentDir()/TEXT("Data/Jiezi.json"))) ||
+ if(!Smoke||!Cube||!Surface||!Glazing||!FFileHelper::LoadFileToString(Json,*(FPaths::ProjectContentDir()/TEXT("Data/Jiezi.json"))) ||
     !FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Json),Doc)||!Doc||Doc->GetIntegerField(TEXT("schema"))!=1){
   UE_LOG(LogTemp,Error,TEXT("JIEZI missing assets or invalid component manifest"));
   FPlatformMisc::RequestExitWithStatus(false,2);
@@ -234,6 +240,7 @@ void ACampusMode::Switch(bool Active){
  Sandbox=Active;
  for(auto* Tube:Barrel)Tube->SetVisibility(false);
  if(Flash)Flash->SetIntensity(0);
+ if(Glow)Glow->SetIntensity(0);
  for(auto* Puff:Dust)Puff->SetVisibility(false);
  DustTime=-5;
  for(auto& B:Blocks)if(B.Gone){
@@ -289,6 +296,7 @@ void ACampusMode::BreakPart(UStaticMeshComponent* Part,FVector Point,FVector Dir
   const FVector Cell(D.X,D.Y/NY,D.Z/NZ);
   const FVector C=Part->GetComponentLocation()+R.RotateVector({0,Cell.Y*(I+.5-NY*.5),Cell.Z*(J+.5-NZ*.5)});
   auto* Chip=SpawnBox(C,Cell*.93,Glass?FColor(117,192,216):FColor(167,155,140),Glass?"glass":"stone",Part->GetComponentRotation().Yaw,true);
+  Chip->SetStaticMesh(Rocks[Glass?Rand.RandRange(4,5):Rand.RandRange(0,3)]);
   Chip->SetCollisionResponseToChannel(ECC_Pawn,ECR_Ignore);
   Chip->SetSimulatePhysics(true);
   Chip->SetMassOverrideInKg(NAME_None,Glass?.5f:4.f);
@@ -419,6 +427,7 @@ void ACampusMode::Verify(){
   return Ok;
  };
  if(Stage==0&&Age>.3f){
+  for(auto Mesh:Rocks)if(!Check(Mesh!=Cube,TEXT("fragment mesh")))return;
   if(!Check(Probe&&Targets.Num()==115&&Furniture.Num()==9,TEXT("components")))return;
   Switch(true);
   BreakPart(Probe,Probe->GetComponentLocation(),FVector::ForwardVector);
@@ -496,14 +505,14 @@ void ACampusMode::Blast(FVector Point,FVector Normal){
  FRandomStream R(1771+HitCount++);
  DustTime=Age;DustPoint=Point;DustNormal=Normal;
  if(Dust.IsEmpty()){
-  auto* Ball=LoadObject<UStaticMesh>(nullptr,TEXT("/Engine/BasicShapes/Sphere.Sphere"));
-  for(int i=0;i<18;i++){
+  auto* Ball=LoadObject<UStaticMesh>(nullptr,TEXT("/Engine/BasicShapes/Plane.Plane"));
+  for(int i=0;i<32;i++){
    auto* Puff=SpawnBox(Point,{1,1,1},FColor(181,169,155),"glass",0,true);
    Puff->SetCollisionEnabled(ECollisionEnabled::NoCollision);
    Puff->SetStaticMesh(Ball);
-   auto* M=Puff->CreateDynamicMaterialInstance(0);
-   M->SetScalarParameterValue("Rough",1.f);
-   M->SetScalarParameterValue("Metal",0.f);
+   auto* M=UMaterialInstanceDynamic::Create(Smoke,Campus);
+   Puff->SetMaterial(0,M);
+   M->SetVectorParameterValue("Tint",FLinearColor(.17f,.15f,.13f));
    Dust.Add(Puff);
   }
  }
@@ -521,15 +530,22 @@ void ACampusMode::Blast(FVector Point,FVector Normal){
   B.Batch->UpdateInstanceTransform(B.Index,Hidden,true,true,true);
   const FVector Size=B.Pose.GetScale3D()*100.;
   if(Size.GetMax()<12)continue;
-  for(int i=0;i<3&&Budget>0;i++,Budget--){
+  for(int i=0;i<2&&Budget>0;i++,Budget--){
    const FVector V=(P-Point).GetSafeNormal()+Normal*.8+R.VRand()*.7;
    FVector D=Size*FVector(R.FRandRange(.14,.49),R.FRandRange(.17,.56),R.FRandRange(.13,.49));
    D=D.ComponentMax(FVector(3));
-   auto* Bit=SpawnBox(P+V*45,D,B.Color,B.Kind=="stone"?"paint":B.Kind,R.FRandRange(-180,180),true);
+   const bool Slab=i==0&&Size.GetMin()>10;
+   if(Slab)D=Size*.85;
+   else if(i==1)D*=.42;
+   const bool Masonry=B.Kind=="stone";
+   const uint8 Grey=R.RandRange(83,154);
+   auto* Bit=SpawnBox(P+V*(Slab?18:65),D,Masonry?FColor(Grey,Grey-4,Grey-10):B.Color,Masonry?"paint":B.Kind,Slab?B.Pose.Rotator().Yaw:R.FRandRange(-180,180),true);
+   if(B.Kind!="metal")Bit->SetStaticMesh(Rocks[Masonry?R.RandRange(0,3):R.RandRange(4,5)]);
+   Bit->SetCastShadow(Masonry);
    Bit->SetCollisionResponseToChannel(ECC_Pawn,ECR_Ignore);
    Bit->SetSimulatePhysics(true);
-   Bit->SetPhysicsLinearVelocity(V*R.FRandRange(260,570)+FVector(0,0,180));
-   Bit->SetPhysicsAngularVelocityInDegrees(R.VRand()*410);
+   Bit->SetPhysicsLinearVelocity(V*(Slab?115:R.FRandRange(280,720))+FVector(0,0,Slab?32:175));
+   Bit->SetPhysicsAngularVelocityInDegrees(R.VRand()*(Slab?95:520));
    Loose.Add(Bit);Speeds.Add(FVector::ZeroVector);Spins.Add(FVector::ZeroVector);
   }
  }
@@ -538,13 +554,27 @@ void ACampusMode::Blast(FVector Point,FVector Normal){
 
 void ACampusMode::Equip(FVector Eye,FRotator Look){
  const float T=Age-DustTime;
- if(T<2.5f)for(int i=0;i<Dust.Num();i++){
+ if(!Glow){
+  Glow=NewObject<UPointLightComponent>(Campus);
+  Glow->SetMobility(EComponentMobility::Movable);
+  Glow->SetAttenuationRadius(850);
+  Glow->SetLightColor(FLinearColor(1,.32f,.065f));
+  Glow->SetCastShadows(false);Glow->RegisterComponent();
+ }
+ Glow->SetWorldLocation(DustPoint+DustNormal*120);
+ Glow->SetIntensity(180000.f*FMath::Square(FMath::Max(0.f,1.f-4.f*T)));
+ if(T<3.f)for(int i=0;i<Dust.Num();i++){
   const FVector V(FMath::Sin(i*7.),FMath::Cos(i*3.),FMath::Sin(i*4.));
   auto* Puff=Dust[i];
-  Puff->SetVisibility(T<2);
-  Puff->SetWorldLocation(DustPoint+(V+DustNormal*.6)*(75+150*T)+FVector(0,0,65*T));
-  Puff->SetWorldScale3D(FVector((.75+T*1.5)*(1+i%4*.15)));
-  CastChecked<UMaterialInstanceDynamic>(Puff->GetMaterial(0))->SetScalarParameterValue("Alpha",FMath::Max(0.f,.16f-.08f*T));
+  Puff->SetVisibility(T<2.7f);
+  const float Drift=1.f-FMath::Exp(-2.2f*T);
+  Puff->SetWorldLocation(DustPoint+(V+DustNormal*.7)*(55+225*Drift)+FVector(0,28*T,(i%3?60:-115)*T));
+  Puff->SetWorldRotation(FRotationMatrix::MakeFromZ(Eye-Puff->GetComponentLocation()).Rotator());
+  Puff->SetWorldScale3D(FVector((1.15+Drift*2.5+T*.6)*(1+i%4*.19)));
+  auto* M=CastChecked<UMaterialInstanceDynamic>(Puff->GetMaterial(0));
+  M->SetScalarParameterValue("Alpha",.63f*FMath::Square(FMath::Max(0.f,1.f-T/2.7f)));
+  float Grey=.055f+.035f*(i%6)+.03f*T;
+  M->SetVectorParameterValue("Tint",FLinearColor(Grey,Grey*.92f,Grey*.8f)+FLinearColor(2,.6f,.08f)*FMath::Max(0.f,1.f-T*4));
  }
  if(!Flash){
   Flash=NewObject<UPointLightComponent>(Campus);
