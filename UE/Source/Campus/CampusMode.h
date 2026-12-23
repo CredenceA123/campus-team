@@ -45,6 +45,17 @@ public:
  TArray<FBlock> Blocks;
  void Blast(FVector Point,FVector Normal);
  void Trim();
+ UPROPERTY() TArray<TObjectPtr<UStaticMesh>> Slabs;
+ UPROPERTY() TObjectPtr<UMaterialInterface> Concrete;
+ struct FDrop {int Index; float Delay; int Generation; FVector Push;};
+ TArray<FDrop> Queue;
+ TMap<UStaticMeshComponent*,int> Falling;
+ int Dropped=0,Chains=0;
+ float MaxTilt=0;
+ bool IsPlate(const FBlock& B) const;
+ void Schedule(int Index,float Delay,int Generation,FVector Push);
+ void AdvanceFracture(float Dt);
+ void Detach(const FDrop& Drop);
  void Equip(FVector Eye,FRotator Look);
  TArray<UStaticMeshComponent*> Dust;
  float DustTime=-5;

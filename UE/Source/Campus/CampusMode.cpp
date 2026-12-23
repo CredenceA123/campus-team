@@ -53,7 +53,7 @@ UStaticMeshComponent* ACampusMode::SpawnBox(FVector Centre,FVector Size,FColor T
   Box=Batch;
  }
  Box->SetMobility(Movable?EComponentMobility::Movable:EComponentMobility::Static);
- if(Glass&&Movable)Box->bDisallowNanite=true;
+ if(Movable)Box->bDisallowNanite=true;
  Box->SetStaticMesh(Cube);
  Box->SetMaterial(0,Mat);
  Box->SetCollisionProfileName(Movable?TEXT("BlockAllDynamic"):TEXT("BlockAll"));
@@ -69,7 +69,8 @@ void ACampusMode::AddPart(FName Id,FName Kind,FVector Centre,FVector Dim,FColor 
   // Panelize in local space so that rotated window bands keep their original alignment.
   const FQuat Orient=FRotator(0,Yaw,0).Quaternion();
   auto Panel=[&](FVector Offset,FVector Size){
-   const int NX=FMath::CeilToInt(Size.X/155.),NY=FMath::CeilToInt(Size.Y/155.),NZ=FMath::CeilToInt(Size.Z/140.);
+   const double Span=(Kind=="stone"&&Size.Z>=14&&Size.Z<=36&&Size.X>240&&Size.Y>240)?410.:155.;
+   const int NX=FMath::CeilToInt(Size.X/Span),NY=FMath::CeilToInt(Size.Y/Span),NZ=FMath::CeilToInt(Size.Z/140.);
    const FVector Step(Size.X/NX,Size.Y/NY,Size.Z/NZ);
    for(int i=0;i<NX;i++)for(int j=0;j<NY;j++)for(int k=0;k<NZ;k++){
     const FVector Local=Offset-Size*.5+Step*FVector(i+.5,j+.5,k+.5);
@@ -114,6 +115,11 @@ void ACampusMode::BeginPlay(){
  Cube=LoadObject<UStaticMesh>(nullptr,TEXT("/Engine/BasicShapes/Cube.Cube"));
  Surface=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/M_Campus.M_Campus"));
  Glazing=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/M_Glass.M_Glass"));
+ Concrete=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/M_Fracture.M_Fracture"));
+ for(int i=0;i<3;i++){
+  auto* Mesh=LoadObject<UStaticMesh>(nullptr,*FString::Printf(TEXT("/Game/Rubble/Slab%d.Slab%d"),i,i));
+  Slabs.Add(Mesh?Mesh:Cube.Get());
+ }
  Smoke=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/M_Dust.M_Dust"));
  for(int i=0;i<6;i++){
   auto* Rock=LoadObject<UStaticMesh>(nullptr,*FString::Printf(TEXT("/Game/Rubble/Chunk%d.Chunk%d"),i,i));
@@ -121,7 +127,7 @@ void ACampusMode::BeginPlay(){
  }
  FString Json;
  TSharedPtr<FJsonObject> Doc;
- if(!Smoke||!Cube||!Surface||!Glazing||!FFileHelper::LoadFileToString(Json,*(FPaths::ProjectContentDir()/TEXT("Data/Jiezi.json"))) ||
+ if(!Concrete||!Smoke||!Cube||!Surface||!Glazing||!FFileHelper::LoadFileToString(Json,*(FPaths::ProjectContentDir()/TEXT("Data/Jiezi.json"))) ||
     !FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Json),Doc)||!Doc||Doc->GetIntegerField(TEXT("schema"))!=1){
   UE_LOG(LogTemp,Error,TEXT("JIEZI missing assets or invalid component manifest"));
   FPlatformMisc::RequestExitWithStatus(false,2);
@@ -278,6 +284,7 @@ void ACampusMode::ResetScene(){
  const bool Active=Sandbox;
  Switch(false);
  for(auto* Box:Loose)if(!Furniture.Contains(Box))Box->DestroyComponent();
+ Queue.Reset();Falling.Reset();Dropped=Chains=0;MaxTilt=0;
  Loose.Reset();Broken.Reset();Speeds.Reset();Spins.Reset();InitialPoses.Reset();
  for(auto& B:Blocks)B.Gone=false;
  HitCount=0;
@@ -297,6 +304,7 @@ void ACampusMode::BreakPart(UStaticMeshComponent* Part,FVector Point,FVector Dir
   const FVector C=Part->GetComponentLocation()+R.RotateVector({0,Cell.Y*(I+.5-NY*.5),Cell.Z*(J+.5-NZ*.5)});
   auto* Chip=SpawnBox(C,Cell*.93,Glass?FColor(117,192,216):FColor(167,155,140),Glass?"glass":"stone",Part->GetComponentRotation().Yaw,true);
   Chip->SetStaticMesh(Rocks[Glass?Rand.RandRange(4,5):Rand.RandRange(0,3)]);
+  if(!Glass)Chip->SetMaterial(0,Concrete);
   Chip->SetCollisionResponseToChannel(ECC_Pawn,ECR_Ignore);
   Chip->SetSimulatePhysics(true);
   Chip->SetMassOverrideInKg(NAME_None,Glass?.5f:4.f);
@@ -310,7 +318,10 @@ void ACampusMode::BreakPart(UStaticMeshComponent* Part,FVector Point,FVector Dir
 void ACampusMode::Trim(){
  const int Limit=Quality==0?72:Quality==1?180:360;
  while(Loose.Num()>Limit+Furniture.Num()){
-  const int I=Furniture.Num();
+  int I=Furniture.Num();
+  while(I<Loose.Num()&&Loose[I]->ComponentHasTag("slab"))++I;
+  if(I==Loose.Num())I=Furniture.Num();
+  Falling.Remove(Loose[I]);
   if(Hand->GetGrabbedComponent()==Loose[I])Hand->ReleaseComponent();
   InitialPoses.Remove(Loose[I]);
   Loose[I]->DestroyComponent();Loose.RemoveAt(I);Speeds.RemoveAt(I);Spins.RemoveAt(I);
@@ -399,6 +410,7 @@ void ACampusMode::Tick(float Dt){
    if(PC->WasInputKeyJustPressed(EKeys::LeftMouseButton))Launch(Dir);
   }else if(Strike&&PC->WasInputKeyJustPressed(EKeys::LeftMouseButton))BreakPart(Box,Hit.ImpactPoint,Dir);
   }
+  AdvanceFracture(Dt);
   CheckImpact();
  }
  if(Test||Shot)Verify();
@@ -411,11 +423,14 @@ void ACampusMode::Verify(){
   if(Age>5.65&&Stage==0&&HitCount==0){
    Blast({-1146,-100,960},{-1,0,0});FireTime=Age;
   }
-  if(Age>6&&Stage==0){
+  if(Age>6.63&&Stage==0){
    FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/TEXT("Jiezi.png"),true,false);
    Stage=1;
   }else if(Age>8&&Stage==1&&!FScreenshotRequest::IsScreenshotRequested()){
-   FPlatformMisc::RequestExit(false);Stage=2;
+   FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/TEXT("Settled.png"),true,false);
+   Stage=2;
+  }else if(Age>9&&Stage==2&&!FScreenshotRequest::IsScreenshotRequested()){
+   FPlatformMisc::RequestExit(false);Stage=3;
   }
   return;
  }
@@ -454,7 +469,13 @@ void ACampusMode::Verify(){
   Blast({-694,-3100,950},{-1,0,0});
   int Crater=0;for(const auto& B:Blocks)if(B.Gone)++Crater;
   if(!Check(Crater>3&&Loose.Num()>9,TEXT("cannon")))return;
-  Switch(false);Switch(true);ResetScene();
+  Switch(false);Switch(true);
+  Stage=4;ShotTime=Age;
+ }else if(Stage==4&&Age-ShotTime>3.8){
+  UE_LOG(LogTemp,Display,TEXT("SLAB TEST dropped=%d chained=%d tilt=%.2f"),Dropped,Chains,MaxTilt);
+  if(!Check(Dropped>1&&MaxTilt>.12f&&Chains>0,TEXT("cascade")))return;
+  int Crater=0;for(const auto& B:Blocks)if(B.Gone)++Crater;
+  ResetScene();
   if(!Check(!Blocks.ContainsByPredicate([](const FBlock& B){return B.Gone;}),TEXT("restore")))return;
   UE_LOG(LogTemp,Display,TEXT("JIEZI PANELS %d crater %d"),Blocks.Num(),Crater);
   UE_LOG(LogTemp,Display,TEXT("JIEZI PASS fracture motion walk resume reset throw"));
@@ -523,7 +544,12 @@ void ACampusMode::Blast(FVector Point,FVector Normal){
  for(auto& B:Blocks){
   if(B.Gone)continue;
   const FVector P=B.Pose.GetLocation();
-  if(FVector::DistSquared(P,Point)>FMath::Square(325.+R.FRandRange(-38,38)))continue;
+  const double Dist=FVector::Dist(P,Point);
+  if(IsPlate(B)){
+   if(Dist<525)Schedule(int(&B-Blocks.GetData()),.08f+float(Dist)*.00065f,0,Normal);
+   continue;
+  }
+  if(Dist>325.+R.FRandRange(-38,38))continue;
   B.Gone=true;
   auto Hidden=B.Pose;
   Hidden.SetLocation({0,0,-100000});
@@ -541,6 +567,7 @@ void ACampusMode::Blast(FVector Point,FVector Normal){
    const uint8 Grey=R.RandRange(83,154);
    auto* Bit=SpawnBox(P+V*(Slab?18:65),D,Masonry?FColor(Grey,Grey-4,Grey-10):B.Color,Masonry?"paint":B.Kind,Slab?B.Pose.Rotator().Yaw:R.FRandRange(-180,180),true);
    if(B.Kind!="metal")Bit->SetStaticMesh(Rocks[Masonry?R.RandRange(0,3):R.RandRange(4,5)]);
+   if(Masonry)Bit->SetMaterial(0,Concrete);
    Bit->SetCastShadow(Masonry);
    Bit->SetCollisionResponseToChannel(ECC_Pawn,ECR_Ignore);
    Bit->SetSimulatePhysics(true);
@@ -603,4 +630,103 @@ void ACampusMode::Equip(FVector Eye,FRotator Look){
  }
  Flash->SetWorldLocation(Eye+Q.RotateVector({X+9,21,-18}));
  Flash->SetIntensity(Cannon?Kick*Kick*18000:0);
+}
+
+bool ACampusMode::IsPlate(const FBlock& B) const{
+ const auto D=B.Pose.GetScale3D();
+ return B.Kind=="stone"&&D.X>1.55&&D.Y>1.55&&D.Z<=.36&&D.Z>=.14;
+}
+
+void ACampusMode::Schedule(int Index,float Delay,int Generation,FVector Push){
+ if(Generation>4||Queue.Num()>=48||Blocks[Index].Gone)return;
+ for(auto& Job:Queue)if(Job.Index==Index){
+  Job.Delay=FMath::Min(Job.Delay,Delay);return;
+ }
+ Queue.Add(FDrop{Index,Delay,Generation,Push});
+}
+
+void ACampusMode::Detach(const FDrop& Drop){
+ auto& B=Blocks[Drop.Index];
+ if(B.Gone)return;
+ B.Gone=true;
+ auto Hidden=B.Pose;Hidden.SetLocation({0,0,-100000});
+ B.Batch->UpdateInstanceTransform(B.Index,Hidden,true,true,true);
+ const FVector P=B.Pose.GetLocation();
+ const auto D=B.Pose.GetScale3D()*100.;
+ const FVector Out=Drop.Push.GetSafeNormal2D();
+ FRandomStream R(231+Drop.Index);
+ auto* Plate=SpawnBox(P,D*FVector(.95,.95,1),FColor(126,119,108),"paint",B.Pose.Rotator().Yaw,true);
+ Plate->SetStaticMesh(Slabs[Drop.Index%3]);
+ Plate->SetMaterial(0,Concrete);
+ Plate->ComponentTags.Add("slab");
+ Plate->SetCollisionResponseToChannel(ECC_Pawn,ECR_Ignore);
+ Plate->SetSimulatePhysics(true);
+ Plate->SetMassOverrideInKg(NAME_None,185.f);
+ Plate->SetPhysicsLinearVelocity(Out*(Drop.Generation?66.:185.)+FVector(0,0,-68));
+ Plate->SetPhysicsAngularVelocityInDegrees(FVector(R.FRandRange(-50,50),R.FRandRange(76,127),R.FRandRange(-18,18)));
+ Loose.Add(Plate);Speeds.Add(FVector::ZeroVector);Spins.Add(FVector::ZeroVector);
+ Falling.Add(Plate,Drop.Generation);
+ ++Dropped;
+ // Give the neighbouring cladding its own short shedding phase.
+ for(auto* Pane:Targets){
+  if(!Pane->IsVisible()||!Pane->ComponentHasTag("glass"))continue;
+  const auto Q=Pane->GetComponentLocation();
+  if(FMath::Abs(Q.Z-P.Z)<225&&FVector::Dist2D(P,Q)<D.X*.5+135)
+   BreakPart(Pane,Q,Out);
+ }
+ int Chips=0;
+ for(auto& Face:Blocks){
+  if(Face.Gone||IsPlate(Face))continue;
+  const auto Q=Face.Pose.GetLocation();
+  if(FMath::Abs(Q.Z-P.Z)>170||FVector::Dist2D(P,Q)>D.X*.5+94)continue;
+  Face.Gone=true;
+  Hidden=Face.Pose;Hidden.SetLocation({0,0,-100000});
+  Face.Batch->UpdateInstanceTransform(Face.Index,Hidden,true,true,true);
+  if(++Chips>6)continue;
+  auto* Chip=SpawnBox(Q,FVector(R.FRandRange(9,35),R.FRandRange(12,49),R.FRandRange(5,23)),Face.Color,"paint",0,true);
+  Chip->SetStaticMesh(Rocks[R.RandRange(0,3)]);
+  Chip->SetMaterial(0,Concrete);
+  Chip->SetCollisionResponseToChannel(ECC_Pawn,ECR_Ignore);
+  Chip->SetSimulatePhysics(true);
+  Chip->SetPhysicsLinearVelocity(Out*170+R.VRand()*120);
+  Chip->SetPhysicsAngularVelocityInDegrees(R.VRand()*320);
+  Loose.Add(Chip);Speeds.Add(FVector::ZeroVector);Spins.Add(FVector::ZeroVector);
+ }
+ Trim();
+}
+
+void ACampusMode::AdvanceFracture(float Dt){
+ for(auto& Job:Queue)Job.Delay-=Dt;
+ for(int i=Queue.Num()-1;i>=0;i--)if(Queue[i].Delay<=0){
+  const FDrop Drop=Queue[i];Queue.RemoveAtSwap(i);
+  Detach(Drop);
+ }
+ for(auto It=Falling.CreateIterator();It;++It){
+  auto* Plate=It.Key();
+  const auto V=Plate->GetPhysicsLinearVelocity();
+  MaxTilt=FMath::Max(MaxTilt,float(1.-FMath::Abs(Plate->GetUpVector().Z)));
+  if(!Plate->IsAnyRigidBodyAwake()||It.Value()>=4){It.RemoveCurrent();continue;}
+  if(V.Z> -100)continue;
+  const FVector P=Plate->GetComponentLocation();
+  const auto Half=Plate->Bounds.BoxExtent;
+  const double Bottom=P.Z-Half.Z;
+  // Only propagate to the nearest panel inside the falling plate's swept underside.
+  int Next=INDEX_NONE;
+  double Best=Half.GetMax();
+  for(int i=0;i<Blocks.Num();i++){
+   const auto& B=Blocks[i];if(B.Gone||!IsPlate(B))continue;
+   const auto Q=B.Pose.GetLocation();
+   const double Gap=Bottom-Q.Z;
+   if(Gap< -38||Gap>35-V.Z*FMath::Min(Dt,.05f))continue;
+   const double Distance=FVector::Dist2D(P,Q);
+   if(Distance<Best){Best=Distance;Next=i;}
+  }
+  if(Next!=INDEX_NONE){
+   Schedule(Next,.035f,It.Value()+1,V.GetSafeNormal2D());
+   ++Chains;
+   DustPoint=Blocks[Next].Pose.GetLocation();DustNormal=FVector::UpVector;
+   DustTime=Age-.41f;
+   It.RemoveCurrent();
+  }
+ }
 }
