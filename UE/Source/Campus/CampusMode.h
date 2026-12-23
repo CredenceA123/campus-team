@@ -73,6 +73,17 @@ public:
  UPROPERTY() TObjectPtr<UMaterialInterface> Smoke;
  class UPointLightComponent* Glow=nullptr;
  bool Cannon=true;
+ struct FPulse {
+  FVector From,To,Last;
+  float Launched,Duration,Lift;
+  TArray<UStaticMeshComponent*> Trail;
+ };
+ TArray<FPulse> Pulses;
+ void Fire(FVector Eye,FVector Goal);
+ void Fly(FVector Eye);
+ int32 Variation=0;
+ FRandomStream Shapes;
+ void Vary(UStaticMeshComponent* Chip);
  float FireTime=-10;
  TArray<UStaticMeshComponent*> Barrel;
  class UPointLightComponent* Flash=nullptr;

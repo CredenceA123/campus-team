@@ -129,6 +129,8 @@ void ACampusMode::BeginPlay(){
   auto* Mesh=LoadObject<UStaticMesh>(nullptr,*FString::Printf(TEXT("/Game/Rubble/Slab%d.Slab%d"),i,i));
   Slabs.Add(Mesh?Mesh:Cube.Get());
  }
+ Variation=(Test||Shot)?0:FMath::Rand();
+ Shapes.Initialize(Variation^9127);
  Smoke=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/M_Dust.M_Dust"));
  for(int i=0;i<6;i++){
   auto* Rock=LoadObject<UStaticMesh>(nullptr,*FString::Printf(TEXT("/Game/Rubble/Chunk%d.Chunk%d"),i,i));
@@ -252,6 +254,8 @@ void ACampusMode::Switch(bool Active){
   if(Active && HitCount==0 && Loose.IsEmpty())LastPlay=LastWalk;
   Pawn->SetActorLocation(Active?LastPlay:LastWalk,false,nullptr,ETeleportType::TeleportPhysics);
  }
+ for(auto& Pulse:Pulses)for(auto* Sprite:Pulse.Trail)Sprite->DestroyComponent();
+ Pulses.Reset();
  Sandbox=Active;
  for(auto& Mark:Scars)Mark.Value->SetVisibility(Active);
  for(auto* Tube:Barrel)Tube->SetVisibility(false);
@@ -300,6 +304,7 @@ void ACampusMode::ResetScene(){
  Loose.Reset();Broken.Reset();Speeds.Reset();Spins.Reset();InitialPoses.Reset();
  for(auto& B:Blocks)B.Gone=false;
  HitCount=0;
+ if(!Test&&!Shot){Variation=FMath::Rand();Shapes.Initialize(Variation^9127);}
  Switch(Active);
 }
 
@@ -309,7 +314,7 @@ void ACampusMode::BreakPart(UStaticMeshComponent* Part,FVector Point,FVector Dir
  const auto D=Part->GetComponentScale()*100.;
  const auto R=Part->GetComponentQuat();
  const int NY=Glass?5:3, NZ=Glass?3:2;
- FRandomStream Rand(731+HitCount++);
+ FRandomStream Rand(Variation^(731+HitCount++));
  Broken.Add(Part);Reveal(Part,false);
  for(int I=0;I<NY;I++)for(int J=0;J<NZ;J++){
   const FVector Cell(D.X,D.Y/NY,D.Z/NZ);
@@ -318,6 +323,7 @@ void ACampusMode::BreakPart(UStaticMeshComponent* Part,FVector Point,FVector Dir
   Chip->SetStaticMesh(Rocks[Glass?Rand.RandRange(4,5):Rand.RandRange(0,3)]);
   if(!Glass){Chip->SetMaterial(0,Concrete);Chip->ComponentTags.Add("rubble");}
   Chip->SetCollisionResponseToChannel(ECC_Pawn,ECR_Ignore);
+  Vary(Chip);
   Chip->SetSimulatePhysics(true);
   Chip->SetMassOverrideInKg(NAME_None,Glass?.5f:4.f);
   Chip->SetPhysicsLinearVelocity(Direction*Rand.FRandRange(140,360)+(C-Point).GetSafeNormal()*115+Rand.VRand()*85);
@@ -396,13 +402,14 @@ void ACampusMode::Tick(float Dt){
   FVector Eye;FRotator Look;PC->GetPlayerViewPoint(Eye,Look);
   const auto Dir=Look.Vector();
   if(PC->WasInputKeyJustPressed(EKeys::C)){Cannon=!Cannon;Hand->ReleaseComponent();}
+  Fly(Eye);
   Equip(Eye,Look);
   if(Cannon){
    if(PC->IsInputKeyDown(EKeys::LeftMouseButton)&&Age-FireTime>.58f){
-    FireTime=Age;
     FHitResult Aim;
-    if(GetWorld()->LineTraceSingleByChannel(Aim,Eye,Eye+Dir*20000,ECC_Visibility,FCollisionQueryParams(NAME_None,false,Pawn)))
-     Blast(Aim.ImpactPoint,Aim.ImpactNormal);
+    const FVector End=Eye+Dir*20000;
+    const bool Found=GetWorld()->LineTraceSingleByChannel(Aim,Eye,End,ECC_Visibility,FCollisionQueryParams(NAME_None,false,Pawn));
+    Fire(Eye,Found?FVector(Aim.ImpactPoint):End);
    }
   }else{
   FHitResult Hit;
@@ -447,8 +454,14 @@ void ACampusMode::Verify(){
    FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/TEXT("Wall.png"),true,false);
    Stage=4;
   }
-  if(Age>5.65&&Stage==0&&HitCount==0){
-   Blast({-1146,-100,960},{-1,0,0});FireTime=Age;
+  if(Age>5.3&&Stage==0&&FireTime<0){
+   FVector Eye;FRotator Look;
+   GetWorld()->GetFirstPlayerController()->GetPlayerViewPoint(Eye,Look);
+   Fire(Eye,{-1146,-100,960});
+  }
+  if(Stage==0&&ShotTime==0&&!Pulses.IsEmpty()&&Age-FireTime>.17){
+   FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/TEXT("Flight.png"),true,false);
+   ShotTime=Age;
   }
   if(Age>6.63&&Stage==0){
    FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/TEXT("Jiezi.png"),true,false);
@@ -493,7 +506,10 @@ void ACampusMode::Verify(){
   if(!Check(HitCount>0,TEXT("throw")))return;
   Switch(false);ResetScene();
   Switch(true);
-  Blast({-694,-3100,950},{-1,0,0});
+  Fire({-2300,-3100,950},{-694,-3100,950});
+  if(!Check(HitCount==0&&Pulses.Num()==1,TEXT("flight pending")))return;
+  Stage=6;
+ }else if(Stage==6&&Pulses.IsEmpty()){
   int Crater=0;for(const auto& B:Blocks)if(B.Gone)++Crater;
   for(const auto& Mark:Scars)if(!Check(!Blocks[Mark.Key].Gone,TEXT("mark owner")))return;
   if(!Check(Scars.Num()>0,TEXT("fracture rim")))return;
@@ -566,7 +582,7 @@ void ACampusHUD::DrawHUD(){
 }
 
 void ACampusMode::Blast(FVector Point,FVector Normal){
- FRandomStream R(1771+HitCount++);
+ FRandomStream R(Variation^(1771+HitCount++));
  Refracture(Point,Normal);
  DustTime=Age;DustPoint=Point;DustNormal=Normal;
  if(Dust.IsEmpty()){
@@ -617,6 +633,7 @@ void ACampusMode::Blast(FVector Point,FVector Normal){
    if(Masonry){Bit->SetMaterial(0,Concrete);Bit->ComponentTags.Add("rubble");}
    Bit->SetCastShadow(Masonry);
    Bit->SetCollisionResponseToChannel(ECC_Pawn,ECR_Ignore);
+   Vary(Bit);
    Bit->SetSimulatePhysics(true);
    Bit->SetPhysicsLinearVelocity(V*(Slab?115:R.FRandRange(280,720))+FVector(0,0,Slab?32:175));
    Bit->SetPhysicsAngularVelocityInDegrees(R.VRand()*(Slab?95:520));
@@ -702,7 +719,7 @@ void ACampusMode::Detach(const FDrop& Drop){
  const FVector P=B.Pose.GetLocation();
  const auto D=B.Pose.GetScale3D()*100.;
  const FVector Out=Drop.Push.GetSafeNormal2D();
- FRandomStream R(231+Drop.Index);
+ FRandomStream R(Variation^(231+Drop.Index));
  auto* Plate=SpawnBox(P,D*FVector(.95,.95,1),FColor(126,119,108),"paint",B.Pose.Rotator().Yaw,true);
  Plate->SetStaticMesh(Slabs[Drop.Index%3]);
  Plate->SetMaterial(0,Concrete);
@@ -739,6 +756,7 @@ void ACampusMode::Detach(const FDrop& Drop){
   Chip->SetStaticMesh(Rocks[R.RandRange(0,3)]);
   Chip->SetMaterial(0,Concrete);Chip->ComponentTags.Add("rubble");
   Chip->SetCollisionResponseToChannel(ECC_Pawn,ECR_Ignore);
+  Vary(Chip);
   Chip->SetSimulatePhysics(true);
   Chip->SetPhysicsLinearVelocity(Out*170+R.VRand()*120);
   Chip->SetPhysicsAngularVelocityInDegrees(R.VRand()*320);
@@ -800,7 +818,7 @@ int ACampusMode::Refracture(FVector Point,FVector Normal){
  Hits.Sort([](const FVictim& A,const FVictim& B){return A.Distance<B.Distance;});
  if(Hits.Num()>16)Hits.SetNum(16);
  Hits.Sort([](const FVictim& A,const FVictim& B){return A.Index>B.Index;});
- FRandomStream R(HitCount+813);
+ FRandomStream R(Variation^(HitCount+813));
  int Slots=Quality==0?34:Quality==1?66:100;
  for(auto H:Hits){
   auto* Old=Loose[H.Index];
@@ -825,6 +843,7 @@ int ACampusMode::Refracture(FVector Point,FVector Normal){
    Bit->ComponentTags.Add("rubble");
    if(Large)Bit->ComponentTags.Add("split");
    Bit->SetCollisionResponseToChannel(ECC_Pawn,ECR_Ignore);
+   Vary(Bit);
    Bit->SetSimulatePhysics(true);
    Bit->SetPhysicsLinearVelocity(Velocity*.35+Normal*185+(P-Point).GetSafeNormal()*265+R.VRand()*122+FVector(0,0,112));
    Bit->SetPhysicsAngularVelocityInDegrees(R.VRand()*370);
@@ -848,7 +867,7 @@ void ACampusMode::Scar(int Index,FVector P,FVector Dimensions,FQuat Rotation,boo
 }
 
 void ACampusMode::CleanWalls(FVector Point,bool Cracks){
- FRandomStream R(819+HitCount);
+ FRandomStream R(Variation^(819+HitCount));
  int LooseBudget=22,RayBudget=18;
  TArray<int> Plates;
  for(int k=0;k<Blocks.Num();k++)if(!Blocks[k].Gone&&IsPlate(Blocks[k]))Plates.Add(k);
@@ -899,6 +918,7 @@ void ACampusMode::CleanWalls(FVector Point,bool Cracks){
     Bit->SetStaticMesh(Rocks[R.RandRange(0,3)]);Bit->SetMaterial(0,Concrete);
     Bit->ComponentTags.Add("rubble");
     Bit->SetCollisionResponseToChannel(ECC_Pawn,ECR_Ignore);
+    Vary(Bit);
     Bit->SetSimulatePhysics(true);
     Bit->SetPhysicsLinearVelocity(R.VRand()*96+FVector(0,0,-65));
     Bit->SetPhysicsAngularVelocityInDegrees(R.VRand()*180);
@@ -985,11 +1005,80 @@ void ACampusMode::CleanWalls(FVector Point,bool Cracks){
    Bit->SetMaterial(0,Concrete);Bit->ComponentTags.Add("rubble");
   }
   Bit->SetCollisionResponseToChannel(ECC_Pawn,ECR_Ignore);
+  Vary(Bit);
   Bit->SetSimulatePhysics(true);
   Bit->SetPhysicsAngularVelocityInDegrees(R.VRand()*125);
   Loose.Add(Bit);Speeds.Add(FVector::ZeroVector);Spins.Add(FVector::ZeroVector);
  }
  for(auto It=Scars.CreateIterator();It;++It)if(Blocks[It.Key()].Gone){
   It.Value()->DestroyComponent();It.RemoveCurrent();
+ }
+}
+
+void ACampusMode::Vary(UStaticMeshComponent* Chip){
+ if(!Chip->ComponentHasTag("rubble")&&!Chip->ComponentHasTag("glass"))return;
+ FVector Size=Chip->GetComponentScale();
+ const float Draw=Shapes.FRand();
+ const double Factor=Draw<.21?.44:Draw<.68?.81:1.08;
+ Size*=Factor;
+ Size[Shapes.RandRange(0,2)]*=Shapes.FRandRange(.38f,.97f);
+ Size=Size.ComponentMax(FVector(.018));
+ // Rotate the hull inside its original bounds, keeping the thin axis of walls.
+ const FQuat Turn=FRotator(90*Shapes.RandRange(0,3),90*Shapes.RandRange(0,3),90*Shapes.RandRange(0,3)).Quaternion();
+ Chip->SetWorldScale3D(Turn.UnrotateVector(Size).GetAbs());
+ Chip->AddLocalRotation(Turn);
+}
+
+void ACampusMode::Fire(FVector Eye,FVector Goal){
+ FireTime=Age;
+ const FVector Aim=Goal-Eye;
+ auto& P=Pulses.AddDefaulted_GetRef();
+ P.Launched=Age;
+ P.Last=P.From=Eye+Aim.Rotation().Quaternion().RotateVector({92,21,-18})*FMath::Min(1.,Aim.Size()/200.);
+ P.To=Goal;
+ P.Duration=FMath::Clamp(.12+Aim.Size()*.00018,.12,1.35);
+ P.Lift=FMath::Min(170.,Aim.Size()*.075);
+ auto* Plane=LoadObject<UStaticMesh>(nullptr,TEXT("/Engine/BasicShapes/Plane.Plane"));
+ for(int i=0;i<28;i++){
+  auto* Sprite=SpawnBox(P.From,{1,1,1},FColor::White,"glass",0,true);
+  Sprite->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+  Sprite->SetCastShadow(false);
+  Sprite->SetStaticMesh(Plane);
+  auto* M=UMaterialInstanceDynamic::Create(Smoke,Campus);
+  M->SetVectorParameterValue("Tint",i==0?FLinearColor(45,27,7):i<14?FLinearColor(14,2,.08):FLinearColor(.32,.26,.2));
+  Sprite->SetMaterial(0,M);
+  Sprite->SetVisibility(false);
+  P.Trail.Add(Sprite);
+ }
+}
+
+void ACampusMode::Fly(FVector Eye){
+ for(int j=Pulses.Num()-1;j>=0;j--){
+  auto& P=Pulses[j];
+  // Cooldown exceeds one flight segment. Each pulse keeps its own launch time.
+  auto Path=[&](double U){return FMath::Lerp(P.From,P.To,U)+FVector::UpVector*(4*U*(1-U)*P.Lift);};
+  const double T=FMath::Min(1.,double(Age-P.Launched)/P.Duration);
+  const FVector Next=Path(T);
+  FHitResult Hit;
+  const FVector End=T>=1?Next+(Next-P.Last).GetSafeNormal()*3:Next;
+  const bool Contact=GetWorld()->LineTraceSingleByChannel(Hit,P.Last,End,ECC_Visibility,
+    FCollisionQueryParams(NAME_None,false,GetWorld()->GetFirstPlayerController()->GetPawn()));
+  if(Contact||T>=1){
+   for(auto* Sprite:P.Trail)Sprite->DestroyComponent();
+   Pulses.RemoveAtSwap(j);
+   if(Contact)Blast(Hit.ImpactPoint,Hit.ImpactNormal);
+   continue;
+  }
+  P.Last=Next;
+  for(int i=0;i<P.Trail.Num();i++){
+   auto* Sprite=P.Trail[i];
+   const double U=T-i*.006/P.Duration;
+   Sprite->SetVisibility(U>=0);
+   if(U<0)continue;
+   const FVector Pos=Path(U);
+   const double Diameter=i==0?39:i<14?27-i:18+(i-14)*2;
+   Sprite->SetWorldTransform(FTransform(FRotationMatrix::MakeFromZ(Eye-Pos).ToQuat(),Pos,FVector(Diameter*.01)));
+   CastChecked<UMaterialInstanceDynamic>(Sprite->GetMaterial(0))->SetScalarParameterValue("Alpha",(i<14?1.:.54)*(1.-i/28.));
+  }
  }
 }
