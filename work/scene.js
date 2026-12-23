@@ -1171,53 +1171,51 @@ for(let s of [-1,1]){
  for(let k=0;k<54;k++)B(x-31+k*1.13,h+2.07,z+4,.2,.22,5.84,white)
  for(let k of [1.02,6.98]){B(x,h+2.1,z+k,61,.5,.36,white)
  for(let u=-3;u<=3;u++)B(x+u*9.9,h+1,z+k,.35,2.24,.38,white)}
- tower(s*93,z,4.05,14.5,h+1,white);building(s*101,z,11.7,12,f-1,0xe9eae3,2,true)
- if(s<0){
-  grid(-95.2,h+.45,z,14.64,2,11,2,-pi/2)
-  for(let i=0;i<4;i++)for(let off of [-3.6,3.6])grid(-106.93,2.2+i*3.75,z+off,1.32,1.87,3,2,-pi/2,0x475465)
-  for(let t of [-1,1]){
-   let angle=t<0?pi:0,v=z+t*11
-   grid(-93,h+.45,z+t*7.39,4.25,2,3,2,angle)
-   grid(-93,h*.5,z+t*7.44,3.68,h-1.19,3,15,angle,0x305470)
-   // Low classroom wing. Keep the end doors facing the open passage.
-   B(-112.6,2.03,v,11.5,4.06,18,0xede9d9);block(-112.6,v,11.5,18)
-   B(-112.6,4.08,v,11.36,.14,17.95,roof)
-   B(-112.6,.29,v,11.65,.52,18.08,0xb2aca2)
+ if(s>0){
+  tower(93,z,4.05,14.5,h+1,white);building(101,z,11.7,12,f-1,0xe9eae3,2,true)
+ }else{
+  // West stair lantern, with glazing continuing across the roof.
+  const cap=h+2, ivory=0xe6e5dd
+  B(-93,cap/2,z,4,cap,14.5,ivory);block(-93,z,4,14.5)
+  grid(-95.07,h+1,z,14.6,2,12,2,-pi/2,0x254460)
+  B(-93,cap+.08,z,4.12,.12,14.62,0x426581,0,pane)
+  for(let i=-6;i<=6;i++)B(-93,cap+.16,z+i*14.6/12,4.2,.07,.07,0xa4b2ba)
+  for(let x of [-95,-93,-91])B(x,cap+.16,z,.08,.07,14.64,0xa4b2ba)
+  function flatRoof(x,v,w,d,y){
+   B(x,y+.04,v,w,.1,d,roof)
    for(let r of [-1,1]){
-    B(-112.6,4.22,v+r*8.9,11.56,.47,.21,white)
-    B(-112.6+r*5.66,4.22,v,.22,.47,18,white)
-    for(let i=0;i<3;i++)grid(-112.6+r*5.81,1.98,v+t*(i*4.35-2.83),3.96,2.19,5,2,r*pi/2,0x526674)
+    B(x,y+.18,v+r*(d/2-.1),w,.43,.2,ivory)
+    B(x+r*(w/2-.1),y+.18,v,.2,.43,d-.4,ivory)
    }
-   let end=v+t*9
-   grid(-114.1,1.98,end+t*.09,6.16,2.18,8,2,angle,0x435364)
-   grid(-109,1.44,end+t*.125,2.43,2.79,2,2,angle,0x192734)
-   B(-109,3.06,end+t*.74,3.68,.25,1.72,white)
-   B(-109,.13,end+t*.46,3.3,.26,.96,con)
-   if(v===-152)ground(-101.32,-154.32,12.26,22.64,0xd1a083,.071,paving)
-   else ground(-101,v,11.62,18,0xd1a083,.071,paving)
-   hedge(-105.94,v+t,1.14,10,.8)
+  }
+  B(-101,7.8,z,12,15.6,12,ivory);block(-101,z,12,12)
+  flatRoof(-101,z,12,12,15.6)
+  for(let t of [-1,1]){
+   const angle=t<0?pi:0
+   grid(-93,cap/2,z+t*7.32,4.04,cap,2,18,angle,0x254765)
+   for(let i=0;i<4;i++){
+    const y=2.15+i*3.75
+    grid(-107.07,y,z+t*3.21,1.13,1.66,2,2,-pi/2,pick([0x445663,0x51606c]))
+    const c=pick([0x304553,0x384e60])
+    if(i){
+     grid(-103.75,y+.32,z+t*6.07,3.1,.4,3,1,angle,c)
+     grid(-97.22,y,z+t*6.07,1.69,2,2,2,angle,c)
+    }
+   }
+   // One-storey wings abut the flanks, with doors toward the cross paths.
+   const garden=j===2&&t<0, inset=garden?2.5:0, w=22.5-inset, mid=-118+w/2
+   const d=garden?10:14,v=z+t*(6+d/2),end=v+t*d/2
+   B(mid,2,v,w,4,d,ivory);block(mid,v,w,d)
+   flatRoof(mid,v,w,d,4)
+   B(mid,.25,end,w,.5,.09,0x999894)
+   for(let i=0;i<3;i++)grid(-95.43-inset,2,v+(i-1)*d/3,d/3-.72,2.1,4,2,pi/2,0x456072)
+   for(let i=0;i<9;i++)grid(-116.77+(1.35-inset/8)*i,2,end+t*.07,.55,1.55,1,1,angle,0x364653)
+   grid(-102.85-inset,2,end+t*.07,2.46,2.12,3,2,angle,0x304453)
+   grid(-98.32-inset,1.48,end+t*.09,2.65,2.85,2,2,angle,0x192734)
+   B(-98.32-inset,3.1,end+t*.77,4.22,.25,1.72,white)
+   B(-98.32-inset,.13,end+t*.46,3.3,.26,.96,con)
   }
  }
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
  let u=s*30
  if(s>0){B(u,h*.5,z,13,h,17.8,0xc3c4c0);block(u,z,13,18)}
  else{
@@ -1244,28 +1242,46 @@ for(let s of [-1,1]){
  }
  if(s<0){
   const tile=0xc3c4c0,frame=0x71838b
-  B(-25.56,h/2,z+10.34,3.01,h,2.85,tile)
-  grid(-30.89,(h+4)/2,z+11.47,7.66,h-4.12,5,12,0,0x47728d)
-  for(let k=1;k<5;k++)B(-30.92,k*3.8+.17,z+11.62,7.74,.2,.48,0x919796)
-  for(let x of [-35.17,-26.93])B(x,(h+4)/2,z+10.1,.36,h-4,2.67,tile)
-  B(-30.91,h-.1,z+10.1,8,.3,2.93,con)
-  B(-35.4,(h+5.38)/2,z+10.04,1.07,h-2.22,3.15,0xe4ded1)
-  B(-35.4,1.9,z+10.94,1.07,3.8,1.35,0xe4ded1)
-  grid(-35.41,h*.51,z+11.67,.68,h-.16,1,9,0,0x314f61)
-  // Glazed stair tower wraps onto the return elevation.
-  // Leave the ground floor open to the east, under the stair tower.
-  const top=h*1.06, tall=top-3.8
-  B(-23.54,3.8+tall/2,z,3.64,tall,15.8,tile)
-  grid(-23.54,3.8+tall/2,z+7.97,3.65,tall,3,12,0,0x245273)
-  grid(-21.66,3.8+tall/2,z,15.92,tall,10,12,pi/2,0x244b65)
-  B(-23.54,1.9,z-.8,3.64,3.8,14.2,tile)
-  grid(-21.66,1.9,z-.8,14.2,3.8,9,2,pi/2,0x244b65)
-  block(-23.54,z-.8,3.77,14.2)
+  // Thin sign wall at porch level. The return above is supported by the canopy.
+  B(-25.65,1.9,z+11.65,2.86,3.8,.2,0xb2b7ba)
+  B(-25.65,(h+4.12)/2,z+10.33,2.86,h-4.12,2.84,0xb2b7ba)
+  B(-25.65,2.04,z+11.79,1.86,1.38,.065,0x802129)
+  B(-25.65,1.94,z+11.83,1.74,1.08,.025,0xeee7d8)
+  for(let i=0;i<8;i++)for(let j=0;j<3;j++){
+   B(-26.39+i*.21,1.65+j*.32,z+11.85,.145,.19,.018,0xbda69d)
+   B(-26.39+i*.21,1.63+j*.32,z+11.865,.098,.12,.018,0x804443)
+  }
+  B(-24.24,h/2,z+11.76,.09,h,.09,0x8d999f)
+  for(let i=1;i<6;i++)B(-25.65,i*3.2,z+11.76,2.84,.027,.025,0x889499)
+  // Four stacked curtain wall bays and inset opening lights.
+  B(-30.91,(h+4)/2,z+10.1,7.66,h-4,2.55,frame)
+  for(let i=0;i<4;i++){
+   const y=4.18+3.54*i
+   grid(-30.91,y+1.77,z+11.46,7.66,3.54,4,4,0,0x326287)
+   B(-30.91,y,z+11.57,7.8,.17,.4,0xc7cac8)
+   grid(-28.04,y+1.33,z+11.59,.95,.84,1,1,0,0x1b3a53)
+  }
+  B(-30.91,h-.54,z+11.49,7.66,1.08,.32,0xb2b7ba)
+  B(-34.89,(h+4)/2,z+10.1,.3,h-4,2.95,tile)
+  B(-35.55,(h+3.8)/2,z+10.25,1.02,h-3.8,2.7,0xe4ded1)
+  B(-35.55,1.9,z+10.95,1.02,3.8,1.3,0xe4ded1)
+  grid(-35.55,h*.5,z+11.67,.68,h-.16,1,12,0,0x314f61)
+  for(let v of [-8.3,-2.6,7.35,11.03])B(-35.55,h+1.92,z+v,1.02,3.84,1.06,0xe4ded1)
+  B(-35.55,h+4.14,z+1.37,1.02,.6,20.42,0xe4ded1)
+  // Full-height projecting stair glazing, clear of the lateral entrance.
+  const top=h+2.75
+  B(-23.59,top/2,z+3.56,3.74,top,5.24,tile)
+  block(-23.59,z+3.56,3.74,5.24)
+  grid(-23.59,top/2,z+6.25,3.78,top,3,18,0,0x214867)
+  grid(-21.65,top/2,z+3.56,5.32,top,4,18,pi/2,0x306184)
+  grid(-22.61,top/2,z+.87,1.83,top,2,18,pi,0x294e68)
+  B(-23.59,top+.14,z+3.56,4.08,.28,5.68,0xc5cacf)
+  for(let i=0;i<5;i++)grid(-23.42,2.34+i*3.75,z-1.2,1.08,1.69,1,2,pi/2,0x25445e)
   B(-24.36,.245,z+7.62,5.52,.49,2.56,0x706c66)
   B(-24.36,3.74,z+7.62,5.52,.12,2.56,frame)
   for(let i=0;i<2;i++)B(-21.37+i*.46,.165-i*.08,z+7.62,.46,.33-i*.16,2.56,0x777774)
   Y(-24,3.66,z+7.62,.15,.055,0xffedb9,cylinder,lit)
-  B(-25.56,h*.5+1.25,z+11.8,.07,h-2.6,.05,0x9b9d9e)
+
   sign(name,-25.61,h-5.05,z+11.863,1.35,8.87,'#ffda78',0,true)
   B(-30.07,3.95,z+10.68,12.4,.34,3.95,0xd8d4ca)
   B(-30.07,3.76,z+10.68,12.33,.065,3.87,frame)
@@ -1448,7 +1464,7 @@ for(let s of [-1,1]){
   for(let i of [-6.39,0,6.39])grid(-43.53,1.73,wallZ+i,1.38,.76,2,1,-pi/2,0x17202a)
  }
 
- for(let k=0;k<11;k++)for(let t of [-1,1]){let v=s*(44+k*7);if(s>0&&v<80&&((j===1&&t<0)||(j===2&&t>0)))continue;let ht=R(5.6,9.2);if(s<0&&k>=9||s>0&&j===2&&t<0)continue;trees.push([v,z+t*10.8,ht,k%4===0?1:0]);if(k%3===0){
+ for(let k=0;k<11;k++)for(let t of [-1,1]){let v=s*(44+k*7);if(s>0&&v<80&&((j===1&&t<0)||(j===2&&t>0)))continue;let ht=R(5.6,9.2);if(s<0&&k>=8||s>0&&j===2&&t<0)continue;trees.push([v,z+t*10.8,ht,k%4===0?1:0]);if(k%3===0){
    if(s<0&&k===0&&t>0)hedge(-46,z+9.65,6,1.13,.68)
    else hedge(v,z+t*9.35,10,1.26)
   }}
@@ -2568,7 +2584,7 @@ const turnZ=gateZ-3.84,stairFoot=gateInner-3,lowerSteps=14,upperSteps=16
 const stepRise=-fieldBed/(lowerSteps+upperSteps),landingLevel=fieldBed+lowerSteps*stepRise
 // Relative rise of the three overhead rails, in metres. Handrails stay at tread height.
 const gateLift=4/siteScale,gateBarY=i=>2.08+.235*i+gateLift
-const stoneX=fx+41.35,stoneZ=fz+gateZ+1.65
+const stoneX=fx+41.35-2.5/siteScale,stoneZ=fz+gateZ+1.65
 const exitEdge=40,exitWidth=backR-exitEdge,exitPaving=0xcac5bb
 const fieldExits=[[1,-1,'东北口'],[1,1,'东南口'],[-1,1,'西南口'],[-1,-1,'西北口']].map(([s,t,name])=>({
  name,x:fx+s*(exitEdge+exitWidth/2),z0:fz+t*94,width:exitWidth,s,t,
