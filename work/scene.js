@@ -2625,15 +2625,22 @@ const stepRise=-fieldBed/(lowerSteps+upperSteps),landingLevel=fieldBed+lowerStep
 const gateLift=4/siteScale,gateBarY=i=>2.08+.235*i+gateLift
 const stoneX=fx+41.35-2.5/siteScale,stoneZ=fz+gateZ+1.65
 const exitEdge=40,exitWidth=backR-exitEdge,exitPaving=0xcac5bb
-const fieldExits=[[1,-1,'东北口'],[1,1,'东南口'],[-1,1,'西南口'],[-1,-1,'西北口']].map(([s,t,name])=>({
+const stadiumCorners=[[1,-1,'东北口'],[1,1,'东南口'],[-1,1,'西南口'],[-1,-1,null]].map(([s,t,name])=>({
  name,x:fx+s*(exitEdge+exitWidth/2),z0:fz+t*94,width:exitWidth,s,t,
  point:(u,v)=>[fx+s*u,fz+t*v]
 }))
+const fieldExits=stadiumCorners.filter(c=>c.name)
+const sprintFinish=42.18,sprintStart=sprintFinish-100
 function isFieldGround(x,z){return abs(x-fx)<=61 && abs(z-fz)<=94}
 function fieldLevel(x,z){
  if(!isFieldGround(x,z))return 0
  const X=abs(x-fx),Z=abs(z-fz)
  if(X>=backR)return 0
+ if(x<fx&&z<fz){
+  const ax=backR*sin(arcEnd),az=42.18+backR*cos(arcEnd)
+  const limit=X<ax?42.18+sqrt(backR**2-X**2):az+(straightEnd-az)*(X-ax)/(backR-ax)
+  return Z>=limit?0:fieldBed
+ }
  if(X>=gateInner){
   if(Z>=gateZ)return 0
   if(Z>=turnZ)return landingLevel+stepRise*Math.ceil((Z-turnZ)*upperSteps/(gateZ-turnZ))
@@ -2683,7 +2690,7 @@ function outline(x,z,w,d,y=.086,c=white){for(let s of [-1,1]){ground(x+s*w/2,z,.
  for(let side of [-1,1]){
    let x=fx+side*backR
    if(side>0)parapet([x,fz-gateZ],[x,fz+gateZ])
-   else for(let t of [-1,1])parapet([x,fz+t*upperEnd],[x,fz+t*gateZ])
+   else for(let t of [-1,1])parapet([x,fz+t*upperEnd],[x,fz+t*(t<0?straightEnd:gateZ)])
    B(fx+side*(61+backR)/2,bed/2,fz,61-backR,-bed,188,0xbcbab3)
  }
  // A solid section in a vertical plane, used for sloping cheeks and ramp returns.
@@ -2722,7 +2729,7 @@ function outline(x,z,w,d,y=.086,c=white){for(let s of [-1,1]){ground(x+s*w/2,z,.
    put(disk,badge,white,x,3.28+gateLift,z+face*.331,1,1,1,face<0?pi:0)
   }
  }
- for(const r of fieldExits){
+ for(const r of stadiumCorners){
   const {s,t,point:P}=r
   const pos=(u,y,v)=>[fx+s*u,y,fz+t*v]
   const arcPoint=a=>P(backR*sin(a),42.18+backR*cos(a))
@@ -2734,6 +2741,11 @@ function outline(x,z,w,d,y=.086,c=white){for(let s of [-1,1]){ground(x+s*w/2,z,.
    outer.quad(...q)
   }
   for(let i=0;i<21;i++)piece(arcPoint(arcEnd*i/21),arcPoint(arcEnd*(i+1)/21))
+  if(!r.name){
+   piece(arcPoint(arcEnd),P(backR,straightEnd))
+   put(outer.finish(),grass,0x829f57,0,0,0,1,1,1)
+   continue
+  }
   piece(arcPoint(arcEnd),P(gateInner,gateZ),1.95)
   put(outer.finish(),grass,0x829f57,0,0,0,1,1,1)
   // Continue the full concrete apron past the turf cutout to the campus path.
@@ -2793,8 +2805,8 @@ function outline(x,z,w,d,y=.086,c=white){for(let s of [-1,1]){ground(x+s*w/2,z,.
  area='田径场 · 跑道与足球场'
  const arc=42.18,turfRadius=36.5,edge=turfRadius+8*1.22
  // Red run-off follows the seats, with a rectangular cut-out for each gate landing.
- for(const {s,t} of fieldExits){
-  const points=[[0,0],[47.65,0],[47.65,straightEnd],[stairFoot+.02,straightEnd],[stairFoot+.02,turnZ+.02],[gateInner,turnZ+.02]]
+ for(const {s,t,name} of stadiumCorners){
+  const points=!name?[[0,0],[47.66,0],[47.66,straightEnd]]:[[0,0],[47.65,0],[47.65,straightEnd],[stairFoot+.02,straightEnd],[stairFoot+.02,turnZ+.02],[gateInner,turnZ+.02]]
   for(let j=24;j>=0;j--){
    const a=arcEnd*j/24
    points.push([47.65*sin(a),arc+47.65*cos(a)])
@@ -2815,19 +2827,24 @@ function outline(x,z,w,d,y=.086,c=white){for(let s of [-1,1]){ground(x+s*w/2,z,.
    ground(fx+s*r,fz,.079,arc*2,white,run+.021)
    band(fx,cz0,run+.021,r-.0395,r+.0395,a,a+pi,white,94)
   }
-  for(let j=0;j<5;j++)ground(fx+s*41.38,fz+s*(arc-j*2.15),9.78,.086,white,run+.023)
+  if(s>0)for(let j=0;j<5;j++)ground(fx+s*41.38,fz+s*(arc-j*2.15),9.78,.086,white,run+.023)
   for(let i=0;i<8;i++){
    let r=turfRadius+.61+i*1.22,d=i*tau*1.22/r
    if(i!==0)ground(fx-s*r*cos(d),cz0+s*r*sin(d),.087,1.19,white,run+.022,basic,s>0?d+pi/2:d+pi*1.5)
    for(let k=-2;k<=2;k++)ground(fx+s*(r-.51),fz+14*k,.22,.109,i%2?0xa8cedb:0xf8cf59,run+.02)
   }
  }
+ // West sprint chute shares the oval straight. Preserve the curved lane markings at the merge.
+ const sprintX=fx-41.38, extra=-arc-sprintStart
+ ground(sprintX,fz-arc-(extra+4)/2,10.64,extra+4,0xa24743,run+.011,grass)
+ for(let i=0;i<=8;i++)ground(fx-turfRadius-i*1.22,fz-arc-extra/2,.079,extra,white,run+.026)
+ for(const z of [sprintStart,sprintFinish])ground(sprintX,fz+z,9.84,.085,white,run+.028)
  // Lane digits at the home straight.
  const laneDigits=new T.MeshBasicMaterial({map:texture(1536,256,(g,w,h)=>{
   g.textAlign='center';g.textBaseline='middle';g.font='bold italic 167px Arial';g.fillStyle='#fffaf3'
   for(let i=0;i<8;i++)g.fillText(String(i+1),w*(i+.5)/8,h*.53)
  }),alphaTest:.5})
- for(let s of [-1,1])ground(fx+s*41.38,fz+s*(arc-1.085),9.76,1.75,0xffffff,run+.023,laneDigits,s>0?0:pi)
+ for(let s of [-1,1])ground(fx+s*41.38,fz+(s<0?sprintStart-1.1:arc-1.085),9.76,1.75,0xffffff,run+.029,laneDigits,s>0?0:pi)
  for(let i=0;i<20;i++){
   let z=(i+.5)*5.25-52.5
   // Extend the mowing bands up to the inner lane without covering its curved edge.
@@ -2872,7 +2889,7 @@ function outline(x,z,w,d,y=.086,c=white){for(let s of [-1,1]){ground(x+s*w/2,z,.
    for(let t of [-1,1])B(fx+t*3.66,y,z+s*d*.5,.018,.019,d)
   }
   for(let t of [-1,1]){
-   const x=fx+50.35*t,z1=fz+s*(straightEnd+1.28),baseY=landingLevel+.04
+   const closed=s<0&&t<0,x=fx+(closed?53:50.35)*t,z1=fz+s*(straightEnd+1.28),baseY=closed?.04:landingLevel+.04
    Y(x,baseY+11,z1,.205,22,post);Y(x,baseY+.405,z1,.475,.81,con)
    block(x,z1,.91,.91)
    // Forty individual luminaires. Two back rails per pole, five tilting fixtures per rail.
@@ -2953,10 +2970,11 @@ function outline(x,z,w,d,y=.086,c=white){for(let s of [-1,1]){ground(x+s*w/2,z,.
   })
  }
  // Finish the curve with a short fan of seats parallel to the gate return.
- for(const {s,t} of fieldExits){
+ for(const {s,t,name} of stadiumCorners){
   for(let j=0;j<3;j++)bank(t,s,j*arcEnd/3,(j+1)*arcEnd/3,j)
-  const start=r=>[r*sin(arcEnd+.001),42.18+r*cos(arcEnd+.001)]
-  const stop=r=>[gateInner-.08,gateZ+r-51.5]
+  const joinAngle=name?arcEnd+.001:arcEnd
+  const start=r=>[r*sin(joinAngle),42.18+r*cos(joinAngle)]
+  const stop=r=>!name?[r,straightEnd]:[gateInner-.08,gateZ+r-51.5]
   for(let j=0;j<rows;j++){
    const r=47.66+tread*j,h=tier(j)
    const poly=[start(r),stop(r),stop(r+tread),start(r+tread)]
@@ -2974,7 +2992,7 @@ function outline(x,z,w,d,y=.086,c=white){for(let s of [-1,1]){ground(x+s*w/2,z,.
 
  }
  // The straight runs stop before the floodlights, beside the lower steps.
- for(const {s,t} of fieldExits){
+ for(const {s,t,name} of stadiumCorners){
   area=s>0?'田径场 · 东看台':'田径场 · 西看台'
   const ends=[s>0?9:9.2,26.6,43.8,straightEnd]
   for(let i=0;i<3;i++){
@@ -2998,7 +3016,7 @@ function outline(x,z,w,d,y=.086,c=white){for(let s of [-1,1]){ground(x+s*w/2,z,.
     if(u>=0&&u<3.84&&v<=length/2)return terraceY(u,v>span/2)
    })
   }
-  section([[0,0],[s*3.84,0],[s*3.84,.49-deck],[0,firstRise]],.22,fx+s*47.66,deck,fz+t*(straightEnd+.11))
+  if(name)section([[0,0],[s*3.84,0],[s*3.84,.49-deck],[0,firstRise]],.22,fx+s*47.66,deck,fz+t*(straightEnd+.11))
  }
  area='田径场 · 西看台'
  block(fx-53.44,fz,4.08,18.48)
