@@ -144,7 +144,7 @@ function rtTick(now) {
   }
 
   // keep gameplay keys suspended in menus / intro
-  window.__rtBlockGameplay = rtState.intro || rtState.panel || !!window.__campusGateLocked;
+  window.__rtBlockGameplay = rtState.intro || rtState.panel || !!window.__campusGateLocked || !!(window.__isClassPcOpen && window.__isClassPcOpen());
   if (mode === 0 && document.pointerLockElement) document.exitPointerLock();
   if (rtState.panel && !rtState._panelStopped) { rtState._panelStopped = true; }
 }
@@ -421,6 +421,10 @@ window.__rtFrameHook = (now, dt) => {
 };
 window.__rtKeyFilter = e => {
   if (window.__campusGateLocked) return true; // let the admission gate handle input; gameplay stays frozen
+  if (window.__isClassPcOpen && window.__isClassPcOpen()) {
+    if (e.code === 'Escape' && !e.repeat) { e.preventDefault(); window.__closeClassPc(); }
+    return true;
+  }
   const donateDlg = document.getElementById('donateDlg');
   if (donateDlg && donateDlg.open) return true; // 打赏弹窗打开时暂停游戏按键，Esc 交给原生 dialog 关闭
   if (rtState.intro) {

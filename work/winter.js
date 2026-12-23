@@ -243,7 +243,7 @@ function impactSound(kind,side=0,heavy=false){
  if(!aud||muted)return
  const t=aud.currentTime,pan=aud.createStereoPanner()
  pan.pan.value=side*.14;pan.connect(['ball','rim','palm','swish','squeak'].includes(kind)?master:footBus)
- function hit(hz,amp,duration,delay=0,end=0){
+ function hit(hz,amp,duration,delay=0,end=0,q=1.2){
   const start=t+delay,g=aud.createGain()
   const src=end?aud.createOscillator():aud.createBufferSource()
   if(end){
@@ -251,11 +251,11 @@ function impactSound(kind,side=0,heavy=false){
    src.connect(g);src.start(start);src.stop(start+duration)
   }else{
    const f=aud.createBiquadFilter()
-   f.type='bandpass';f.frequency.value=hz*(.94+.12*Math.random())
+   f.type='bandpass';f.frequency.value=hz*(.94+.12*Math.random());f.Q.value=q
    src.buffer=buffer;src.connect(f).connect(g);src.start(start,Math.random()*5,duration)
   }
   g.connect(pan);g.gain.setValueAtTime(0,start)
-  g.gain.linearRampToValueAtTime(amp*(heavy?1.4:1)*(['grass','asphalt','cement','brick'].includes(kind)?1.72:1),start+.005)
+  g.gain.linearRampToValueAtTime(amp*(heavy?1.28:1),start+.008)
   g.gain.exponentialRampToValueAtTime(.0001,start+duration)
  }
  function recorded(index,amp){
@@ -265,17 +265,16 @@ function impactSound(kind,side=0,heavy=false){
   source.connect(level).connect(pan)
   source.start(t,index*.4,.4)
  }
+ const r=.88+.24*Math.random()
  if(kind==='snow'){
   const src=aud.createBufferSource(),g=aud.createGain()
   src.buffer=boots;src.connect(g).connect(pan)
   lastClip=heavy?[1,4,5,7][Math.floor(Math.random()*4)]:(lastClip+1+Math.floor(Math.random()*8))%9
-  g.gain.value=heavy?.76:.49
-  src.playbackRate.value=heavy?.91:1
+  g.gain.value=heavy?.46:.28
+  src.playbackRate.value=(heavy?.91:1)*(.96+.08*Math.random())
   if(heavy){
-   // One compressed snow impact and a short spray of loose grains.
-   hit(490,.28,.19,.006)
-   hit(2400,.12,.32,.032)
-   hit(4800,.054,.31,.061)
+   hit(380,.14,.16,.006,0,.9)
+   hit(1450,.05,.22,.028,0,.8)
   }
   src.start(t,lastClip*.5,.5)
  }else if(kind==='swish'){
@@ -288,24 +287,39 @@ function impactSound(kind,side=0,heavy=false){
   recorded(7,.5);hit(220,.17,.33,0,111);hit(532,.088,.62,0,514);hit(1070,.047,.42,0,1058)
   hit(2700,.34,.13);hit(4400,.12,.36,.038)
  }else if(kind==='palm')hit(1250,.12,.085)
- else if(kind==='grass'){
+ else if(kind==='water'){
+  // 操场积水涉水音效：低频水花拍击 + 柔和气泡水波噪声
+  hit(115*r,.13,.16,0,52)
+  hit(560*r,.09,.19,.01,0,.75)
+  hit(1280*r,.045,.24,.035,0,.9)
+  hit(2100*r,.02,.18,.06,0,1.1)
+ }else if(kind==='grass'){
+  // 草地：柔和草叶摩擦 + 低沉松软泥土闷响
   grassIndex=(grassIndex+1+Math.floor(Math.random()*4))%5
-  recorded(grassIndex,heavy?.76:.54)
-  hit(155,.065,.17,0,78)
+  recorded(grassIndex,heavy?.34:.22)
+  hit(125*r,.055,.15,0,64)
+  hit(680*r,.025,.14,.025,0,.7)
  }else if(kind==='asphalt'){
-  hit(315,.61,.19);hit(1460,.24,.19);hit(3850,.14,.22,.036)
+  // 沥青：低沉橡胶鞋底触地闷响 + 轻微粗粒摩擦
+  hit(140*r,.18,.13,0,68)
+  hit(520*r,.065,.11,.015,0,.85)
+  hit(1350*r,.028,.09,.042,0,.9)
  }else if(kind==='brick'){
-  hit(355,.12,.082,0,195);hit(2250,.24,.064)
-  hit(530,.064,.11,.064,345);hit(1660,.19,.083,.065)
+  // 砖面：柔和清脆但不刺耳的双拍（脚跟→脚掌）
+  hit(210*r,.12,.085,0,115)
+  hit(860*r,.05,.07,.008,0,1.0)
+  hit(185*r,.075,.075,.055,95)
+  hit(1420*r,.03,.065,.062,0,.95)
  }else{
-  hit(198,.17,.15,0,86);hit(940,.34,.102);hit(420,.26,.12,.043)
+  // 水泥/室内：沉稳硬地胶底轻叩
+  hit(155*r,.16,.11,0,76)
+  hit(480*r,.055,.085,.012,0,.9)
+  hit(980*r,.024,.065,.048,0,1.0)
  }
  if(heavy){
-  hit(151,kind==='snow'?.135:.14,.31,0,65)
-  if(kind!=='snow'){
-   // Keep some weight in the midrange on small laptop speakers.
-   hit(406,.092,.24,.041,183)
-   hit(kind==='grass'?2100:880,.17,.27,.053)
+  hit(118,kind==='snow'?.085:.11,.22,0,54)
+  if(kind!=='snow'&&kind!=='water'){
+   hit(320,.055,.16,.025,140)
   }
  }
 }
@@ -432,6 +446,9 @@ function stepSound(side,heavy=false){
  if(heavy)landingTime=uTime.value
  else if(uTime.value-landingTime<.24)return
  const {x,z,y}=actor.position
+ if(!inside&&window.__stadiumFlooded&&typeof isFieldGround==='function'&&isFieldGround(x,z)&&y<.08){
+  impactSound('water',side,heavy);return
+ }
  impactSound(inside?'cement':snowy?'snow':y>.15&&hill(x,z)<=.025?'cement':surfaceAt(x,z),side,heavy)
 }
 
