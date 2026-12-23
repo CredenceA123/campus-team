@@ -34,6 +34,27 @@ function animateStudent(dt,run){
   }
   return
  }
+ // 直升机引爆跳机坠落动作：头朝下倒栽葱坠落，四肢惊慌乱晃，接近地面时自动翻正缓冲落地
+ if(typeof heliFall!=='undefined'&&heliFall&&air>.05){
+  const tt=uTime.value,inv=clamp((air-.35)/1.35,0,1)
+  body.position.set(.055*sin(tt*11)*inv,(.901+.22*inv)+air,.045*cos(tt*9.5)*inv).multiplyScalar(humanScale)
+  body.rotation.set((pi-.2*sin(tt*9.3))*inv,sin(tt*3.4)*.42*inv,.28*sin(tt*7.7)*inv)
+  studentChest.rotation.set(.24*sin(tt*13)*inv,.28*cos(tt*10.5)*inv,.22*sin(tt*11.5)*inv)
+  studentHead.rotation.set((-.36+.26*sin(tt*15))*inv,.35*sin(tt*12.3)*inv,.18*cos(tt*14)*inv)
+  for(const {t,thigh,shin,foot,arm,fore,wrist} of legs){
+   const ph=t<0?0:2.35
+   const legWave=sin(tt*18.5+ph),legCross=cos(tt*14.8+ph*1.4)
+   const armWave=sin(tt*21.5+ph*1.15),armSide=cos(tt*17.2+ph*.85)
+   thigh.rotation.set((.32+.88*legWave)*inv,.24*legCross*inv,t*(.34+.3*abs(legCross))*inv)
+   shin.rotation.x=(-.58-.78*max(0,sin(tt*19.5+ph+.8)))*inv
+   foot.rotation.set(.42*sin(tt*23+ph)*inv,0,t*.18*legWave*inv)
+   arm.rotation.set((2.15+.82*armWave)*inv,.36*armSide*inv,t*(.82+.58*armSide)*inv)
+   fore.rotation.set((.48+.68*abs(cos(tt*22.5+ph)))*inv,0,-t*.28*inv)
+   wrist.rotation.set(.42*sin(tt*26+ph)*inv,0,t*.26*cos(tt*23+ph)*inv)
+  }
+  return
+ }
+ body.rotation.x=body.rotation.z=0
  if(riding){
   body.position.set(0,.889,.049)
   body.rotation.set(0,0,0);studentChest.rotation.set(-.14,0,0);studentHead.rotation.set(.12,0,0)
@@ -498,16 +519,21 @@ function park(step){
  currentBike=null;vehicleModels[rideType].visible=riding=false;speed=0;actor.rotation.x=0
 }
 function resetMotion(){basketball.stop();park(false);if(window.heliReset)heliReset();air=vy=speed=0}
+function nearClassPc(){
+ return inside&&roomName==='教室'&&Math.hypot(actor.position.x,actor.position.z+3.6)<4.2
+}
 function actions(){
  $('bell').hidden=!(riding&&rideType===1)
  $('vehicle').hidden=inside||!mode||flying||riding
  $('actions').hidden=!mode;$('ride').hidden=inside||!mode||flying;$('jump').hidden=riding||flying
  $('ride').textContent=riding?'下车 · E':nearby()?'上车 · E':'召车 · E'
- const hb=$('heliBtn'),bb=$('boomBtn')
+ const hb=$('heliBtn'),bb=$('boomBtn'),pb=$('pcBtn')
  if(hb){hb.hidden=inside||!mode;hb.textContent=flying?'降落 · F':(typeof heliNear==='function'&&heliNear())?'登机 · F':'直升机 · F'}
  if(bb){bb.hidden=inside||!mode||!(flying||(typeof heliOut!=='undefined'&&heliOut))}
- if(mode)$('help').textContent=flying?'W/S 前后飞行　·　A/D 转向　·　空格上升 / Shift 下降　·　F 降落　·　G 引爆跳机':riding?(rideType===1?'Q 响铃　·　':'')+'W 前进　·　S 刹车 / 倒车　·　A D 转向　·　E 下车　·　F 直升机':'WASD 移动　·　P 切换步速　·　空格跳跃'+(inside?(abs(actor.position.x)<10?'　·　O 开关门':''):'　·　V 切换车型　·　E 上下车　·　F 直升机')+'　·　M 地图'
+ if(pb){pb.hidden=!mode||!nearClassPc()}
+ if(mode)$('help').textContent=flying?'W/S 前后飞行　·　A/D 转向　·　空格上升 / Shift 下降　·　F 降落　·　G 引爆跳机':riding?(rideType===1?'Q 响铃　·　':'')+'W 前进　·　S 刹车 / 倒车　·　A D 转向　·　E 下车　·　F 直升机':'WASD 移动　·　P 切换步速　·　空格跳跃'+(inside?(nearClassPc()?'　·　R 使用多媒体':'')+(abs(actor.position.x)<10?'　·　O 开关门':''):'　·　V 切换车型　·　E 上下车　·　F 直升机')+'　·　M 地图'
 }
+if($('pcBtn'))$('pcBtn').onclick=e=>{e.currentTarget.blur();if(nearClassPc()&&window.__openClassPc)window.__openClassPc()}
 function mount(){
  if(inside||flying||air||vy||basketball.busy)return
  if(!mode)switchMode(1)
@@ -621,6 +647,7 @@ function switchMode(i,reset=true,force=false){
  $('help').textContent=!i?'拖动环绕　·　滚轮缩放　·　右键或 WASD 平移　·　M 地图　·　T 昼夜':'点击画面锁定视角（ESC 退出）　·　WASD 移动　·　P 切换步速　·　Shift 奔跑　·　空格跳跃　·　V 切换车型　·　E 上下车　·　T 昼夜'
  actions();dirty=true;light();return true}
 function go(i){
+ if(window.__closeClassPc&&window.__isClassPcOpen&&window.__isClassPcOpen())window.__closeClassPc()
  resetMotion()
  dormReturn=null
  stop()
@@ -632,7 +659,7 @@ function go(i){
 }
 
 
-function home(force){if(!force&&!aerialAllowed()){if(typeof rtToast==='function')rtToast('航拍视角暂未开放 · 管理员后台可开启');return false}resetMotion();dormReturn=null;inside=room.visible=false;land.visible=world.visible=true;target.set(0,5.4,-54);actor.position.set(0,.1,14);yaw=0;pitch=.214;dist=innerWidth<innerHeight?123:107;switchMode(0,false,true);return true}
+function home(force){if(window.__closeClassPc&&window.__isClassPcOpen&&window.__isClassPcOpen())window.__closeClassPc();if(!force&&!aerialAllowed()){if(typeof rtToast==='function')rtToast('航拍视角暂未开放 · 管理员后台可开启');return false}resetMotion();dormReturn=null;inside=room.visible=false;land.visible=world.visible=true;target.set(0,5.4,-54);actor.position.set(0,.1,14);yaw=0;pitch=.214;dist=innerWidth<innerHeight?123:107;switchMode(0,false,true);return true}
 $('home').onclick=()=>home()
 // 分块碰撞，水平面用圆与朝向盒相交。显式墙、自动道具和室内各自判定。
 const buckets=new Map()
@@ -860,6 +887,7 @@ function advanceClassDoors(dt){
 }
 onkeydown=e=>{if(window.__rtKeyFilter&&window.__rtKeyFilter(e))return;if(window.__rtBlockGameplay)return;if(e.code==='KeyM'&&!e.repeat){if(document.pointerLockElement)document.exitPointerLock?.();showMap();return}if($('dlg').open)return;
  if(e.code==='KeyO'&&inside&&mode){if(!e.repeat)cycleClassDoor();return}
+ if(e.code==='KeyR'&&nearClassPc()&&window.__openClassPc){if(!e.repeat){e.preventDefault();window.__openClassPc();}return}
  if(e.code==='KeyP'&&mode&&!riding&&!flying){if(!e.repeat)setPace(pace+1);return}
  if(e.code==='KeyQ'&&riding&&rideType===1){if(!e.repeat)ringBell();return}
  if(e.code==='KeyV'){if(!e.repeat)chooseVehicle();return}
@@ -1353,7 +1381,7 @@ function frame(now){
    actor.position.x+=(sx-actor.position.x)*min(1,dt*8)
    actor.position.z+=(sz-actor.position.z)*min(1,dt*8)
   }
-  if(air<=0){if(vy< -2.4&&!riding)stepSound(0,true);air=vy=0;if(!inside)actor.position.y=walkY(actor.position.x,actor.position.z);actions()}
+  if(air<=0){if(vy< -2.4&&!riding)stepSound(0,true);air=vy=0;if(typeof heliFall!=='undefined')heliFall=false;if(!inside)actor.position.y=walkY(actor.position.x,actor.position.z);actions()}
   dirty=true
  }
  if(flying)flyHeli(dt,dx,dz)
@@ -1366,6 +1394,7 @@ function frame(now){
  if(!inside&&meadowTiles.some(t=>(t.center.x-cam.position.x/siteScale)**2+(t.center.z-cam.position.z/siteScale)**2+(cam.position.y/siteScale)**2<625))dirty=true
  if(foliageEnabled.value&&!inside&&cam.position.y/siteScale<24&&leafSources.some(([x,z])=>Math.hypot(x-cam.position.x/siteScale,z-cam.position.z/siteScale)<34))dirty=true
  if(dirty){
+ if(mode&&inside&&$('pcBtn')){const showPc=nearClassPc();if($('pcBtn').hidden===showPc){$('pcBtn').hidden=!showPc;actions()}}
  if(mode&&!inside&&!riding&&!flying){let label=nearby()?'上车 · E':'召车 · E';if($('ride').textContent!==label)$('ride').textContent=label;if($('heliBtn')&&typeof heliNear==='function'){let hl=heliNear()?'登机 · F':'直升机 · F';if($('heliBtn').textContent!==hl)$('heliBtn').textContent=hl}}
  basketball.advance(dt,run)
  animateStudent(dt,basketball.busy||run)

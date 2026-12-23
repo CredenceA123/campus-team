@@ -297,14 +297,15 @@ function panel(x,y,z,w,h,c,a=0,m=basic){put(plane,m,c,x,y,z,w,h,1,a)}
 function ring(x,z,r,t,c,y=.06,l=0,u=tau,n=72){for(let i=0;i<n;i++){let a=l+(i+.5)*(u-l)/n;ground(x+sin(a)*r,z+cos(a)*r,r*(u-l)/n*1.02,t,c,y,basic,a)}}
 const labels={}
 function sign(txt,x,y,z,w,h,col='#ffc355',a=0,vertical=false,bg='',font='STXingkai,KaiTi,serif'){
- let key=[txt,col,vertical,bg,font].join('-')
+ const inRoom=base===room
+ let key=[txt,col,vertical,bg,font,inRoom?1:0].join('-')
  if(!labels[key]){
  let t=texture(vertical?160:Math.min(2048,150*txt.length),vertical?150*txt.length:170,(ctx,w,h)=>{
  if(bg){ctx.fillStyle=bg;ctx.fillRect(0,0,w,h)}
  ctx.fillStyle=col;ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='bold 128px '+font
  ctx.shadowColor='#261800';ctx.shadowOffsetX=3;ctx.shadowOffsetY=5;ctx.shadowBlur=5;if(col==='#ffbd42'){ctx.shadowColor='#ff7e12';ctx.shadowBlur=16;ctx.shadowOffsetX=ctx.shadowOffsetY=0}
  Array.from(txt).forEach((ch,i)=>ctx.fillText(ch,vertical?w/2:w*(i+.5)/txt.length,vertical?h*(i+.53)/txt.length:h*.54,148))})
- labels[key]=new T.MeshBasicMaterial({map:t,alphaTest:col==="#ffbd42"?.09:.4})}
+ labels[key]=inRoom?mat({map:t,alphaTest:.4,roughness:.88}):new T.MeshBasicMaterial({map:t,alphaTest:col==="#ffbd42"?.09:.4})}
  panel(x,y,z,w,h,0xffffff,a,labels[key])}
 const ao=new T.MeshBasicMaterial({map:texture(128,128,(g,w,h)=>{let f=g.createRadialGradient(64,64,0,64,64,64);f.addColorStop(0,'rgba(26,20,24,0.56)');f.addColorStop(.5,'rgba(25,21,28,0.22)');f.addColorStop(1,'rgba(24,18,20,0)');g.fillStyle=f;g.fillRect(0,0,w,h)}),transparent:true,depthWrite:false})
 function shade(x,z,w,d,y=.09){ground(x,z,w,d,0xffffff,y,ao)}
@@ -1665,6 +1666,41 @@ function jxPhoto(data){
 
  return mat({map:tex})
 }
+// 647 班隐私模糊贴图：加载后在离屏 Canvas 上对指定区域（默认全图）做下采样马赛克 + 高斯模糊，避免显示真实姓名与成绩单
+function blurredPhoto(data,boxes=null,blurPx=18){
+ const src=/^(?:data:|https?:\/\/|\/assets\/)/.test(data)?data:'data:image/jpeg;base64,'+data
+ const c=document.createElement('canvas');c.width=1024;c.height=576
+ const g=c.getContext('2d');g.fillStyle='#243b35';g.fillRect(0,0,c.width,c.height)
+ const tex=new T.CanvasTexture(c);tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=8
+ jxMaps.push(new Promise(resolve=>{
+  const img=new Image()
+  img.onload=()=>{
+   const w=Math.min(1280,img.naturalWidth||1024),h=Math.round(w*(img.naturalHeight||576)/(img.naturalWidth||1024))
+   c.width=w;c.height=h
+   const ctx=c.getContext('2d')
+   ctx.drawImage(img,0,0,w,h)
+   const regions=boxes||[[0,0,1,1]]
+   const tmp=document.createElement('canvas')
+   for(const [rx,ry,rw,rh] of regions){
+    const x=Math.floor(rx*w),y=Math.floor(ry*h),bw=Math.ceil(rw*w),bh=Math.ceil(rh*h)
+    const sw=Math.max(8,Math.round(bw/20)),sh=Math.max(6,Math.round(bh/20))
+    tmp.width=sw;tmp.height=sh
+    const tg=tmp.getContext('2d')
+    tg.imageSmoothingEnabled=true
+    tg.drawImage(img,x*(img.naturalWidth/w),y*(img.naturalHeight/h),bw*(img.naturalWidth/w),bh*(img.naturalHeight/h),0,0,sw,sh)
+    ctx.save()
+    ctx.beginPath();ctx.rect(x,y,bw,bh);ctx.clip()
+    ctx.filter=`blur(${blurPx}px)`
+    ctx.drawImage(tmp,x-blurPx,y-blurPx,bw+blurPx*2,bh+blurPx*2)
+    ctx.restore()
+   }
+   tex.needsUpdate=true;dirty=true;resolve()
+  }
+  img.onerror=()=>resolve()
+  img.src=src
+ }))
+ return mat({map:tex,roughness:.9})
+}
 // 647班实物的局部纹理坐标，按照片左上角归一化
 function artifact(m,x,y,z,w,h,a,uv,flat=false,ribs=0,mask=0){
  const g=new T.PlaneGeometry(w,h,80,16),{position:p,uv:t}=g.attributes
@@ -2273,6 +2309,9 @@ const gateStart=zoneStart()
  // Follow the bend outside the northern ramp, then meet the east gate.
  fence(eastFence,-182,Math.hypot(137-eastFence,21),atan2(21,137-eastFence))
  fence(137,-203,68,pi/2);fence(137,-283,152,pi/2)
+ // 男女生宿舍区域之间的校园外围同款围墙（位于 x=-37 中线，避开 z=-332 沥青干道与 z=-423 北环路）
+ area='男女生宿舍分隔围墙'
+ fence(-37,-340,77,pi/2)
  area='东校门'
 }
 ground(140,-263,8,16,0x73934c,.062,grass)
@@ -4629,7 +4668,8 @@ function interiorHit(x,z,camera=false,eyeY=null){
 ;(()=>{
  base=room
  const wall=0xf1ebdf,pale=0xf6f5e9,metal=0x929999,edge=0x707d7b,wood=0xe3bb7a,oak=0xa45d32,board=0x193d39,strip=0x83352c,
-  canvas=(w,h,fn)=>new T.MeshBasicMaterial({map:texture(w,h,fn)}),
+  canvas=(w,h,fn)=>mat({map:texture(w,h,fn),roughness:.88}),
+  screenCanvas=(w,h,fn)=>new T.MeshBasicMaterial({map:texture(w,h,fn)}),
   print=(x,y,z,w,h,m,a=0)=>panel(x,y,z,w,h,0xffffff,a,m)
  const newDoor=jxPhoto('ATLAS_refb141'),oldDoor=jxPhoto('ATLAS_ref23a0')
  // 304门左侧的横砖与竖砖。各砖以独立UV拼接，避免拉宽长墙。
@@ -4783,19 +4823,19 @@ function interiorHit(x,z,camera=false,eyeY=null){
  B(0,1.71,4.826+ext,6.06,1.49,.095,edge)
  for(let j=-1;j<=1;j++){
   B(j*2,1.71,4.77+ext,1.966,1.434,.039,board)
-  const [photo,uv]=[
-   ['ATLAS_board1a42',[.10,.002,.866,.966,.107,0,.878]],
-   ['ATLAS_boardddb0',[.08,0,.849,.945,.084,0,.858]],
-   ['ATLAS_boardbcaa',[.137,.084,.842,.999,.11,0,.843]]
+  const [photo,uv,blurBoxes]=[
+   ['ATLAS_board1a42',[.10,.002,.866,.966,.107,0,.878],[[.08,0,.84,.98]]],
+   ['ATLAS_boardddb0',[.08,0,.849,.945,.084,0,.858],[[.84,0,.16,1]]],
+   ['ATLAS_boardbcaa',[.137,.084,.842,.999,.11,0,.843],[[.11,.25,.76,.75]]]
   ][j+1]
-  artifact(new T.MeshBasicMaterial({map:jxPhoto(photo).map}),j*2,1.71,4.747+ext,1.96,1.43,pi,uv)
+  artifact(blurredPhoto(photo,blurBoxes,16),j*2,1.71,4.747+ext,1.96,1.43,pi,uv)
  }
  // The upper wall is recessed 38 mm behind the wainscot. Fill only behind the print.
  const noticeZ=8.105,noticeY=1.365,noticeW=1.54,noticeH=.89
  const topY=noticeY+noticeH/2,trimY=1.052
  B(3.916,(topY+trimY)/2,noticeZ,.038,topY-trimY,noticeW,wall)
  B(3.896,noticeY,noticeZ,.002,noticeH,noticeW,0x933336)
- artifact(new T.MeshBasicMaterial({map:jxPhoto('ATLAS_admission55').map}),3.894,noticeY,noticeZ,noticeW,noticeH,-pi/2,[0,.041,1,.973,.047,0,.944])
+ artifact(blurredPhoto('ATLAS_admission55',[[0,.16,1,.84]],20),3.894,noticeY,noticeZ,noticeW,noticeH,-pi/2,[0,.041,1,.973,.047,0,.944])
  for(const x of [-3,-1,1,3]){
   B(x,1.71,4.742+ext,.046,1.48,.041,0xb0a99c)
   B(x,1.48,4.715+ext,.021,.114,.016,edge)
@@ -4821,7 +4861,7 @@ function interiorHit(x,z,camera=false,eyeY=null){
  }
  B(0,1.006,-4.668,5.61,.056,.166,enamel)
  B(0,1.77,-4.652,2.34,1.414,.08,ink)
- print(0,1.77,-4.606,2.27,1.34,canvas(1024,600,(g,w,h)=>{
+ print(0,1.77,-4.606,2.27,1.34,screenCanvas(1024,600,(g,w,h)=>{
   const grad=g.createLinearGradient(0,0,w,h);grad.addColorStop(0,'#1eb7f5');grad.addColorStop(1,'#093caa')
   g.fillStyle=grad;g.fillRect(0,0,w,h);g.fillStyle='#68d3fc'
   for(let i=0;i<4;i++)g.fillRect(588+i%2*97,180+Math.floor(i/2)*100,92,94)
@@ -5125,6 +5165,58 @@ function interiorHit(x,z,camera=false,eyeY=null){
  stool(-3.22,3.75+rowGrowth,false,.59)
  stool(-2.62,3.92+rowGrowth,false,-.21)
  for(let k=0;k<12;k++)B(-2.62+jitter(.061),.49+k*.013,3.92+rowGrowth+jitter(.02),.294,.012,.246,cream,jitter(.37))
+ // 教室后方与宿舍共用的三国杀卡牌程序贴图与摆放函数
+ const sgsCardBack=canvas(128,180,(g,w,h)=>{
+  g.fillStyle='#2a1612';g.fillRect(0,0,w,h)
+  g.strokeStyle='#c99a45';g.lineWidth=6;g.strokeRect(7,7,w-14,h-14)
+  g.strokeStyle='#8b5e24';g.lineWidth=2;g.strokeRect(14,14,w-28,h-28)
+  g.fillStyle='#592219';g.beginPath();g.arc(w/2,h/2,36,0,tau);g.fill()
+  g.strokeStyle='#d6aa55';g.lineWidth=3;g.stroke()
+  g.fillStyle='#f3d27d';g.textAlign='center';g.textBaseline='middle';g.font='bold 24px KaiTi,serif'
+  g.fillText('三国杀',w/2,h/2)
+ })
+ const sgsCardDefs=[
+  ['杀','♠ 7','#a62621','#f4ead5','基本牌'],
+  ['闪','♦ 2','#286b8a','#f4ead5','基本牌'],
+  ['桃','♥ 4','#c94a5a','#f6ece2','基本牌'],
+  ['无中生有','♥ 7','#7a3e8c','#f2ead8','锦囊牌'],
+  ['顺手牵羊','♠ 3','#3b6e4c','#f2ead8','锦囊牌'],
+  ['诸葛连弩','♣ 1','#594a3c','#efe7d5','装备牌'],
+  ['忠臣','★','#b88424','#f7ebd0','身份牌'],
+  ['反贼','★','#2c7848','#eef5e8','身份牌']
+ ]
+ const sgsFaces=sgsCardDefs.map(([title,suit,col,bg,tag])=>canvas(128,180,(g,w,h)=>{
+  g.fillStyle='#cbb282';g.fillRect(0,0,w,h)
+  g.fillStyle=bg;g.fillRect(6,6,w-12,h-12)
+  g.strokeStyle=col;g.lineWidth=3;g.strokeRect(10,10,w-20,h-20)
+  g.fillStyle=col;g.fillRect(14,14,w-28,28)
+  g.fillStyle='#fffaf0';g.font='bold 15px SimHei';g.textAlign='left';g.textBaseline='middle';g.fillText(suit,20,28)
+  g.font='bold 12px SimHei';g.textAlign='right';g.fillText(tag,w-18,28)
+  g.fillStyle=col;g.globalAlpha=.14;g.beginPath();g.arc(w/2,102,36,0,tau);g.fill();g.globalAlpha=1
+  g.fillStyle=col;g.textAlign='center';g.font=(title.length>2?'bold 24px':'bold 44px')+' KaiTi,STKaiti,serif'
+  g.fillText(title,w/2,104)
+  g.fillStyle='#6c5a44';g.font='11px SimSun';g.fillText('三国杀 · 校园典藏',w/2,156)
+ }))
+ function placeSgsSet(x,y,z,yaw0=0){
+  // 牌盒（暗红烫金）
+  B(x-.11*cos(yaw0),y+.016,z+.11*sin(yaw0),.072,.032,.102,0x7e1f1c,yaw0+.12)
+  B(x-.11*cos(yaw0),y+.033,z+.11*sin(yaw0),.066,.003,.094,0xd6a74a,yaw0+.12)
+  // 摸牌堆（背面朝上）
+  for(let k=0;k<7;k++){
+   B(x+.08*cos(yaw0),y+.002+k*.0024,z-.08*sin(yaw0),.063,.002,.089,0xe9dfcb,yaw0-.08+k*.015)
+   if(k===6)put(plane,sgsCardBack,white,x+.08*cos(yaw0),y+.0035+k*.0024,z-.08*sin(yaw0),.063,.089,1,yaw0-.08+k*.015,-pi/2)
+  }
+  // 摊开的对局手牌与出牌区
+  for(let i=0;i<6;i++){
+   const ang=yaw0+(i-2.5)*.38,rad=.06+.04*(i%2)
+   const cx=x+cos(ang)*rad,cz=z+sin(ang)*rad
+   B(cx,y+.0015+i*.0006,cz,.063,.0016,.089,0xf2ead6,ang+.4)
+   put(plane,sgsFaces[i%sgsFaces.length],white,cx,y+.0026+i*.0006,cz,.063,.089,1,ang+.4,-pi/2)
+  }
+ }
+ // 教室后方书柜顶面摆放两处三国杀牌局装饰
+ placeSgsSet(-1.45,.956,4.55+ext,.22)
+ placeSgsSet(.85,.956,4.56+ext,-.35)
  // 门扇末端遮住桶身的一部分，后柜向窗侧让位
  const bx=2.86,bz=10.02+extra647
  const blackBin=new T.MeshStandardMaterial({roughness:.62})
@@ -5378,6 +5470,10 @@ function interiorHit(x,z,camera=false,eyeY=null){
    for(let j=0;j<5;j++)B(x+s*.277,.861+j*.022,z-.48,.306,.027,.245,j%2?0xf3e5ce:0x73a2ab)
    Y(x+s*.352,.9,z+.35,.062,.22,0x7aa3b9)
   }
+  // 宿舍内景书桌与下铺摆放三国杀卡牌装饰
+  placeSgsSet(x+s*.16,.786,-.82,s>0?.4:-.35)
+  placeSgsSet(x+s*.16,.786,2.95,s>0?-.28:.5)
+  placeSgsSet(x-s*.1,.615,1.02,s>0?.18:-.22)
  }
  area='礼堂 · 舞台与座席'
  const mid=-34,velvet=0x832233

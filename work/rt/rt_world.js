@@ -107,6 +107,62 @@ rtWater.position.set(pondX, .219, pondZ);
 rtWater.renderOrder = 3;
 rtWater.name = 'RT · 实时倒影池';
 land.add(rtWater);
+// 田径场可选积水淹没效果：水面高度 y = -0.02，刚好与四周观众台顶（y = 0）平齐
+const rtFloodGeo = new T.PlaneGeometry(103.3, 179, 1, 1);
+const rtFloodMat = new T.ShaderMaterial({
+  transparent: true, depthTest: true, depthWrite: false, side: T.DoubleSide,
+  uniforms: {
+    uTime: rtWaterU.uTime, uSunDir: rtWaterU.uSunDir, uSunColor: rtWaterU.uSunColor,
+    uSkyColor: rtWaterU.uSkyColor, uNight: rtWaterU.uNight
+  },
+  vertexShader: `varying vec3 vWorld;varying vec2 vUv;
+void main(){vUv=uv;vec4 wp=modelMatrix*vec4(position,1.);vWorld=wp.xyz;gl_Position=projectionMatrix*viewMatrix*wp;}`,
+  fragmentShader: `varying vec3 vWorld;varying vec2 vUv;
+uniform float uTime,uNight;uniform vec3 uSunDir,uSunColor,uSkyColor;
+float fwh(vec2 p){
+ float t=uTime;
+ return sin(p.x*1.15+p.y*.82+t*1.05)*.042+sin(p.x*2.65-p.y*1.95-t*1.55)*.022+sin(p.y*4.3+p.x*.95+t*2.1)*.012;
+}
+void main(){
+ vec2 p=vWorld.xz/${siteScale};float e=.08;
+ float h0=fwh(p);vec2 g=vec2(fwh(p+vec2(e,0.))-h0,fwh(p+vec2(0.,e))-h0)/e;
+ vec3 N=normalize(vec3(-g.x,1.,-g.y));
+ vec3 V=normalize(cameraPosition-vWorld);
+ float ndv=max(dot(N,V),0.);
+ float F=.06+.94*pow(1.-ndv,4.2);
+ vec3 sd=normalize(uSunDir);
+ vec3 R=reflect(-V,N);
+ float spec=pow(max(dot(R,sd),0.),180.);
+ vec3 deep=vec3(.04,.13,.16)*(1.-.65*uNight);
+ vec3 refl=uSkyColor*(.72+.22*uNight);
+ vec3 col=mix(deep,refl,clamp(F*.92+.24,0.,.92));
+ col+=uSunColor*spec*.75;
+ float ex=min(vUv.x,1.-vUv.x),ey=min(vUv.y,1.-vUv.y),edge=min(ex,ey);
+ float foam=smoothstep(.022,.0,edge)*(.5+.5*sin(uTime*2.+p.x*1.9+p.y*1.7));
+ col+=vec3(.78,.86,.9)*foam*.26*(1.-.6*uNight);
+ float alpha=clamp(.66+.26*F+foam*.12,.58,.92);
+ gl_FragColor=vec4(col,alpha);
+}`
+});
+const rtFloodWater = new T.Mesh(rtFloodGeo, rtFloodMat);
+rtFloodWater.rotation.x = -Math.PI / 2;
+rtFloodWater.position.set(fx, -0.02, fz);
+rtFloodWater.renderOrder = 4;
+rtFloodWater.visible = false;
+rtFloodWater.name = 'RT · 田径场积水';
+land.add(rtFloodWater);
+window.__stadiumFlooded = false;
+window.setStadiumFlood = function (on) {
+  const flag = !!on;
+  window.__stadiumFlooded = flag;
+  rtFloodWater.visible = flag;
+  const btn = document.getElementById('floodBtn');
+  if (btn) btn.setAttribute('aria-pressed', String(flag));
+  if (typeof dirty !== 'undefined') dirty = true;
+  if (typeof rtToast === 'function') rtToast(flag ? '已开启田径场积水淹没（水面与四周观众台平齐）' : '已排空田径场积水');
+};
+const floodBtnEl = document.getElementById('floodBtn');
+if (floodBtnEl) floodBtnEl.addEventListener('click', e => { e.currentTarget.blur(); window.setStadiumFlood(!window.__stadiumFlooded); });
 const rtOldPond = [];
 land.traverse(o => { if (o.isMesh && o.material === pondSurface) rtOldPond.push(o); });
 
