@@ -73,8 +73,16 @@ void ACampusMode::AddPart(FName Id,FName Kind,FVector Centre,FVector Dim,FColor 
    const double Span=WallPanel?55.:(Kind=="stone"&&Size.Z>=14&&Size.Z<=36&&Size.X>240&&Size.Y>240)?410.:155.;
    const int NX=FMath::CeilToInt(Size.X/Span),NY=FMath::CeilToInt(Size.Y/Span),NZ=FMath::CeilToInt(Size.Z/(WallPanel?46.:140.));
    const FVector Step(Size.X/NX,Size.Y/NY,Size.Z/NZ);
+   if(WallPanel){
+    for(int layer=0;layer<FMath::Min(NX,NY);layer++){
+     // Each wall skin uses contiguous columns with height as the fast axis.
+     Walls.Add(FWallGrid{Blocks.Num()+layer*FMath::Max(NX,NY)*NZ,FMath::Max(NX,NY),NZ,NX>=NY});
+    }
+   }
    for(int i=0;i<NX;i++)for(int j=0;j<NY;j++)for(int k=0;k<NZ;k++){
-    const FVector Local=Offset-Size*.5+Step*FVector(i+.5,j+.5,k+.5);
+    const int Seq=i*NY+j;
+    const bool Reorder=WallPanel&&NX>NY;
+    const FVector Local=Offset-Size*.5+Step*FVector((Reorder?Seq%NX:i)+.5,(Reorder?Seq/NX:j)+.5,k+.5);
     SpawnBox(Centre+Orient.RotateVector(Local),Step,Color,Kind,Yaw,false);
    }
   };
@@ -245,6 +253,7 @@ void ACampusMode::Switch(bool Active){
   Pawn->SetActorLocation(Active?LastPlay:LastWalk,false,nullptr,ETeleportType::TeleportPhysics);
  }
  Sandbox=Active;
+ for(auto& Mark:Scars)Mark.Value->SetVisibility(Active);
  for(auto* Tube:Barrel)Tube->SetVisibility(false);
  if(Flash)Flash->SetIntensity(0);
  if(Glow)Glow->SetIntensity(0);
@@ -285,6 +294,8 @@ void ACampusMode::ResetScene(){
  const bool Active=Sandbox;
  Switch(false);
  for(auto* Box:Loose)if(!Furniture.Contains(Box))Box->DestroyComponent();
+ for(auto& Mark:Scars)Mark.Value->DestroyComponent();
+ Scars.Reset();Rim.Reset();Islands=0;
  Queue.Reset();Falling.Reset();Dropped=Chains=0;MaxTilt=0;
  Loose.Reset();Broken.Reset();Speeds.Reset();Spins.Reset();InitialPoses.Reset();
  for(auto& B:Blocks)B.Gone=false;
@@ -425,6 +436,17 @@ void ACampusMode::Verify(){
  if(Age>120){FPlatformMisc::RequestExitWithStatus(false,4);return;}
  if(Shot){
   if(Stage==0&&Age>2&&!Sandbox)Switch(true);
+  if(Stage==2&&Age>8.6&&!FScreenshotRequest::IsScreenshotRequested()){
+   auto* PC=GetWorld()->GetFirstPlayerController();
+   PC->GetPawn()->SetActorLocation({-1830,-2950,108});
+   PC->SetControlRotation(FRotator(9,-7,0));
+   Blast({-695,-3100,300},{-1,0,0});
+   Stage=3;
+  }
+  if(Stage==3&&Age>12.2){
+   FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/TEXT("Wall.png"),true,false);
+   Stage=4;
+  }
   if(Age>5.65&&Stage==0&&HitCount==0){
    Blast({-1146,-100,960},{-1,0,0});FireTime=Age;
   }
@@ -434,8 +456,8 @@ void ACampusMode::Verify(){
   }else if(Age>8&&Stage==1&&!FScreenshotRequest::IsScreenshotRequested()){
    FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/TEXT("Settled.png"),true,false);
    Stage=2;
-  }else if(Age>9&&Stage==2&&!FScreenshotRequest::IsScreenshotRequested()){
-   FPlatformMisc::RequestExit(false);Stage=3;
+  }else if(Age>13&&Stage==4&&!FScreenshotRequest::IsScreenshotRequested()){
+   FPlatformMisc::RequestExit(false);Stage=5;
   }
   return;
  }
@@ -473,6 +495,8 @@ void ACampusMode::Verify(){
   Switch(true);
   Blast({-694,-3100,950},{-1,0,0});
   int Crater=0;for(const auto& B:Blocks)if(B.Gone)++Crater;
+  for(const auto& Mark:Scars)if(!Check(!Blocks[Mark.Key].Gone,TEXT("mark owner")))return;
+  if(!Check(Scars.Num()>0,TEXT("fracture rim")))return;
   if(!Check(Crater>3&&Loose.Num()>9,TEXT("cannon")))return;
   Switch(false);Switch(true);
   Stage=4;ShotTime=Age;
@@ -491,9 +515,11 @@ void ACampusMode::Verify(){
   auto* Piece=*Child;
   Blast(Piece->GetComponentLocation(),FVector::UpVector);
   if(!Check(!Loose.Contains(Piece),TEXT("third hit")))return;
+  for(const auto& Mark:Scars)if(!Check(!Blocks[Mark.Key].Gone,TEXT("orphan mark")))return;
+  UE_LOG(LogTemp,Display,TEXT("JIEZI WALLS scars=%d detached=%d"),Scars.Num(),Islands);
   UE_LOG(LogTemp,Display,TEXT("JIEZI REBREAK PASS"));
   ResetScene();
-  if(!Check(!Blocks.ContainsByPredicate([](const FBlock& B){return B.Gone;}),TEXT("restore")))return;
+  if(!Check(Scars.IsEmpty()&&!Blocks.ContainsByPredicate([](const FBlock& B){return B.Gone;}),TEXT("restore")))return;
   UE_LOG(LogTemp,Display,TEXT("JIEZI PANELS %d crater %d"),Blocks.Num(),Crater);
   UE_LOG(LogTemp,Display,TEXT("JIEZI PASS fracture motion walk resume reset throw"));
   Stage=3;FPlatformMisc::RequestExit(false);
@@ -567,7 +593,10 @@ void ACampusMode::Blast(FVector Point,FVector Normal){
    if(Dist<525)Schedule(int(&B-Blocks.GetData()),.08f+float(Dist)*.00065f,0,Normal);
    continue;
   }
-  if(Dist>325.+R.FRandRange(-38,38))continue;
+  const FVector Delta=P-Point;
+  const double A=FMath::Atan2(Delta.Z,FVector::DotProduct(Delta,FVector::CrossProduct(Normal,FVector::UpVector)));
+  const double Edge=319.+47.*FMath::Sin(A*5+HitCount)+27.*FMath::Cos(A*9)+R.FRandRange(-31,31);
+  if(Dist>Edge)continue;
   B.Gone=true;
   auto Hidden=B.Pose;
   Hidden.SetLocation({0,0,-100000});
@@ -594,6 +623,7 @@ void ACampusMode::Blast(FVector Point,FVector Normal){
    Loose.Add(Bit);Speeds.Add(FVector::ZeroVector);Spins.Add(FVector::ZeroVector);
   }
  }
+ CleanWalls(Point,true);
  Trim();
 }
 
@@ -696,7 +726,11 @@ void ACampusMode::Detach(const FDrop& Drop){
  for(auto& Face:Blocks){
   if(Face.Gone||IsPlate(Face))continue;
   const auto Q=Face.Pose.GetLocation();
-  if(FMath::Abs(Q.Z-P.Z)>170||FVector::Dist2D(P,Q)>D.X*.5+94)continue;
+  const double Spread=D.X*.5+(Face.Kind=="stone"?86.:144.);
+  const double Radius=FMath::Square((Q.Z-P.Z)/200.)+FMath::Square(FVector::Dist2D(P,Q)/Spread);
+  if(Radius>1.48)continue;
+  const double Jag=.21*FMath::Sin(Q.Y*.035+Q.X*.026+Q.Z*.018)+.13*FMath::Cos(Q.Z*.09-Q.X*.057);
+  if(Radius>1.+Jag+R.FRandRange(-.10,.10))continue;
   Face.Gone=true;
   Hidden=Face.Pose;Hidden.SetLocation({0,0,-100000});
   Face.Batch->UpdateInstanceTransform(Face.Index,Hidden,true,true,true);
@@ -710,6 +744,7 @@ void ACampusMode::Detach(const FDrop& Drop){
   Chip->SetPhysicsAngularVelocityInDegrees(R.VRand()*320);
   Loose.Add(Chip);Speeds.Add(FVector::ZeroVector);Spins.Add(FVector::ZeroVector);
  }
+ CleanWalls(P,false);
  Trim();
 }
 
@@ -797,4 +832,164 @@ int ACampusMode::Refracture(FVector Point,FVector Normal){
   }
  }
  return Hits.Num();
+}
+
+void ACampusMode::Scar(int Index,FVector P,FVector Dimensions,FQuat Rotation,bool Stone){
+ if(Scars.Num()>=1800)return;
+ auto* Mark=SpawnBox(P,Dimensions,Stone?FColor(121,112,102):FColor(38,32,29),"paint",0,true);
+ Mark->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+ Mark->SetWorldRotation(Rotation);
+ Mark->SetCastShadow(Stone);
+ if(Stone){
+  Mark->SetStaticMesh(Rocks[(Index+Scars.Num())%4]);
+  Mark->SetMaterial(0,Concrete);
+ }
+ Scars.Add(Index,Mark);
+}
+
+void ACampusMode::CleanWalls(FVector Point,bool Cracks){
+ FRandomStream R(819+HitCount);
+ int LooseBudget=22,RayBudget=18;
+ TArray<int> Plates;
+ for(int k=0;k<Blocks.Num();k++)if(!Blocks[k].Gone&&IsPlate(Blocks[k]))Plates.Add(k);
+ for(const auto& G:Walls){
+  const int N=G.Across*G.Rows;
+  const auto& First=Blocks[G.Base];
+  const FVector Ext=First.Pose.GetScale3D()*100.;
+  const auto Rot=First.Pose.GetRotation();
+  const FVector U=Rot.RotateVector(G.AlongX?FVector::ForwardVector:FVector::RightVector);
+  const FVector Z=FVector::UpVector;
+  const FVector W=FVector::CrossProduct(U,Z);
+  const double Width=G.AlongX?Ext.X:Ext.Y,Depth=G.AlongX?Ext.Y:Ext.X;
+  const FVector Origin=First.Pose.GetLocation();
+  const FVector Delta=Point-Origin;
+  const double X=Delta.Dot(U),Y=Delta.Z,H=Delta.Dot(W);
+  if(FMath::Abs(H)>750||X< -750||X>Width*G.Across+750||Y< -750||Y>Ext.Z*G.Rows+750)continue;
+  auto Live=[&](int i){return i>=0&&i<N&&!Blocks[G.Base+i].Gone;};
+  TBitArray<> Seen(false,N);
+  TArray<int> Flood;
+  auto Visit=[&](int i){if(Live(i)&&!Seen[i]){Seen[i]=true;Flood.Add(i);}};
+  // Seed the wall base and edges touching intact floor panels.
+  for(int i=0;i<N;i+=G.Rows)Visit(i);
+  if(G.Rows>=3&&G.Across>=2){
+   for(int i=0;i<N;i++){
+    if(!Live(i)||Seen[i])continue;
+    if(i>=G.Rows&&i<N-G.Rows&&i%G.Rows!=G.Rows-1)continue;
+    const FVector C=Blocks[G.Base+i].Pose.GetLocation();
+    for(int Id:Plates){
+     const auto& Plate=Blocks[Id];
+     if(Plate.Gone||!IsPlate(Plate)||FMath::Abs(C.Z-Plate.Pose.GetLocation().Z)>Ext.Z*.5+22)continue;
+     auto D=Plate.Pose.InverseTransformPositionNoScale(C).GetAbs()-Plate.Pose.GetScale3D()*50;
+     if(D.X<=Ext.X*.5+4&&D.Y<=Ext.Y*.5+4){Visit(i);break;}
+    }
+   }
+  }
+  for(int k=0;k<Flood.Num();k++){
+   const int i=Flood[k];
+   Visit(i-G.Rows);Visit(i+G.Rows);
+   if(i%G.Rows)Visit(i-1);
+   if(i%G.Rows<G.Rows-1)Visit(i+1);
+  }
+  for(int i=0;i<N;i++)if(Live(i)&&!Seen[i]){
+   auto& B=Blocks[G.Base+i];B.Gone=true;++Islands;
+   auto Hidden=B.Pose;Hidden.SetLocation({0,0,-100000});
+   B.Batch->UpdateInstanceTransform(B.Index,Hidden,true,true,true);
+   if(LooseBudget-->0){
+    auto* Bit=SpawnBox(B.Pose.GetLocation(),Ext*.79,B.Color,"paint",Rot.Rotator().Yaw,true);
+    Bit->SetStaticMesh(Rocks[R.RandRange(0,3)]);Bit->SetMaterial(0,Concrete);
+    Bit->ComponentTags.Add("rubble");
+    Bit->SetCollisionResponseToChannel(ECC_Pawn,ECR_Ignore);
+    Bit->SetSimulatePhysics(true);
+    Bit->SetPhysicsLinearVelocity(R.VRand()*96+FVector(0,0,-65));
+    Bit->SetPhysicsAngularVelocityInDegrees(R.VRand()*180);
+    Loose.Add(Bit);Speeds.Add(FVector::ZeroVector);Spins.Add(FVector::ZeroVector);
+   }
+  }
+  if(N<4||Depth<6)continue;
+  for(int i=0;i<N;i++)if(Live(i)&&!Rim.Contains(G.Base+i)){
+   FVector Side;
+   if(i>=G.Rows&&!Live(i-G.Rows))Side=-U;
+   else if(i+G.Rows<N&&!Live(i+G.Rows))Side=U;
+   else if(i%G.Rows&&!Live(i-1))Side=-Z;
+   else if(i%G.Rows<G.Rows-1&&!Live(i+1))Side=Z;
+   else continue;
+   Rim.Add(G.Base+i);
+   const FVector Center=Blocks[G.Base+i].Pose.GetLocation();
+   const FVector Along=Side.Z==0?Z:U;
+   const double L=Side.Z==0?Ext.Z:Width;
+   const FVector Lip=Center+Side*(Side.Z==0?Width:Ext.Z)*.46;
+   for(int j=0;j<3;j++){
+    const FVector At=Lip+Along*((j-1)*L*.32);
+    Scar(G.Base+i,At,{L*.61,Depth*1.16,R.FRandRange(18,49)},FRotationMatrix::MakeFromXZ(Along,Side).ToQuat(),true);
+   }
+   if(RayBudget<=0||R.FRand()>(Cracks?.45:.23))continue;
+   --RayBudget;
+   const FVector Face=(Cracks?H:-H)>=0?W:-W;
+   FVector Tip=Center+Face*(Depth*.5+.68)+Side*8;
+   const FVector Dir=((Center-Point).GetSafeNormal2D().Dot(U)*U+Z*((Center.Z-Point.Z)/340.)-Side*.6).GetSafeNormal();
+   const FVector Cross=Face.Cross(Dir);
+   for(int j=0;j<12;j++){
+    const FVector End=Tip+Dir*R.FRandRange(8,19)+Cross*R.FRandRange(-7,7);
+    const FVector Mid=(End+Tip)*.5;
+    int Col=FMath::RoundToInt((Mid-Origin).Dot(U)/Width);
+    int Row=FMath::RoundToInt((Mid-Origin).Z/Ext.Z);
+    if(Col<0||Col>=G.Across||Row<0||Row>=G.Rows||!Live(Col*G.Rows+Row))break;
+    const int WallIndex=G.Base+Col*G.Rows+Row;
+    Scar(WallIndex,Mid,{(End-Tip).Size()+.8,3.1-.209*j,.75},FRotationMatrix::MakeFromXZ(End-Tip,Face).ToQuat(),false);
+    if(j==3||j==7){
+     const FVector Branch=Dir*10+Cross*R.FRandRange(9,17);
+     Scar(WallIndex,Tip+Branch*.5,{Branch.Size(),1.1,.72},FRotationMatrix::MakeFromXZ(Branch,Face).ToQuat(),false);
+    }
+    Tip=End;
+   }
+  }
+ }
+ // Cross-check window trims and short wall strips that have their own local grids.
+ struct FNear {int Id; FBox Box;};
+ TArray<FNear> Nearby;
+ for(int i=0;i<Blocks.Num();i++){
+  const auto& B=Blocks[i];
+  if(B.Gone||(B.Pose.GetLocation()-Point).GetAbsMax()>840)continue;
+  auto Bounds=FBox(FVector(-50),FVector(50)).TransformBy(B.Pose);
+  Nearby.Add(FNear{i,Bounds.ExpandBy(2.5)});
+ }
+ Nearby.Sort([](const FNear& A,const FNear& B){return A.Box.Min.Z<B.Box.Min.Z;});
+ TArray<int> Parent;
+ auto Root=[&](int A){
+  while(Parent[A]!=A){Parent[A]=Parent[Parent[A]];A=Parent[A];}
+  return A;
+ };
+ for(int i=0;i<Nearby.Num();i++)Parent.Add(i);
+ for(int i=0;i<Nearby.Num();i++){
+  const auto& Box=Nearby[i].Box;
+  for(int j=i+1;j<Nearby.Num()&&Nearby[j].Box.Min.Z<=Box.Max.Z;j++){
+   if(Box.Intersect(Nearby[j].Box))Parent[Root(j)]=Root(i);
+  }
+ }
+ TSet<int> Fixed;
+ for(int i=0;i<Nearby.Num();i++){
+  const auto& Item=Nearby[i];
+  if(Item.Box.Min.Z<=3||(Item.Box.GetCenter()-Point).GetAbsMax()>600||IsPlate(Blocks[Item.Id]))
+   Fixed.Add(Root(i));
+ }
+ for(int i=0;i<Nearby.Num();i++){
+  if(Fixed.Contains(Root(i)))continue;
+  auto& B=Blocks[Nearby[i].Id];
+  B.Gone=true;++Islands;
+  auto Hidden=B.Pose;Hidden.SetLocation({0,0,-100000});
+  B.Batch->UpdateInstanceTransform(B.Index,Hidden,true,true,true);
+  if(LooseBudget--<=0)continue;
+  auto* Bit=SpawnBox(B.Pose.GetLocation(),B.Pose.GetScale3D()*80,B.Color,B.Kind,B.Pose.Rotator().Yaw,true);
+  if(B.Kind=="stone"){
+   Bit->SetStaticMesh(Rocks[R.RandRange(0,3)]);
+   Bit->SetMaterial(0,Concrete);Bit->ComponentTags.Add("rubble");
+  }
+  Bit->SetCollisionResponseToChannel(ECC_Pawn,ECR_Ignore);
+  Bit->SetSimulatePhysics(true);
+  Bit->SetPhysicsAngularVelocityInDegrees(R.VRand()*125);
+  Loose.Add(Bit);Speeds.Add(FVector::ZeroVector);Spins.Add(FVector::ZeroVector);
+ }
+ for(auto It=Scars.CreateIterator();It;++It)if(Blocks[It.Key()].Gone){
+  It.Value()->DestroyComponent();It.RemoveCurrent();
+ }
 }

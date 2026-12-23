@@ -43,6 +43,13 @@ public:
  void Verify();
  struct FBlock { UInstancedStaticMeshComponent* Batch; int32 Index; FTransform Pose; FName Kind; FColor Color; bool Gone; };
  TArray<FBlock> Blocks;
+ struct FWallGrid {int Base,Across,Rows; bool AlongX;};
+ TArray<FWallGrid> Walls;
+ TMultiMap<int,UStaticMeshComponent*> Scars;
+ TSet<int> Rim;
+ void CleanWalls(FVector Point,bool Cracks);
+ void Scar(int Index,FVector P,FVector Dimensions,FQuat Rotation,bool Stone);
+ int Islands=0;
  void Blast(FVector Point,FVector Normal);
  void Trim();
  void RemoveLoose(int Index);
