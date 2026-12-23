@@ -45,6 +45,8 @@ public:
  TArray<FBlock> Blocks;
  void Blast(FVector Point,FVector Normal);
  void Trim();
+ void RemoveLoose(int Index);
+ int Refracture(FVector Point,FVector Normal);
  UPROPERTY() TArray<TObjectPtr<UStaticMesh>> Slabs;
  UPROPERTY() TObjectPtr<UMaterialInterface> Concrete;
  struct FDrop {int Index; float Delay; int Generation; FVector Push;};

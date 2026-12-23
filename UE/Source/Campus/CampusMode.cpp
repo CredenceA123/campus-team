@@ -69,8 +69,9 @@ void ACampusMode::AddPart(FName Id,FName Kind,FVector Centre,FVector Dim,FColor 
   // Panelize in local space so that rotated window bands keep their original alignment.
   const FQuat Orient=FRotator(0,Yaw,0).Quaternion();
   auto Panel=[&](FVector Offset,FVector Size){
-   const double Span=(Kind=="stone"&&Size.Z>=14&&Size.Z<=36&&Size.X>240&&Size.Y>240)?410.:155.;
-   const int NX=FMath::CeilToInt(Size.X/Span),NY=FMath::CeilToInt(Size.Y/Span),NZ=FMath::CeilToInt(Size.Z/140.);
+   const bool WallPanel=Kind=="stone"&&Size.Z>38&&FMath::Min(Size.X,Size.Y)<=220;
+   const double Span=WallPanel?55.:(Kind=="stone"&&Size.Z>=14&&Size.Z<=36&&Size.X>240&&Size.Y>240)?410.:155.;
+   const int NX=FMath::CeilToInt(Size.X/Span),NY=FMath::CeilToInt(Size.Y/Span),NZ=FMath::CeilToInt(Size.Z/(WallPanel?46.:140.));
    const FVector Step(Size.X/NX,Size.Y/NY,Size.Z/NZ);
    for(int i=0;i<NX;i++)for(int j=0;j<NY;j++)for(int k=0;k<NZ;k++){
     const FVector Local=Offset-Size*.5+Step*FVector(i+.5,j+.5,k+.5);
@@ -304,7 +305,7 @@ void ACampusMode::BreakPart(UStaticMeshComponent* Part,FVector Point,FVector Dir
   const FVector C=Part->GetComponentLocation()+R.RotateVector({0,Cell.Y*(I+.5-NY*.5),Cell.Z*(J+.5-NZ*.5)});
   auto* Chip=SpawnBox(C,Cell*.93,Glass?FColor(117,192,216):FColor(167,155,140),Glass?"glass":"stone",Part->GetComponentRotation().Yaw,true);
   Chip->SetStaticMesh(Rocks[Glass?Rand.RandRange(4,5):Rand.RandRange(0,3)]);
-  if(!Glass)Chip->SetMaterial(0,Concrete);
+  if(!Glass){Chip->SetMaterial(0,Concrete);Chip->ComponentTags.Add("rubble");}
   Chip->SetCollisionResponseToChannel(ECC_Pawn,ECR_Ignore);
   Chip->SetSimulatePhysics(true);
   Chip->SetMassOverrideInKg(NAME_None,Glass?.5f:4.f);
@@ -321,11 +322,15 @@ void ACampusMode::Trim(){
   int I=Furniture.Num();
   while(I<Loose.Num()&&Loose[I]->ComponentHasTag("slab"))++I;
   if(I==Loose.Num())I=Furniture.Num();
+  RemoveLoose(I);
+ }
+}
+
+void ACampusMode::RemoveLoose(int I){
   Falling.Remove(Loose[I]);
   if(Hand->GetGrabbedComponent()==Loose[I])Hand->ReleaseComponent();
   InitialPoses.Remove(Loose[I]);
   Loose[I]->DestroyComponent();Loose.RemoveAt(I);Speeds.RemoveAt(I);Spins.RemoveAt(I);
- }
 }
 
 void ACampusMode::Launch(FVector Direction){
@@ -475,6 +480,18 @@ void ACampusMode::Verify(){
   UE_LOG(LogTemp,Display,TEXT("SLAB TEST dropped=%d chained=%d tilt=%.2f"),Dropped,Chains,MaxTilt);
   if(!Check(Dropped>1&&MaxTilt>.12f&&Chains>0,TEXT("cascade")))return;
   int Crater=0;for(const auto& B:Blocks)if(B.Gone)++Crater;
+  auto** Found=Loose.FindByPredicate([](auto* L){return L->ComponentHasTag("slab");});
+  if(!Check(Found!=nullptr,TEXT("fallen slab")))return;
+  auto* Old=*Found;
+  const FVector Location=Old->GetComponentLocation();
+  Blast(Location,FVector::UpVector);
+  if(!Check(!Loose.Contains(Old),TEXT("second hit")))return;
+  auto** Child=Loose.FindByPredicate([](auto* L){return L->ComponentHasTag("split");});
+  if(!Check(Child!=nullptr,TEXT("new shards")))return;
+  auto* Piece=*Child;
+  Blast(Piece->GetComponentLocation(),FVector::UpVector);
+  if(!Check(!Loose.Contains(Piece),TEXT("third hit")))return;
+  UE_LOG(LogTemp,Display,TEXT("JIEZI REBREAK PASS"));
   ResetScene();
   if(!Check(!Blocks.ContainsByPredicate([](const FBlock& B){return B.Gone;}),TEXT("restore")))return;
   UE_LOG(LogTemp,Display,TEXT("JIEZI PANELS %d crater %d"),Blocks.Num(),Crater);
@@ -524,6 +541,7 @@ void ACampusHUD::DrawHUD(){
 
 void ACampusMode::Blast(FVector Point,FVector Normal){
  FRandomStream R(1771+HitCount++);
+ Refracture(Point,Normal);
  DustTime=Age;DustPoint=Point;DustNormal=Normal;
  if(Dust.IsEmpty()){
   auto* Ball=LoadObject<UStaticMesh>(nullptr,TEXT("/Engine/BasicShapes/Plane.Plane"));
@@ -560,14 +578,14 @@ void ACampusMode::Blast(FVector Point,FVector Normal){
    const FVector V=(P-Point).GetSafeNormal()+Normal*.8+R.VRand()*.7;
    FVector D=Size*FVector(R.FRandRange(.14,.49),R.FRandRange(.17,.56),R.FRandRange(.13,.49));
    D=D.ComponentMax(FVector(3));
-   const bool Slab=i==0&&Size.GetMin()>10;
+   const bool Slab=i==0&&Size.GetMin()>10&&B.Kind!="stone";
    if(Slab)D=Size*.85;
    else if(i==1)D*=.42;
    const bool Masonry=B.Kind=="stone";
    const uint8 Grey=R.RandRange(83,154);
    auto* Bit=SpawnBox(P+V*(Slab?18:65),D,Masonry?FColor(Grey,Grey-4,Grey-10):B.Color,Masonry?"paint":B.Kind,Slab?B.Pose.Rotator().Yaw:R.FRandRange(-180,180),true);
    if(B.Kind!="metal")Bit->SetStaticMesh(Rocks[Masonry?R.RandRange(0,3):R.RandRange(4,5)]);
-   if(Masonry)Bit->SetMaterial(0,Concrete);
+   if(Masonry){Bit->SetMaterial(0,Concrete);Bit->ComponentTags.Add("rubble");}
    Bit->SetCastShadow(Masonry);
    Bit->SetCollisionResponseToChannel(ECC_Pawn,ECR_Ignore);
    Bit->SetSimulatePhysics(true);
@@ -685,7 +703,7 @@ void ACampusMode::Detach(const FDrop& Drop){
   if(++Chips>6)continue;
   auto* Chip=SpawnBox(Q,FVector(R.FRandRange(9,35),R.FRandRange(12,49),R.FRandRange(5,23)),Face.Color,"paint",0,true);
   Chip->SetStaticMesh(Rocks[R.RandRange(0,3)]);
-  Chip->SetMaterial(0,Concrete);
+  Chip->SetMaterial(0,Concrete);Chip->ComponentTags.Add("rubble");
   Chip->SetCollisionResponseToChannel(ECC_Pawn,ECR_Ignore);
   Chip->SetSimulatePhysics(true);
   Chip->SetPhysicsLinearVelocity(Out*170+R.VRand()*120);
@@ -729,4 +747,54 @@ void ACampusMode::AdvanceFracture(float Dt){
    It.RemoveCurrent();
   }
  }
+}
+
+// A floor falls intact on first release. Later hits split loose concrete, including sleeping bodies.
+int ACampusMode::Refracture(FVector Point,FVector Normal){
+ struct FVictim {int Index;double Distance;};
+ TArray<FVictim> Hits;
+ for(int I=0;I<Loose.Num();++I){
+  auto* Body=Loose[I];
+  if(!Body->ComponentHasTag("slab")&&!Body->ComponentHasTag("rubble"))continue;
+  auto Pose=Body->GetComponentTransform();
+  const FVector Local=Pose.InverseTransformPositionNoScale(Point);
+  const FVector Extent=Pose.GetScale3D()*50.;
+  const double Gap=(Local.GetAbs()-Extent).ComponentMax(FVector::ZeroVector).Size();
+  if(Gap<156)Hits.Add(FVictim{I,Gap});
+ }
+ Hits.Sort([](const FVictim& A,const FVictim& B){return A.Distance<B.Distance;});
+ if(Hits.Num()>16)Hits.SetNum(16);
+ Hits.Sort([](const FVictim& A,const FVictim& B){return A.Index>B.Index;});
+ FRandomStream R(HitCount+813);
+ int Slots=Quality==0?34:Quality==1?66:100;
+ for(auto H:Hits){
+  auto* Old=Loose[H.Index];
+  const auto Pose=Old->GetComponentTransform();
+  const FVector D=Pose.GetScale3D()*100;
+  const FVector Velocity=Old->GetPhysicsLinearVelocity();
+  const bool Large=Old->ComponentHasTag("slab");
+  RemoveLoose(H.Index);
+  if(D.GetMax()<18)continue;
+  const int N=Large?5:2;
+  const FVector Cell=D/FVector(N,N,1);
+  for(int X=0;X<N&&Slots>0;X++)for(int Y=0;Y<N&&Slots>0;Y++,Slots--){
+   FVector Local=Cell*FVector(X+.5-N*.5,Y+.5-N*.5,0);
+   const FVector P=Pose.TransformPositionNoScale(Local);
+   FVector S=Cell*R.FRandRange(.48,.91);
+   S.Z=FMath::Min(S.Z,Cell.GetMax()*.55);
+   S=S.ComponentMax(FVector(3.));
+   auto* Bit=SpawnBox(P,S,FColor(135,130,122),"paint",0,true);
+   Bit->SetStaticMesh(Rocks[R.RandRange(0,3)]);
+   Bit->SetWorldRotation(Pose.GetRotation());
+   Bit->SetMaterial(0,Concrete);
+   Bit->ComponentTags.Add("rubble");
+   if(Large)Bit->ComponentTags.Add("split");
+   Bit->SetCollisionResponseToChannel(ECC_Pawn,ECR_Ignore);
+   Bit->SetSimulatePhysics(true);
+   Bit->SetPhysicsLinearVelocity(Velocity*.35+Normal*185+(P-Point).GetSafeNormal()*265+R.VRand()*122+FVector(0,0,112));
+   Bit->SetPhysicsAngularVelocityInDegrees(R.VRand()*370);
+   Loose.Add(Bit);Speeds.Add(FVector::ZeroVector);Spins.Add(FVector::ZeroVector);
+  }
+ }
+ return Hits.Num();
 }
