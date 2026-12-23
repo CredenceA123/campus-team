@@ -1,0 +1,16 @@
+param([string]$Build = "$PSScriptRoot/../outputs/Win/Windows")
+$ErrorActionPreference = 'Stop'
+$app = (Resolve-Path -LiteralPath "$Build/Campus/Binaries/Win64/Campus.exe").Path
+$log = Join-Path ([IO.Path]::GetTempPath()) ("Jiezi-" + [Guid]::NewGuid() + ".log")
+$game = Start-Process -FilePath $app -WindowStyle Hidden -PassThru -ArgumentList @(
+    '-CampusTest', '-nullrhi', '-nosound', '-unattended', '-nosplash', "-abslog=`"$log`""
+)
+if (!$game.WaitForExit(150000)) {
+    $game.Kill()
+    throw "Timeout. See $log"
+}
+$report = Get-Content -LiteralPath $log -Raw
+if ($game.ExitCode -ne 0 -or $report -notmatch 'JIEZI PASS fracture motion walk resume reset throw' -or $report -match 'JIEZI FAIL|Fatal error:') {
+    throw "Campus test failed. See $log"
+}
+Select-String -LiteralPath $log -Pattern 'JIEZI READY|JIEZI PASS'

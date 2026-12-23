@@ -1,0 +1,24 @@
+# 介子楼 · 双端原型
+
+Windows 试玩版位于 `outputs/Win/Windows/Campus.exe`。请保留旁边的 Campus 和 Engine 文件夹。工程使用 UE 5.9，进入游戏时才从构件表创建场景，在编辑器中需按 Play。
+
+## 试玩
+
+- 用鼠标转动视角，WASD 移动，空格跳跃，Home 返回楼前，Esc 退出。
+- 沿台阶走进门厅。按 F6 进入沙盒，瞄准右侧玻璃，准星出现 GLASS 后按左键击碎。沿左侧通道进入教室。
+- 对准桌上的物件，按住鼠标右键抓取，Q/E 旋转，滚轮调距离。松开右键放下，按住右键时按左键投出。后排分块墙面也能击碎。
+- 再按 F6 回到完整建筑。重进沙盒会恢复本次的破坏现场，按 F7 或退出游戏清空。F8 在均衡、极高、性能三档间切换。
+- 这版只在 UE 中开放破坏。入口外侧 64 块玻璃、内侧 6 块隔断、45 块墙面已接入。桌面 9 个可投掷物件。碎片用简化长方体刚体，按画质最多保留 72、180、360 块，现场不会跨进程保存。
+
+## 重建与检查
+
+在仓库根目录运行，需 Node.js、Playwright 和 Chrome。网页沿用原平台的登记逻辑。导出脚本使用项目内的本地测试环境。
+
+1. `node work/build.cjs` 生成网页，`node work/walk-check.cjs` 验证移动。
+2. `node work/dual.cjs` 生成构件、楼名数据及网页截图。添加 `--check` 校验构件表。楼名字形取决于本机字体。
+3. 可选运行 `blender -b --factory-startup --python-exit-code 1 -P work/jiezi_blend.py` 生成并回读 GLB，保留 Blender 源场景。导出限于介子楼区域的立方体构件，不含标牌纹理、树木等。
+4. UE 直接读取 Content/Data，不依赖 Blender。网页缩放前的 (x,y,z) 映射为 UE 厘米坐标 100×(−z−43,x+30,y)。门厅及教室替换了原实心盒体，室内布置是原型设计。
+5. 已附材质资源。需重新生成时，用 UnrealEditor-Cmd 打开 Campus.uproject，传入 `-run=pythonscript -script=<work/ue_materials.py 的绝对路径> -AllowCommandletRendering -RenderOffscreen -unattended`。
+6. 编译 CampusEditor 和 Campus 的 Win64 Development 目标，使用 RunUAT BuildCookRun 打包。运行 `pwsh -File work/test-jiezi.ps1` 对打包版执行物理自测。测试不验证鼠标手感或帧率。
+
+后续需另行完成不规则断面、命中特效与工具动画、更多房间和校园环境，以及现有网页玩法向 UE 的迁移。

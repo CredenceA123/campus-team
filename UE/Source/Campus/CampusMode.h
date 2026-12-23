@@ -1,0 +1,62 @@
+#pragma once
+#include "CoreMinimal.h"
+#include "GameFramework/GameModeBase.h"
+#include "GameFramework/Character.h"
+#include "GameFramework/HUD.h"
+#include "CampusMode.generated.h"
+
+UCLASS()
+class ACampusMode : public AGameModeBase {
+ GENERATED_BODY()
+public:
+ ACampusMode();
+ virtual void BeginPlay() override;
+ virtual void Tick(float Dt) override;
+ bool Sandbox=false;
+ int32 HitCount=0;
+ FString Focus;
+ void Switch(bool Active);
+ void ResetScene();
+ void BreakPart(class UStaticMeshComponent* Part,FVector Point,FVector Direction);
+ void AddPart(FName Id,FName Kind,FVector Centre,FVector Dim,FColor Color,double Yaw,bool Interactive);
+ UStaticMeshComponent* SpawnBox(FVector Centre,FVector Size,FColor Tint,FName Kind,double Yaw,bool Movable);
+ UPROPERTY() TObjectPtr<class UPhysicsHandleComponent> Hand;
+ UPROPERTY() TObjectPtr<UStaticMesh> Cube;
+ UPROPERTY() TObjectPtr<UMaterialInterface> Surface;
+ UPROPERTY() TObjectPtr<UMaterialInterface> Glazing;
+ TMap<uint64,UMaterialInstanceDynamic*> Palette;
+ TMap<uint64,class UInstancedStaticMeshComponent*> Groups;
+ TArray<UStaticMeshComponent*> Broken,Loose;
+ TArray<FVector> Speeds,Spins;
+ TMap<UStaticMeshComponent*,FTransform> Furniture;
+ FVector Start,LastWalk,LastPlay;
+ float Age=0;
+ int32 Quality=1;
+ bool Test=false, Shot=false;
+ float GripDistance=180, GripYaw=0;
+ UPROPERTY() TObjectPtr<AActor> Campus;
+ UStaticMeshComponent* Probe=nullptr;
+ TArray<UStaticMeshComponent*> Targets;
+ void SetTier(int32 Index);
+ void Launch(FVector Direction);
+ void CheckImpact();
+ void Verify();
+ int32 Stage=0;
+ FVector Initial;
+ TMap<UStaticMeshComponent*,FTransform> InitialPoses;
+ double ShotTime=0;
+
+};
+UCLASS()
+class ACampusWalker : public ACharacter {
+ GENERATED_BODY()
+public:
+ ACampusWalker();
+ virtual void Tick(float Dt) override;
+};
+UCLASS()
+class ACampusHUD : public AHUD {
+ GENERATED_BODY()
+public:
+ virtual void DrawHUD() override;
+};

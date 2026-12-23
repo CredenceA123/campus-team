@@ -276,8 +276,37 @@ function agedFinish(g,c,w,h,d){
  if(g.type==='TorusGeometry'&&c===red)return oldSteel
  return basic
 }
-let deskTransform=null
+// The export is opt-in. Preserve component identity before instancing.
+const componentSink=typeof window.campusComponentSink==='function'?window.campusComponentSink:null
+let partId='',partKind='',deskTransform=null
+function curtainBay(floor,z){
+ const y=4.18+3.54*floor, sx=7.66/4, sy=3.54/4
+ function piece(label,kind,x,height,offset,w,h,d,c,mat){
+  partId='south/F'+(floor+2)+'/'+label;partKind=kind
+  B(x,height,z+offset,w,h,d,c,0,mat)
+  partId=partKind=''
+ }
+ for(let col=0;col<4;col++)for(let row=0;row<4;row++){
+  const x=-30.91+(col-1.5)*sx,v=y+(row+.5)*sy
+  const colors=[0x356583,0x416f8b,0x386a86,0x356282]
+  piece('C'+col+'R'+row,'glass',x,v,11.46,sx-.064,sy-.059,.034,
+    colors[(floor+row*3+col*3)%4],pane)
+ }
+ for(let i=0;i<=4;i++){
+  piece('post'+i,'metal',-34.74+sx*i,y+1.77,11.51,.062,3.54,.144,0x94a4aa,basic)
+  if(i>0&&i<4)piece('rail'+i,'metal',-30.91,y+sy*i,11.507,7.66,.057,.113,0x748690,basic)
+ }
+ piece('sill','stone',-30.91,y,11.57,7.8,.17,.4,0xc7cac8,basic)
+ // Thin metal vent surrounds sit forward of the panes, without a second glass layer.
+ for(let side of [-1,1]){
+  piece('ventV'+side,'metal',-28.04+side*.47,y+1.33,11.60,.045,.84,.055,0xc2c8c6,basic)
+  piece('ventH'+side,'metal',-28.04,y+1.33+side*.41,11.60,.98,.042,.055,0xc2c8c6,basic)
+ }
+}
 function put(g,m,c,x,y,z,w,h,d,a=0,b=0,k=0){
+ if(componentSink && area==='介子楼' && g===cube && typeof a==='number' && !b && !k){
+  componentSink(partId,partKind||(m===pane?'glass':Math.min(w,h,d)<.13?'metal':'stone'),x,y,z,w,h,d,C(c).getHex(),a)
+ }
  if(m===basic)m=base===room&&area.startsWith("教室")?classPaint:agedFinish(g,c,w,h,d)
  obj.position.set(x,y,z);obj.scale.set(w,h,d)
  if(a?.isQuaternion)obj.quaternion.copy(a);else obj.rotation.set(b,a,k,'YXZ')
@@ -1254,13 +1283,15 @@ for(let s of [-1,1]){
   B(-24.24,h/2,z+11.76,.09,h,.09,0x8d999f)
   for(let i=1;i<6;i++)B(-25.65,i*3.2,z+11.76,2.84,.027,.025,0x889499)
   // Four stacked curtain wall bays and inset opening lights.
-  B(-30.91,(h+4)/2,z+10.1,7.66,h-4,2.55,frame)
+  if(j!==0)B(-30.91,(h+4)/2,z+10.1,7.66,h-4,2.55,frame)
   for(let i=0;i<4;i++){
+   if(j===0){curtainBay(i,z);continue}
    const y=4.18+3.54*i
    grid(-30.91,y+1.77,z+11.46,7.66,3.54,4,4,0,0x326287)
    B(-30.91,y,z+11.57,7.8,.17,.4,0xc7cac8)
    grid(-28.04,y+1.33,z+11.59,.95,.84,1,1,0,0x1b3a53)
   }
+  if(j===0)B(-30.91,h-.54,z+10.12,7.66,1.08,2.4,tile)
   B(-30.91,h-.54,z+11.49,7.66,1.08,.32,0xb2b7ba)
   B(-34.89,(h+4)/2,z+10.1,.3,h-4,2.95,tile)
   B(-35.55,(h+3.8)/2,z+10.25,1.02,h-3.8,2.7,0xe4ded1)
