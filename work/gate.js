@@ -1,172 +1,173 @@
-/* v55-MAX · 联网入校登记门 (campus gate)
-   Calls the platform server for registration and admission state.
-   - default: admin allowAll=true and every new entry allowed=true
-   - admin can pause everyone (global) or one student (personal)
-   - when access is revoked, the overlay returns within ~5s and keyboard input is blocked.
-*/
+/* 介休一中 · 校园打卡模块（已移除入校登记门，所有人直接进入校园） */
 (() => {
-  const gate = document.getElementById('campusGate');
-  if (!gate) return;
-  window.__campusGateLocked = true;
-  window.__campusAerialAllowed = false;
-  document.body.classList.add('campus-gate-locked');
-  const $ = id => document.getElementById(id);
-  const loginView = $('cgLoginView'), blockedView = $('cgBlockedView');
-  const form = $('cgForm'), submit = $('cgSubmit'), err = $('cgErr');
-  const nameInput = $('cgName'), classInput = $('cgClass'), urlInput = $('cgUrl'), urlRow = $('cgUrlRow');
-  const blockedText = $('cgBlockedText'), who = $('cgWho'), blockErr = $('cgBlockErr');
-  const readStore = k => { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } };
-  const writeStore = (k, v) => { try { if (v === '') localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) {} };
+  window.__campusGateLocked = false;
+  window.__campusAerialAllowed = true;
+  document.body.classList.remove('campus-gate-locked');
+
+  const dlg = document.getElementById('checkinDlg');
+  const openBtn = document.getElementById('checkinBtn');
+  const closeBtn = document.getElementById('ckClose');
+  const form = document.getElementById('ckForm');
+  const nameInput = document.getElementById('ckName');
+  const classInput = document.getElementById('ckClass');
+  const msgInput = document.getElementById('ckMessage');
+  const submitBtn = document.getElementById('ckSubmit');
+  const msgBox = document.getElementById('ckMsg');
+  const listEl = document.getElementById('ckList');
+  const countEl = document.getElementById('ckCount');
+  const refreshBtn = document.getElementById('ckRefresh');
+
   const isWeb = () => location.protocol === 'http:' || location.protocol === 'https:';
   const DEFAULT_BASE = window.__CAMPUS_PLATFORM_URL || 'http://127.0.0.1:8787';
-  let baseFromStore = readStore('campusPlatformUrl') || DEFAULT_BASE;
-  let token = readStore('campusGateToken');
-  let savedName = readStore('campusGateName'), savedClass = readStore('campusGateClass');
-  let busy = false;
-  let checking = false;
-  let lastAccess = null;
+  const apiBase = () => (isWeb() ? location.origin : DEFAULT_BASE.replace(/\/+$/, ''));
 
-  nameInput.value = savedName; classInput.value = savedClass;
-  urlInput.value = isWeb() ? location.origin : baseFromStore;
-  urlRow.style.display = isWeb() ? 'none' : 'block';
+  const fmtTime = t => {
+    if (!t) return '';
+    const d = new Date(t);
+    if (isNaN(d)) return '';
+    return d.toLocaleString('zh-CN', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false });
+  };
+  function setMsg(text, ok) {
+    if (!msgBox) return;
+    msgBox.textContent = text || '';
+    msgBox.classList.toggle('ok', !!ok);
+  }
+  function renderList(items, total) {
+    if (countEl) countEl.textContent = String(total ?? (items ? items.length : 0));
+    if (!listEl) return;
+    listEl.textContent = '';
+    if (!items || !items.length) {
+      const empty = document.createElement('div');
+      empty.className = 'ck-empty';
+      empty.textContent = '还没有打卡记录，来做第一个打卡的人吧！';
+      listEl.appendChild(empty);
+      return;
+    }
+    for (const item of items) {
+      const card = document.createElement('div');
+      card.className = 'ck-item';
+      const top = document.createElement('div');
+      top.className = 'ck-item-top';
+      const who = document.createElement('div');
+      who.className = 'ck-who';
+      who.textContent = item.name;
+      if (item.className) {
+        const cls = document.createElement('span');
+        cls.className = 'ck-cls';
+        cls.textContent = item.className + '班';
+        who.appendChild(cls);
+      }
+      const tm = document.createElement('span');
+      tm.className = 'ck-time';
+      tm.textContent = fmtTime(item.createdAt);
+      top.append(who, tm);
+      card.appendChild(top);
+      if (item.message) {
+        const p = document.createElement('p');
+        p.className = 'ck-note-pub';
+        p.textContent = item.message;
+        card.appendChild(p);
+      } else if (item.hasPendingMessage) {
+        const p = document.createElement('p');
+        p.className = 'ck-note-pending';
+        p.textContent = '附有留言 · 等待管理员审核后展示';
+        card.appendChild(p);
+      }
+      listEl.appendChild(card);
+    }
+  }
+  async function loadCheckins() {
+    try {
+      const r = await fetch(apiBase() + '/api/checkins', { cache: 'no-store' });
+      const data = await r.json();
+      if (!r.ok) throw new Error(data.error || ('读取失败 ' + r.status));
+      renderList(data.checkins || [], data.total || 0);
+    } catch (e) {
+      if (listEl && !listEl.children.length) {
+        listEl.textContent = '';
+        const err = document.createElement('div');
+        err.className = 'ck-empty';
+        err.textContent = '暂时无法加载打卡记录，请稍后点击刷新。';
+        listEl.appendChild(err);
+      }
+    }
+  }
 
-  function baseUrl() {
-    if (isWeb()) return location.origin;
-    let u = (urlInput.value || '').trim().replace(/\/+$/, '');
-    if (!/^https?:\/\//i.test(u)) u = 'http://' + u;
-    return u.replace(/\/+$/, '');
+  window.__isCheckinOpen = () => !!(dlg && dlg.open);
+  window.__campusGateState = () => ({ locked: false, aerialEnabled: window.__campusAerialAllowed !== false });
+  window.__campusApplyAerialAccess = function (flag) {
+    window.__campusAerialAllowed = flag === undefined ? true : flag !== false;
+  };
+
+  function openCheckin() {
+    if (!dlg) return;
+    if (typeof rtOpenPanel === 'function') rtOpenPanel(false);
+    if (document.pointerLockElement) try { document.exitPointerLock(); } catch (e) {}
+    try { if (typeof stop === 'function') stop(); } catch (e) {}
+    try { if (typeof cancelTour === 'function') cancelTour(); } catch (e) {}
+    setMsg('', false);
+    if (!dlg.open) dlg.showModal();
+    loadCheckins();
+    try { rtUpdateHint(); } catch (e) {}
+    if (nameInput) setTimeout(() => nameInput.focus(), 40);
   }
-  function setErr(el, msg, ok) { if (!el) return; el.textContent = msg || ''; el.classList.toggle('ok', !!ok); }
-  function setBusy(on) { busy = on; submit.disabled = on; submit.textContent = on ? '正在联网登记…' : '联网登记并进入校园 →'; $('cgRetry').disabled = on; $('cgSwitch').disabled = on; }
-  function unlockGate() {
-    gate.hidden = true;
-    window.__campusGateLocked = false;
-    document.body.classList.remove('campus-gate-locked');
+  function closeCheckin() { if (dlg && dlg.open) dlg.close(); }
+
+  if (openBtn) openBtn.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); openCheckin(); });
+  if (closeBtn) closeBtn.addEventListener('click', closeCheckin);
+  if (refreshBtn) refreshBtn.addEventListener('click', () => loadCheckins());
+  if (dlg) {
+    dlg.addEventListener('click', e => { if (e.target === dlg) closeCheckin(); });
+    dlg.addEventListener('close', () => { try { rtUpdateHint(); } catch (e) {} });
   }
-  function lockGate(view, message) {
-    gate.hidden = false;
-    window.__campusGateLocked = true;
-    document.body.classList.add('campus-gate-locked');
-    loginView.hidden = view !== 'login';
-    blockedView.hidden = view !== 'blocked';
-    if (message && view === 'blocked') setErr(blockErr, message, false);
-    if (document.pointerLockElement) document.exitPointerLock?.();
+  if (classInput) {
+    classInput.addEventListener('input', () => {
+      const clean = classInput.value.replace(/[^\d]/g, '').slice(0, 3);
+      if (classInput.value !== clean) classInput.value = clean;
+    });
   }
-  function showBlocked(data) {
-    applyAerialAccess(data);
-    lastAccess = { allowed: data.allowed, allowAll: data.allowAll, reason: data.reason || null, name: data.name, className: data.className, id: data.id, aerialEnabled: data.aerialEnabled === true };
-    blockedText.textContent = data.reason === 'global'
-      ? '管理员已暂时暂停所有人的进入权限，请稍后再试。'
-      : '管理员暂时关闭了你的个人进入权限，请等待管理员重新允许。';
-    who.textContent = (data.name ? '已登记：' + data.name : '') + (data.className ? ' · ' + data.className : '');
-    setErr(blockErr, '', false);
-    lockGate('blocked');
-  }
-  function acceptAccess(data) {
-    lastAccess = { allowed: data.allowed, allowAll: data.allowAll, reason: data.reason || null, name: data.name, className: data.className, id: data.id, aerialEnabled: data.aerialEnabled === true };
-    applyAerialAccess(data);
-    if (data.allowed) {
-      savedName = data.name || savedName; savedClass = data.className || savedClass;
-      writeStore('campusGateName', savedName); writeStore('campusGateClass', savedClass);
-      setErr(err, '', false); setErr(blockErr, '', false);
-      unlockGate();
-      return true;
-    }
-    showBlocked(data);
-    return false;
-  }
-  function applyAerialAccess(data) {
-    const enabled = !!(data && data.aerialEnabled === true);
-    window.__campusAerialAllowed = enabled;
-    try { if (typeof window.__campusApplyAerialAccess === 'function') window.__campusApplyAerialAccess(enabled); } catch (e) { console.warn('aerial access', e); }
-  }
-  async function request(path, opts) {
-    const o = opts || {};
-    const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
-    const timer = ctrl ? setTimeout(() => ctrl.abort(), 8000) : null;
-    try {
-      const res = await fetch(baseUrl() + path, Object.assign({}, o, { signal: ctrl ? ctrl.signal : undefined, cache: 'no-store' }));
-      let data = null;
-      try { data = await res.json(); } catch (e) {}
-      if (!res.ok) { const e = new Error((data && data.error) || ('平台返回 ' + res.status)); e.status = res.status; throw e; }
-      return data || {};
-    } catch (e) {
-      if (e && (e.name === 'AbortError')) throw new Error('连接登录平台超时，请检查网络或平台地址');
-      if (e && e.status) throw e;
-      throw new Error('无法连接登录平台（' + baseUrl() + '）。请确认平台服务已启动、地址正确、设备在同一网络。');
-    } finally { if (timer) clearTimeout(timer); }
-  }
-  async function checkAccess(manual) {
-    if (!token || busy || checking) return;
-    checking = true;
-    try {
-      const data = await request('/api/access?token=' + encodeURIComponent(token));
-      if (gate.hidden) {
-        if (!data.allowed) showBlocked(data); // revoked while playing: lock immediately
-        else { lastAccess = data; applyAerialAccess(data); }
-      } else {
-        acceptAccess(data);
-        if (manual && data.allowed) setErr(err, '', false);
+  if (form) {
+    form.addEventListener('submit', async e => {
+      e.preventDefault();
+      const name = (nameInput.value || '').trim();
+      const className = (classInput.value || '').trim();
+      const message = (msgInput.value || '').trim();
+      if (!/^[\u4e00-\u9fa5]{2,4}$/.test(name)) {
+        setMsg('姓名仅允许输入 2–4 个汉字', false);
+        nameInput.focus();
+        return;
       }
-    } catch (e) {
-      if (e.status === 401 || e.status === 404) {
-        token = ''; writeStore('campusGateToken', '');
-        $('cgErr').textContent = '上次登记已失效，请重新填写姓名和班级。';
-        lockGate('login');
-      } else if (manual) {
-        setErr(gate.hidden ? blockErr : err, e.message || String(e), false);
-      } else if (!gate.hidden) {
-        // server temporarily unreachable while gate is open: show why, but leave buttons available
-        setErr(blockedView.hidden ? err : blockErr, e.message || String(e), false);
+      if (className && !/^\d{1,3}$/.test(className)) {
+        setMsg('班级仅允许输入 1–3 位数字（可留空）', false);
+        classInput.focus();
+        return;
       }
-    } finally { checking = false; }
+      submitBtn.disabled = true;
+      submitBtn.textContent = '提交中…';
+      try {
+        const r = await fetch(apiBase() + '/api/checkins', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ name, className, message })
+        });
+        const data = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(data.error || ('打卡失败 (' + r.status + ')'));
+        setMsg(message ? '打卡成功！留言已提交，审核通过后将公开展示。' : '打卡成功！欢迎来到介休一中。', true);
+        msgInput.value = '';
+        await loadCheckins();
+      } catch (err) {
+        setMsg(err.message || '网络异常，请稍后重试', false);
+      } finally {
+        submitBtn.disabled = false;
+        submitBtn.textContent = '立即打卡';
+      }
+    });
   }
-  form.addEventListener('submit', async e => {
-    e.preventDefault();
-    if (busy) return;
-    const name = nameInput.value.trim().replace(/\s+/g, ' '), className = classInput.value.trim().replace(/\s+/g, ' ');
-    if (!name || !className) { setErr(err, '请先填写姓名和班级。'); return; }
-    if (name.length > 24 || className.length > 24) { setErr(err, '姓名和班级请控制在 24 个字以内。'); return; }
-    if (!isWeb()) {
-      if (!/^https?:\/\//i.test(urlInput.value.trim())) { setErr(err, '平台地址需要以 http:// 或 https:// 开头。'); return; }
-      baseFromStore = baseUrl(); writeStore('campusPlatformUrl', baseFromStore);
-    }
-    setErr(err, '正在提交登记并连接平台…', true); setBusy(true);
-    try {
-      const data = await request('/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name, className }) });
-      token = data.token; writeStore('campusGateToken', token);
-      savedName = data.name || name; savedClass = data.className || className;
-      writeStore('campusGateName', savedName); writeStore('campusGateClass', savedClass);
-      setErr(err, '', false);
-      acceptAccess(data);
-    } catch (e) {
-      setErr(err, (e.message || '登记失败') + ' 请检查设置后重试。', false);
-    } finally { setBusy(false); }
-  });
-  $('cgRetry').addEventListener('click', () => checkAccess(true));
-  $('cgSwitch').addEventListener('click', () => {
-    token = ''; writeStore('campusGateToken', ''); lastAccess = null;
-    setErr(blockErr, '', false); setErr(err, '', false);
-    lockGate('login'); nameInput.focus();
-  });
-  // A token may be supplied in the page URL (e.g. automated tests or admin-issued links); remove it from the address bar afterwards.
-  try {
-    const q = new URLSearchParams(location.search);
-    const supplied = q.get('gateToken') || q.get('token');
-    if (supplied) {
-      token = supplied; writeStore('campusGateToken', token);
-      q.delete('gateToken'); q.delete('token');
-      const qs = q.toString();
-      history.replaceState(null, '', location.pathname + (qs ? '?' + qs : '') + location.hash);
-    }
-  } catch (e) {}
-  if (token) {
-    setErr(err, '正在校验入校登记…', true);
-    checkAccess(false);
-  } else {
-    lockGate('login');
+  // 后台同步航拍开关（不阻塞进入校园）
+  if (isWeb()) {
+    fetch(apiBase() + '/api/admin/status', { cache: 'no-store' })
+      .then(r => r.json())
+      .then(d => { if (d && typeof d.aerialEnabled === 'boolean') window.__campusAerialAllowed = d.aerialEnabled; })
+      .catch(() => {});
   }
-  setInterval(() => { if (token && !document.hidden) checkAccess(false); }, 5000);
-  // expose a tiny read-only state for diagnostics / tests (never the token)
-  window.__campusGateState = () => ({ locked: !!window.__campusGateLocked, lastAccess, hasToken: !!token, base: baseUrl() });
 })();

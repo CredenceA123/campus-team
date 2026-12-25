@@ -1,4 +1,4 @@
-<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no"><meta name="theme-color" content="#0b211e"><title>介休一中 · 光启 MAX 复刻 | 第55版实时校园漫游</title>
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no"><meta name="theme-color" content="#e6f4ff"><title>介休一中 · 光启 MAX 复刻 | 第55版实时校园漫游</title>
 <style>
 :root{--ink:#eef4ec;--muted:#a9bdb5;--dim:#7e9990;--glass:rgba(9,28,25,.72);--glass2:rgba(10,33,30,.86);--line:rgba(255,255,255,.14);--gold:#f1cb80;--gold2:#d0a356;--red:#b54231;--mint:#82d5ba;--shadow:0 14px 38px rgba(0,9,8,.35);--sans:"Microsoft YaHei UI","Microsoft YaHei","PingFang SC",sans-serif;--serif:"STKaiti","KaiTi","FangSong",var(--sans)}
 *{box-sizing:border-box}html,body{margin:0;height:100%;overflow:hidden}body{color:var(--ink);font:14px/1.5 var(--sans);background:#071a18;user-select:none;-webkit-user-select:none}button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}button:focus-visible,input:focus-visible{outline:2px solid var(--gold);outline-offset:2px}svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linejoin:round;stroke-linecap:round;vertical-align:middle}canvas{display:block;touch-action:none}body>canvas{position:fixed;inset:0;width:100vw!important;height:100vh!important;cursor:grab;background:#0d2521}body>canvas:active{cursor:grabbing}body.rt-locked>canvas{cursor:none}
@@ -152,8 +152,9 @@ dialog.donate-dlg::backdrop{background:rgba(2,13,12,.77);-webkit-backdrop-filter
 @media(max-width:700px){.donate-top{padding:21px 19px 10px}.donate-top h2{font-size:27px}.donate-grid{grid-template-columns:1fr;gap:14px;padding:4px 19px 16px}.donate-phone{width:min(56vw,216px)}.donate-copy{max-width:440px;margin:0 auto}.donate-lead{font-size:12.4px}.donate-foot{padding:12px 19px 15px;flex-wrap:wrap}.donate-actions{width:100%;justify-content:flex-end}}
 @media(max-width:380px){.donate-foot>span{display:none}.donate-actions{justify-content:center}}
 /* 顶栏自适应：新增「打赏」后维持导航与时间条不重叠、不溢出小屏 */
-@media(max-width:1425px){#nav button span{display:none}#nav button{padding:0 10px}#nav #mapOpen{padding:0 12px!important}#nav #mapOpen span{display:inline}}
-@media(min-width:1426px){#nav{gap:0}}
+@media(max-width:1480px){#nav button span{display:none}#nav button{padding:0 9px}#nav #mapOpen{padding:0 11px!important}#nav #mapOpen span{display:inline}}
+@media(min-width:1481px){#nav{gap:0}}
+@media(max-width:1360px){#topCenterBar{gap:6px}#topCenterBar #time{padding:0 12px;height:42px}#topCenterBar #time span{display:none}#checkinBtn{height:42px;padding:0 14px;font-size:13px}}
 @media(max-width:1180px){#nav{padding:3px;gap:0}#nav button{height:34px;padding:0 6px!important}#nav #mapOpen{padding:0 7px!important}#nav #leaves{padding:0 6px!important;font-size:11px}#nav #rtSettings,#nav #rtFull{padding:0 6px!important}#nav .rt-nav-sep{margin:0 1px}#time span{display:none}}
 @media(max-width:820px){#nav button{height:32px}}
 @media(min-width:561px) and (max-width:680px){#time{display:none!important}}
@@ -161,9 +162,146 @@ dialog.donate-dlg::backdrop{background:rgba(2,13,12,.77);-webkit-backdrop-filter
 @media(max-width:560px){#nav{top:68px!important;min-height:40px;max-width:calc(100vw - 24px)}}
 #nav button:disabled,#modes button:disabled,.rt-ghost:disabled{opacity:.34!important;cursor:not-allowed!important;filter:saturate(.45)}
 #nav button:disabled:hover,#modes button:disabled:hover{background:transparent!important;transform:none!important}
+
+/* ===== 浅蓝 + 白色统一 UI 主题 ===== */
+:root{--ink:#0f2942;--muted:#4a6b8a;--dim:#6485a3;--glass:rgba(255,255,255,.84);--glass2:rgba(244,250,255,.94);--line:rgba(2,132,199,.22);--gold:#0284c7;--gold2:#0369a1;--red:#0ea5e9;--mint:#0ea5e9;--shadow:0 12px 34px rgba(2,132,199,.14)}
+body{color:var(--ink);background:#eaf5ff}
+body>canvas{background:#d7ebff}
+.glass{background:var(--glass);border-color:var(--line);box-shadow:var(--shadow)}
+#header{background:rgba(255,255,255,.88)}
+#mark{color:#ffffff;background:linear-gradient(145deg,#38bdf8,#0284c7);box-shadow:0 6px 16px rgba(2,132,199,.28)}
+.rt-brandtext strong{color:#0c2d48;text-shadow:none}
+.rt-brandtext small{color:#4d7090}
+.rt-brandtext small i{background:#0ea5e9;box-shadow:0 0 8px rgba(14,165,233,.65)}
+#loc{color:#0284c7}
+#topCenterBar{position:fixed;z-index:22;left:50%;top:20px;transform:translateX(-50%);display:flex;align-items:center;gap:8px}
+#topCenterBar #time{position:static;transform:none;left:auto;top:auto;color:#0c2d48;background:rgba(255,255,255,.88);border-color:var(--line)}
+#topCenterBar #time:hover{background:#e0f2fe;border-color:#38bdf8}
+#topCenterBar #time svg{color:#0284c7}
+#topCenterBar #time span{color:#4b6e8e}
+#topCenterBar #time:after{background:rgba(2,132,199,.2)}
+#checkinBtn{height:46px;padding:0 18px;border-radius:23px;display:inline-flex;align-items:center;gap:7px;background:linear-gradient(135deg,#38bdf8,#0284c7);color:#ffffff;border:1px solid rgba(255,255,255,.55);font:700 14px var(--sans);letter-spacing:.05em;box-shadow:0 10px 26px rgba(2,132,199,.28);white-space:nowrap;transition:transform .16s,filter .16s}
+#checkinBtn:hover{filter:brightness(1.06);transform:translateY(-1px)}
+#checkinBtn svg{width:17px;height:17px;stroke:#fff}
+#nav{background:rgba(255,255,255,.88)}
+#nav button{color:#163a5c}
+#nav button:hover{background:#e0f2fe;color:#0369a1}
+#mapOpen{background:linear-gradient(135deg,#38bdf8,#0284c7)!important;color:#ffffff!important}
+.rt-nav-sep{background:rgba(2,132,199,.2)}
+#supportBtn{color:#0284c7!important}#supportBtn svg{fill:rgba(56,189,248,.18);stroke:#0284c7;color:#0284c7}#supportBtn:hover{background:#e0f2fe!important}
+#modes{background:rgba(255,255,255,.88)}
+#modes button{color:#264a6c}
+#modes button:hover{background:#e0f2fe;color:#0369a1}
+#modes button.selected{background:linear-gradient(135deg,#38bdf8,#0284c7);color:#ffffff;box-shadow:0 6px 16px rgba(2,132,199,.26)}
+#actions button{background:rgba(255,255,255,.9);color:#0f3354;border-color:var(--line)}
+#actions button:hover{background:#e0f2fe}
+#actions #ride,#actions #dribble,#actions #heliBtn,#actions #pcBtn,#actions #jump{background:linear-gradient(135deg,#f0f9ff,#dff2ff);color:#0369a1;border-color:rgba(14,165,233,.3)}
+#actions #dunk,#actions #boomBtn{background:linear-gradient(135deg,#38bdf8,#0284c7);color:#ffffff;border-color:transparent}
+#rtKeys{background:rgba(255,255,255,.86);color:#3a5c7c}
+#rtKeys em{color:#0f2942}
+kbd{background:#f0f8ff;border-color:#bae6fd;box-shadow:0 2px 0 rgba(2,132,199,.14);color:#0369a1}
+#rtMouseHint{background:rgba(255,255,255,.92);border-color:rgba(56,189,248,.45);color:#0f2942}
+#mini{background:rgba(255,255,255,.88);box-shadow:0 10px 30px rgba(2,132,199,.18),inset 0 0 0 1px rgba(2,132,199,.2)}
+#mini:after{border-color:rgba(14,165,233,.45)}
+#rtReticle{background:rgba(255,255,255,.92);box-shadow:0 0 0 1px rgba(2,132,199,.5),0 0 8px rgba(56,189,248,.5)}
+#rtCompassWrap{opacity:.95}
+#weather{background:rgba(255,255,255,.86);border-color:var(--line);box-shadow:0 8px 24px rgba(2,132,199,.14)}
+#weather button{color:#163a5c}
+#weather button:hover{background:#e0f2fe}
+#weather button[aria-pressed=true]{background:linear-gradient(135deg,#38bdf8,#0284c7);color:#ffffff}
+#weather .musicvol{border-left-color:rgba(2,132,199,.2);color:#0284c7}
+#weather .musicvol.env span{color:#35597a}
+#weather #musicVol,#weather #ambientVol{background:linear-gradient(90deg,#0ea5e9 0 var(--p,42%),rgba(2,132,199,.18) var(--p,42%));accent-color:#0284c7}
+#weather #musicVol::-webkit-slider-thumb,#weather #ambientVol::-webkit-slider-thumb{background:#ffffff;border-color:#0284c7}
+#weather #musicVol::-moz-range-thumb,#weather #ambientVol::-moz-range-thumb{background:#ffffff;border-color:#0284c7}
+#weather #musicVolVal,#weather #ambientVolVal{color:#0284c7}
+#skills{background:rgba(255,255,255,.86);border-color:var(--line)}
+#skills button{color:#0369a1;background:#f0f8ff}
+#skills button:hover{background:#e0f2fe}
+#perf{background:rgba(255,255,255,.84);border-color:var(--line);color:#0f3354}
+#leafPanel{background:#f7fbff;color:#0f2942;border-color:var(--line)}
+#leafPanel input{accent-color:#0284c7}
+#leafPanel select{border-color:#bae6fd;color:#0f2942}
+dialog#dlg{background:rgba(246,251,255,.98);color:#0f2942;border-color:var(--line)}
+dialog#dlg::backdrop{background:rgba(15,41,66,.35)}
+#dlg h2 small{color:#52718f}
+#closeMap{color:#0369a1}#closeMap:hover{background:#e0f2fe}
+#places button{color:#163a5c}#places button:hover{background:#e0f2fe}
+#places b{background:#0284c7}#places button:nth-child(n+38) b{background:#0ea5e9}
+#rtPanel{background:rgba(255,255,255,.94);border-color:var(--line);box-shadow:0 24px 72px rgba(2,132,199,.22)}
+.rt-phead{border-bottom-color:var(--line);background:linear-gradient(135deg,#e6f5ff,#ffffff)}
+.rt-phead small{color:#0284c7}
+.rt-phead h2{color:#0c2d48}
+#rtPanelClose{color:#0369a1}#rtPanelClose:hover{background:#e0f2fe}
+.rt-pbody{scrollbar-color:#7dd3fc transparent}
+.rt-pbody section{border-bottom-color:rgba(2,132,199,.12)}
+.rt-label{color:#1e4976}.rt-label b{color:#0284c7}
+.rt-note{color:#5e7f9f}
+.rt-seg{background:#eef7ff;border-color:rgba(2,132,199,.16)}
+.rt-seg button{color:#35597a}.rt-seg button:hover{color:#0284c7}
+.rt-seg button.on{background:linear-gradient(135deg,#38bdf8,#0284c7);color:#ffffff}
+input[type=range]{background:linear-gradient(90deg,#0ea5e9 0 var(--p,50%),rgba(2,132,199,.18) var(--p,50%))}
+input[type=range]::-webkit-slider-thumb{background:#ffffff;border-color:#0284c7}
+input[type=range]::-moz-range-thumb{background:#ffffff;border-color:#0284c7}
+.rt-switch{color:#1e4976}
+.rt-switch i{background:#cbd5e1}
+.rt-switch i:after{background:#ffffff}
+.rt-switch input:checked+i{background:#0ea5e9}
+.rt-switch input:checked+i:after{background:#ffffff}
+.rt-presets button{background:#f0f8ff;border-color:rgba(2,132,199,.16);color:#0369a1}
+.rt-presets button:hover{background:#e0f2fe;border-color:#38bdf8;color:#0c4a6e}
+.rt-stats{background:#f2f9ff;border-color:rgba(2,132,199,.16);color:#4a6b8a}
+.rt-stats b{color:#0c2d48}.rt-stats .ok{color:#0284c7}
+#rtIntro{background:linear-gradient(90deg,rgba(240,249,255,.94) 0%,rgba(232,246,255,.84) 36%,rgba(232,246,255,.42) 64%,rgba(255,255,255,.04) 100%),linear-gradient(0deg,rgba(224,242,254,.55) 0%,rgba(255,255,255,0) 40%)}
+body:not(.rt-started) #header,body:not(.rt-started) #nav,body:not(.rt-started) #modes,body:not(.rt-started) #actions,body:not(.rt-started) #rtKeys,body:not(.rt-started) #mini,body:not(.rt-started) #topCenterBar,body:not(.rt-started) #rtCompassWrap,body:not(.rt-started) #skills,body:not(.rt-started) #perf{opacity:0;pointer-events:none}
+.rt-kicker{color:#0284c7}.rt-kicker i{background:#0284c7}
+.rt-intro-card h1{color:#0c2d48;text-shadow:0 4px 20px rgba(255,255,255,.85)}
+.rt-intro-card h1 em{color:#0284c7}
+.rt-intro-card h1 em:after{background:linear-gradient(90deg,#38bdf8,rgba(56,189,248,0))}
+.rt-lead{color:#1e4976}
+.rt-gpu{background:rgba(255,255,255,.86);border-color:rgba(2,132,199,.22);color:#1e4976}
+.rt-gpu .pulse{background:#0ea5e9;box-shadow:0 0 0 4px rgba(14,165,233,.16),0 0 12px rgba(14,165,233,.55)}
+.rt-gpu #rtIntroQual{color:#0284c7;border-left-color:rgba(2,132,199,.22)}
+.rt-qrow{color:#35597a}
+.rt-primary{background:linear-gradient(135deg,#38bdf8,#0284c7);color:#ffffff;box-shadow:0 12px 32px rgba(2,132,199,.32)}
+.rt-ghost{border-color:rgba(2,132,199,.3);background:rgba(255,255,255,.82);color:#0369a1}
+.rt-ghost:hover{background:#e0f2fe}
+.rt-intro-keys{color:#35597a}
+.rt-intro-foot{border-top-color:rgba(2,132,199,.18);color:#5e7f9f}.rt-intro-foot b{color:#0369a1}
+.rt-side-note{color:rgba(2,132,199,.5)}
+#load{background:radial-gradient(ellipse at 25% 20%,#ffffff 0%,#e0f2fe 48%,#bae6fd 100%);color:#0c2d48}
+#load:before{background:repeating-linear-gradient(116deg,transparent 0 69px,rgba(2,132,199,.05) 70px,transparent 71px 150px)}
+#load:after{border-color:rgba(2,132,199,.14);box-shadow:0 0 0 80px rgba(56,189,248,.05),0 0 0 160px rgba(56,189,248,.03)}
+.load-leaf{color:#0284c7;filter:drop-shadow(0 8px 20px rgba(2,132,199,.22))}
+.load-eyebrow{color:#0369a1}
+.load-card h1{color:#0c2d48}
+.load-card p{color:#35597a}
+.load-bar{background:rgba(2,132,199,.14)}
+.load-bar i{background:linear-gradient(90deg,transparent,#38bdf8,#0284c7)}
+.load-meta{color:#4a6b8a}
+#rtToast{background:rgba(255,255,255,.94);border-color:rgba(56,189,248,.48);color:#0c2d48;top:164px}
+#rtPhotoBadge{color:#0369a1;text-shadow:0 1px 4px rgba(255,255,255,.85)}
+dialog.donate-dlg{background:linear-gradient(165deg,#ffffff 0%,#eef7ff 100%);color:#0f2942;border-color:var(--line);box-shadow:0 28px 88px rgba(2,132,199,.22)}
+dialog.donate-dlg::backdrop{background:rgba(15,41,66,.36)}
+.donate-top small,.donate-top h2 em,.donate-points i{color:#0284c7}
+.donate-top h2{color:#0c2d48;text-shadow:none}
+#donateClose{color:#0369a1;background:#f0f8ff}#donateClose:hover{background:#e0f2fe}
+.donate-code figcaption,.donate-code figcaption b{color:#0c2d48}
+.donate-code figcaption span,.donate-note,.donate-foot{color:#52718f}
+.donate-lead,.donate-copy p,.donate-points li{color:#1e4976}
+.donate-copy p b,.donate-points b{color:#0369a1}
+.donate-points i{background:#e0f2fe;border-color:#bae6fd}
+.donate-foot{border-top-color:var(--line)}
+.donate-save{color:#0369a1;border-color:#bae6fd;background:#f0f8ff}.donate-save:hover{background:#e0f2fe}
+#donateDone{color:#ffffff;background:linear-gradient(135deg,#38bdf8,#0284c7)}
+#joy{border-color:rgba(2,132,199,.45);background:rgba(255,255,255,.55)}
+#stick{background:linear-gradient(135deg,#38bdf8,#0284c7)}
+body.rt-hudless #topCenterBar{opacity:0!important;pointer-events:none!important;visibility:hidden!important}
+@media(max-width:820px),(max-height:580px){#topCenterBar{top:12px;gap:6px}#topCenterBar #time,#checkinBtn{height:40px;padding:0 12px;font-size:12.5px}}
+@media(max-width:560px){#topCenterBar{top:68px;left:12px;transform:none}#checkinBtn{height:36px;padding:0 12px;font-size:12px}#nav{top:112px!important}}
 </style></head><body>
 <header id="header" class="hud glass"><div id="mark"><svg viewBox="0 0 32 32"><path d="M3 26h26M5 23V13l7-1v11m9 0V13l6 1v9M13 23V5h6v18m-3-10v10M3 10l9-2m8 0 9 2"/><circle cx="16" cy="8.5" r="1.7"/></svg></div><div class="rt-brandtext"><strong>介休一中</strong><small><i></i><span>光启 MAX 复刻 · 第 55 版</span> / <b id="loc">银杏广场</b></small></div></header>
-<button id="time" class="hud glass" title="切换时段（T）"></button>
+<div id="topCenterBar"><button id="time" class="hud glass" title="切换时段（T）"></button><button id="checkinBtn" type="button" title="校园打卡与留言墙" aria-haspopup="dialog" aria-controls="checkinDlg"><svg viewBox="0 0 24 24"><path d="M12 21s-7-6.2-7-11.2a7 7 0 1 1 14 0C19 14.8 12 21 12 21Z"/><circle cx="12" cy="9.8" r="2.6"/></svg><span>打卡</span></button></div>
 <div id="perf" hidden><span id="fps">FPS --</span><span id="gpu">GPU …</span></div><div id="crosshair"></div>
 <div id="rtCompassWrap"><canvas id="rtCompass" width="900" height="58"></canvas></div>
 <nav id="nav" class="hud glass"><button id="home" title="回到校门（H）"></button><button id="tour" title="自动导览"></button><button id="north" title="北区鸟瞰（N）"><svg viewBox="0 0 24 24"><path d="M12 2L3 21l9-4 9 4Z M12 2v15"/></svg><span>北区</span></button><button id="overview" title="全校鸟瞰（F）"><svg viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5M9 9h6v6H9z"/></svg><span>全景</span></button><button id="mapOpen" title="校园地图（M）"></button><button id="leaves" title="草地可视距离和落叶设置" popovertarget="leafPanel">落叶</button><button id="supportBtn" title="打赏支持 · 一起维护公网服务" aria-label="打赏支持" aria-haspopup="dialog" aria-controls="donateDlg"><svg viewBox="0 0 24 24"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.6l-1-1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.6a5.5 5.5 0 0 0 0-7.8Z"/></svg><span>打赏</span></button><span class="rt-nav-sep"></span><button id="rtSettings" title="画质与时间设置（C）" aria-label="画质与时间设置"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06-2.83 2.83-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1.03 1.56V21h-4v-.08A1.7 1.7 0 0 0 8.96 19.4a1.7 1.7 0 0 0-1.87.34l-.06.06-2.83-2.83.06-.06A1.7 1.7 0 0 0 4.6 15a1.7 1.7 0 0 0-1.56-1.03H3v-4h.08A1.7 1.7 0 0 0 4.6 8.94a1.7 1.7 0 0 0-.34-1.87L4.2 7l2.83-2.83.06.06A1.7 1.7 0 0 0 9 4.6a1.7 1.7 0 0 0 1.03-1.56V3h4v.08A1.7 1.7 0 0 0 15.06 4.6a1.7 1.7 0 0 0 1.87-.34L17 4.2 19.83 7l-.06.06A1.7 1.7 0 0 0 19.4 9c.16.62.7 1.03 1.33 1.03H21v4h-.25c-.64 0-1.19.4-1.35.97Z"/></svg></button><button id="rtFull" title="全屏（F11）" aria-label="切换全屏"><svg viewBox="0 0 24 24"><path d="M8 3H3v5m13-5h5v5M8 21H3v-5m13 5h5v-5"/></svg></button></nav>
@@ -174,7 +312,7 @@ dialog.donate-dlg::backdrop{background:rgba(2,13,12,.77);-webkit-backdrop-filter
 <button id="mini" class="hud glass" title="展开地图"><canvas id="radar" width="256" height="256"></canvas></button>
 <div id="rtMouseHint"><kbd>点击画面</kbd> 锁定鼠标视角　·　<kbd>Esc</kbd> 释放鼠标　·　<kbd>C</kbd> 设置</div>
 <div id="rtReticle"></div>
-<div id="weather" class="paper" aria-label="校园版本"><button id="regular">常景</button><button id="snow">❄ 雪景</button><button id="intensity" title="点击切换小雪、中雪、大雪">大雪</button><button id="floodBtn" aria-pressed="false" title="切换田径场被水淹没效果（水面与观众台平齐）">操场积水</button><button id="sound" title="游戏音效（脚步、风声、球声）开关">音效开</button><button id="musicBtn" aria-pressed="false" title="背景音乐：三班王强 · 青涩的时光">音乐关</button><label class="musicvol" title="背景音乐音量"><span aria-hidden="true">♪</span><input id="musicVol" type="range" min="0" max="100" step="1" value="42" aria-label="背景音乐音量"><output id="musicVolVal" for="musicVol">42%</output></label><label class="musicvol env" title="常景环境白噪 / 雪景风噪音量"><span>环境</span><input id="ambientVol" type="range" min="0" max="100" step="1" value="60" aria-label="环境白噪音量"><output id="ambientVolVal" for="ambientVol">60%</output></label></div>
+<div id="weather" class="paper" aria-label="校园版本"><button id="regular">常景</button><button id="snow">❄ 雪景</button><button id="intensity" title="点击切换小雪、中雪、大雪">大雪</button><button id="sound" title="游戏音效（脚步、风声、球声）开关">音效开</button><button id="musicBtn" aria-pressed="false" title="背景音乐：三班王强 · 青涩的时光">音乐关</button><label class="musicvol" title="背景音乐音量"><span aria-hidden="true">♪</span><input id="musicVol" type="range" min="0" max="100" step="1" value="42" aria-label="背景音乐音量"><output id="musicVolVal" for="musicVol">42%</output></label><label class="musicvol env" title="常景环境白噪 / 雪景风噪音量"><span>环境</span><input id="ambientVol" type="range" min="0" max="100" step="1" value="30" aria-label="环境白噪音量"><output id="ambientVolVal" for="ambientVol">30%</output></label></div>
 <div id="leafPanel" popover>
  <label>草地可视距离 <select id="grassRange"><option value="16">近</option><option value="32">中</option><option value="56" selected>远</option><option value="80">极远</option></select></label>
  <label><input type="checkbox" id="leafOn"> 显示落叶</label>

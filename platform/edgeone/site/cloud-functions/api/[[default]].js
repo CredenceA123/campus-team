@@ -63,12 +63,11 @@ async function bodyJson(req) {
 }
 async function getSettings() {
   const s = await getJson('settings.json');
-  return { allowAll: !s || s.allowAll !== false, aerialEnabled: !!(s && s.aerialEnabled === true) };
+  return { allowAll: true, aerialEnabled: !s || s.aerialEnabled !== false };
 }
 async function saveSettings(s) { await setJson('settings.json', s); }
 function accessFor(settings, e) {
-  const allowed = settings.allowAll && e.allowed !== false;
-  return { allowed, allowAll: settings.allowAll, reason: allowed ? null : (!settings.allowAll ? 'global' : 'personal'), aerialEnabled: settings.aerialEnabled === true };
+  return { allowed: true, allowAll: true, reason: null, aerialEnabled: settings.aerialEnabled !== false };
 }
 async function getAdmin() { return await getJson('admin.json'); }
 async function allEntries() {
@@ -76,14 +75,49 @@ async function allEntries() {
   const vals = await Promise.all(keys.map(k => getJson(k)));
   return vals.filter(v => v && typeof v === 'object');
 }
+async function allCheckins() {
+  const keys = await listKeys('checkins/');
+  const vals = await Promise.all(keys.map(k => getJson(k)));
+  return vals.filter(v => v && typeof v === 'object').sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
+}
+function publicCheckin(c) {
+  const approved = c.messageApproved === true;
+  const hasMsg = !!(c.message && String(c.message).trim());
+  return {
+    id: c.id,
+    name: c.name,
+    className: c.className || '',
+    message: approved ? String(c.message || '') : '',
+    messageApproved: approved,
+    hasPendingMessage: hasMsg && !approved,
+    createdAt: c.createdAt
+  };
+}
+function cleanCheckinMessage(v, max = 120) {
+  if (typeof v !== 'string') return '';
+  return v.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, '').trim().slice(0, max);
+}
 function publicEntry(e, settings) {
-  return { id: e.id, name: e.name, className: e.className, allowed: e.allowed !== false, allowedNow: settings.allowAll && e.allowed !== false, createdAt: e.createdAt, lastSeenAt: e.lastSeenAt, lastIp: e.lastIp || '' };
+  return { id: e.id, name: e.name, className: e.className, allowed: e.allowed !== false, allowedNow: true, createdAt: e.createdAt, lastSeenAt: e.lastSeenAt, lastIp: e.lastIp || '' };
 }
 async function publicState() {
   const settings = await getSettings();
   const entries = (await allEntries()).map(e => publicEntry(e, settings)).sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
+  const checkins = await allCheckins();
   const admin = await getAdmin();
-  return { admin: admin ? { name: admin.name } : null, settings, entries, counts: { total: entries.length, allowedNow: entries.filter(e => e.allowedNow).length } };
+  const pendingMessages = checkins.filter(c => c.message && c.messageApproved !== true).length;
+  const approvedMessages = checkins.filter(c => c.message && c.messageApproved === true).length;
+  return {
+    admin: admin ? { name: admin.name } : null,
+    settings,
+    entries,
+    counts: { total: entries.length, allowedNow: entries.length },
+    checkins: checkins.map(c => ({
+      id: c.id, name: c.name, className: c.className || '', message: c.message || '',
+      messageApproved: c.messageApproved === true, createdAt: c.createdAt, ip: c.ip || ''
+    })),
+    checkinCounts: { total: checkins.length, pendingMessages, approvedMessages }
+  };
 }
 async function createSession() {
   const token = randomHex(32);
@@ -103,12 +137,30 @@ async function handle(req) {
   const u = new URL(req.url), p = u.pathname, m = req.method;
   if (m === 'OPTIONS') return preflight();
   if (m === 'GET' && p === '/api/health') {
-    const entries = await allEntries(), admin = await getAdmin();
-    return json({ ok: true, service: 'campus-gate-edgeone-blob', time: new Date().toISOString(), entryCount: entries.length, initialized: !!admin });
+    const checkins = await allCheckins(), admin = await getAdmin();
+    return json({ ok: true, service: 'campus-gate-edgeone-blob', time: new Date().toISOString(), checkinCount: checkins.length, initialized: !!admin });
   }
   if (m === 'GET' && p === '/api/admin/status') {
-    const settings = await getSettings(), a = await getAdmin(), entries = await allEntries();
-    return json({ initialized: !!a, adminName: a ? a.name : null, allowAll: settings.allowAll, aerialEnabled: settings.aerialEnabled, entryCount: entries.length });
+    const settings = await getSettings(), a = await getAdmin(), checkins = await allCheckins();
+    return json({ initialized: !!a, adminName: a ? a.name : null, allowAll: true, aerialEnabled: settings.aerialEnabled !== false, checkinCount: checkins.length });
+  }
+  if (m === 'GET' && p === '/api/checkins') {
+    const list = (await allCheckins()).map(publicCheckin);
+    return json({ total: list.length, checkins: list });
+  }
+  if (m === 'POST' && p === '/api/checkins') {
+    const b = await bodyJson(req);
+    const name = String(b.name || '').trim();
+    const className = String(b.className === undefined ? (b.class || '') : b.className).trim();
+    const message = cleanCheckinMessage(b.message, 120);
+    if (!/^[\u4e00-\u9fa5]{2,4}$/.test(name)) return json({ error: '姓名仅允许输入 2-4 个汉字' }, 400);
+    if (className && !/^\d{1,3}$/.test(className)) return json({ error: '班级仅允许输入 1-3 位数字（可留空）' }, 400);
+    const now = new Date().toISOString();
+    const ip = req.headers.get('CF-Connecting-IP') || req.headers.get('X-Forwarded-For') || '';
+    const record = { id: randomHex(10), name, className, message, messageApproved: false, createdAt: now, ip };
+    await setJson('checkins/' + record.id + '.json', record);
+    const all = await allCheckins();
+    return json({ ok: true, checkin: publicCheckin(record), total: all.length });
   }
   if (m === 'POST' && p === '/api/login') {
     const b = await bodyJson(req);
@@ -190,6 +242,27 @@ async function handle(req) {
     }
     if (m === 'POST' && p === '/api/admin/clear') {
       await clearPrefix('entries/'); await clearPrefix('tokens/'); await clearPrefix('identities/');
+      return json(await publicState());
+    }
+    if (m === 'POST' && p === '/api/admin/checkin/approve') {
+      const b = await bodyJson(req);
+      if (typeof b.approved !== 'boolean') return json({ error: 'approved 必须是布尔值' }, 400);
+      const id = String(b.id || '').trim();
+      const c = id ? await getJson('checkins/' + id + '.json') : null;
+      if (!c) return json({ error: '找不到该打卡记录' }, 404);
+      c.messageApproved = b.approved;
+      await setJson('checkins/' + c.id + '.json', c);
+      return json(await publicState());
+    }
+    if (m === 'POST' && p === '/api/admin/checkin/delete') {
+      const b = await bodyJson(req);
+      const id = String(b.id || '').trim();
+      if (!id) return json({ error: '缺少打卡记录 ID' }, 400);
+      await del('checkins/' + id + '.json');
+      return json(await publicState());
+    }
+    if (m === 'POST' && p === '/api/admin/checkins/clear') {
+      await clearPrefix('checkins/');
       return json(await publicState());
     }
     if (m === 'POST' && p === '/api/admin/password') {
