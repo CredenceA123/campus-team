@@ -694,6 +694,17 @@ for(let {area,base,g,m,inst} of batches.values()){
 }
 function walkY(x,z){
  if(inside)return classroomFloor(x,z)
+ // Feet rest on the submerged floor, keeping the coping jumpable in both directions.
+ if(abs(x)<=5.65)for(const centre of plazaPools){
+  const dz=abs(z-centre)
+  if(dz>12.5)continue
+  if(abs(x)<2.75&&dz<8.55)return .512
+  if(abs(x)<=3.03&&dz<=8.84)return .728
+  if(dz<1.14&&abs(x)>3.03)return .444
+  return abs(x)<=5.4&&dz<=12.3?.412:.342
+ }
+ const pondEdge=max(abs(x-pondX),abs(z-pondZ))
+ if(pondEdge<=6.58)return pondEdge>=6.08?.398:.04
  const west=westSteps.edge-x
  if(west>=0&&west<westSteps.tread*westSteps.count){
   const tier=Math.floor(west/westSteps.tread)
