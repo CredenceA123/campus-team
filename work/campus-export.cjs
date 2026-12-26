@@ -19,15 +19,26 @@ const fs=require('node:fs')
     rows.push([zones.indexOf(name),x,y,z,w,h,d,yaw,c,kind].map(v=>Math.round(v*10000)/10000))
    }
    for(const {area:name,base,g,m,inst} of batches.values()){
-    if(base!==land||/^(地面|介子楼$|沥青局部沉陷|棚内车辆)/.test(name))continue
+    if(base!==land||/^(介子楼$|沥青局部沉陷|棚内车辆)/.test(name))continue
     for(const [mat,col] of inst){
      const p=V(),q=new T.Quaternion(),s=V()
      mat.decompose(p,q,s)
      const {x,y,z}=p,{x:w,y:h,z:d}=s
+     // Road and sidewalk planes may have their origin baked into the vertices.
+     if(g.type==='PlaneGeometry'&&!m.transparent&&y>=0&&y<.4){
+      const v=g.attributes.position
+      const pt=i=>V().fromBufferAttribute(v,i).applyMatrix4(mat)
+      const a=pt(0),b=pt(1),e=pt(2),center=b.clone().lerp(e,.5)
+      const width=a.distanceTo(b),depth=a.distanceTo(e)
+      if(v.count===4&&Math.max(width,depth)<600&&Math.min(width,depth)>.06&&Math.abs(a.y-e.y)<.001&&Math.abs(a.y-b.y)<.001)
+       emit(name,center.x,y,center.z,width,.01,depth,Math.atan2(a.z-b.z,b.x-a.x),m===brickWalk?0xcbb7a1:m===wornRoad?0x57595d:col.getHex(),3)
+      continue
+     }
+     if(name==='地面')continue
      if(Math.abs(q.x)+Math.abs(q.z)>.01||x< -275||x>230||z< -445||z>110)continue
      const c=col.getHex(),yaw=2*Math.atan2(q.y,q.w)
      if(g===cube){
-      if(Math.max(w,h,d)<.7||Math.max(w,h,d)>180||Math.min(w,h,d)<.035||y+h/2<.14||y>55)continue
+      if(Math.max(w,h,d)<.35||Math.max(w,h,d)>180||Math.min(w,h,d)<.018||y+h/2<.14||y>55)continue
       emit(name,x,y,z,w,h,d,yaw,c,m===pane?1:Math.min(w,h,d)<.14?2:0)
      }else if(g.type==='CylinderGeometry'&&h>1&&w<.9){
       emit(name,x,y,z,w*1.6,h,d*1.6,0,c,2)

@@ -24,7 +24,12 @@ public:
  UPROPERTY() TObjectPtr<UStaticMesh> Cube;
  UPROPERTY() TObjectPtr<UMaterialInterface> Surface;
  UPROPERTY() TObjectPtr<UMaterialInterface> Glazing;
- TMap<uint64,UMaterialInstanceDynamic*> Palette;
+ UPROPERTY() TMap<uint64,TObjectPtr<UMaterialInstanceDynamic>> Palette;
+ TMap<FIntPoint,TArray<int>> Cells;
+ TArray<int> LocalBlocks(FVector P,double Radius) const;
+ TArray<FVector4> Footprints,MapRoads;
+ TMap<class UInstancedStaticMeshComponent*,TArray<FTransform>> PendingInstances;
+ bool LargeMap=false;
  TMap<uint64,class UInstancedStaticMeshComponent*> Groups;
  TArray<UStaticMeshComponent*> Broken;
  TArray<UPrimitiveComponent*> Loose;
@@ -73,7 +78,8 @@ public:
  void Detach(const FDrop& Drop);
  void Equip(FVector Eye,FRotator Look);
  TArray<UStaticMeshComponent*> Dust;
- float DustTime=-5;
+ float DustTime=-5,ImpactTime=-5;
+ FVector ImpactPoint=FVector::ZeroVector;
  FVector DustPoint,DustNormal;
  UPROPERTY() TArray<TObjectPtr<UStaticMesh>> Rocks;
  UPROPERTY() TObjectPtr<UMaterialInterface> Smoke;

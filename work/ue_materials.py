@@ -34,7 +34,19 @@ float2 seam=smoothstep(.485-aa,.5+aa,edge);
 float joint=max(seam.x,seam.y)*(1.-smoothstep(.08,.55,max(aa.x,aa.y)));
 float t=frac(sin(dot(floor(q),float2(13.17,73.72)))*3928.);
 float grain=frac(sin(dot(floor(uv*1.5),float2(15.29,65.27)))*7842.);
-return lerp(1.,.905+.085*t+.045*grain-.27*joint,Tile);"""
+// Filter fine aggregate at grazing angles. Weather stains run down vertical tiles.
+float nearDetail=1.-smoothstep(.35,2.,length(fwidth(uv)));
+float2 p=uv/float2(39.,139.);
+float2 i=floor(p), f=frac(p);
+f=f*f*(3.-2.*f);
+float4 h=frac(sin(dot(i,float2(17.13,23.71))+float4(0.,17.13,23.71,40.84))*7241.);
+float weather=lerp(lerp(h.x,h.y,f.x),lerp(h.z,h.w,f.x),f.y);
+float runoff=smoothstep(.63,.91,weather)*(1.-n.z)*.12;
+float pores=(grain-.5)*nearDetail;
+float base=.99-.06*weather+.038*pores;
+float ceramic=.91+.085*t+.085*pores-.29*joint-runoff;
+float asphalt=.79+.16*weather+.27*pores;
+return Tile>1.5?asphalt:lerp(base,ceramic,Tile);"""
         ins=[]
         for key in ['P','N','Tile']:
             entry=u.CustomInput()

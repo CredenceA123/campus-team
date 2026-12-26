@@ -27,20 +27,20 @@ ACampusMode::ACampusMode(){
 
 UStaticMeshComponent* ACampusMode::SpawnBox(FVector Centre,FVector Size,FColor Tint,FName Kind,double Yaw,bool Movable){
  const bool Glass=Kind=="glass", Metal=Kind=="metal", Tile=Kind=="stone";
- const uint64 Key=uint64(Tint.ToPackedARGB()) | (uint64(Glass?1:Metal?2:Tile?3:Kind=="crown"?4:0)<<32);
+ const uint64 Key=uint64(Tint.ToPackedARGB()) | (uint64(Glass?1:Metal?2:Tile?3:Kind=="crown"?4:Kind=="paving"?5:0)<<32);
  const FTransform Pose(FRotator(0,Yaw,0),Centre,Size/100.);
  if(!Movable){
-  if(auto* Batch=Groups.FindRef(Key)){ Blocks.Add(FBlock{Batch,Batch->AddInstance(Pose,true),Pose,Kind,Tint,false}); return Batch; }
+  if(auto* Batch=Groups.FindRef(Key)){ Blocks.Add(FBlock{Batch,PendingInstances.FindOrAdd(Batch).Add(Pose),Pose,Kind,Tint,false}); return Batch; }
  }
- auto* Mat=Palette.FindRef(Key);
+ auto* Mat=Palette.FindRef(Key).Get();
  if(!Mat){
   Mat=UMaterialInstanceDynamic::Create(Glass?Glazing.Get():Surface.Get(),Campus);
   if(Mat){
    const auto Color=FLinearColor::FromSRGBColor(Tint);
    Mat->SetVectorParameterValue("Tint",Color);
-   Mat->SetScalarParameterValue("Rough",Glass?.085f:Metal?.32f:.73f);
+   Mat->SetScalarParameterValue("Rough",Glass?.14f:Metal?.39f:Tile?.81f:.89f);
    Mat->SetScalarParameterValue("Metal",Glass?.18f:Metal?.52f:0.f);
-   Mat->SetScalarParameterValue("Tile",Tile?1.f:0.f);
+   Mat->SetScalarParameterValue("Tile",Tile?1.f:Kind=="paving"?(Tint.R<110&&Tint.G<110?2.f:Tint.R>170?1.f:0.f):0.f);
    Palette.Add(Key,Mat);
   }
  }
@@ -59,9 +59,14 @@ UStaticMeshComponent* ACampusMode::SpawnBox(FVector Centre,FVector Size,FColor T
  Box->SetMaterial(0,Mat);
  Box->SetCollisionProfileName(Movable?TEXT("BlockAllDynamic"):TEXT("BlockAll"));
  Box->SetGenerateOverlapEvents(false);
- Box->SetCastShadow(!Glass);
- Box->RegisterComponent();
- if(!Movable) Blocks.Add(FBlock{Groups[Key],Groups[Key]->AddInstance(Pose,true),Pose,Kind,Tint,false});
+ if(Kind=="paving"||Kind=="crown")Box->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+ Box->SetCastShadow(!Glass&&Kind!="paving");
+ if(!Movable&&ImportingCampus){
+  auto* Batch=CastChecked<UInstancedStaticMeshComponent>(Box);
+  Batch->SetCullDistances(0,Kind=="crown"?16500:Kind=="metal"?9500:0);
+ }
+ if(Movable)Box->RegisterComponent();
+ else Blocks.Add(FBlock{Groups[Key],PendingInstances.FindOrAdd(Groups[Key]).Add(Pose),Pose,Kind,Tint,false});
  return Box;
 }
 
@@ -119,6 +124,12 @@ void ACampusMode::SetTier(int32 Index){
  Quality=FMath::Clamp(Index,0,2);
  Scalability::FQualityLevels Levels;
  Levels.SetFromSingleQualityLevel(Quality+1);
+ if(Quality<2){
+  Levels.GlobalIlluminationQuality=1;
+  Levels.ReflectionQuality=1;
+  Levels.ShadowQuality=Quality+1;
+  Levels.ResolutionQuality=Quality?85.f:70.f;
+ }
  Scalability::SetQualityLevels(Levels);
 }
 
@@ -198,10 +209,33 @@ void ACampusMode::BeginPlay(){
   const uint32 C=uint32(N(8));
   const FVector Pos(-(N(3)+43)*100,(N(1)+30)*100,N(2)*100);
   const FString Zone=Zones[int(N(0))]->AsString();
+  if(N(9)==3){
+   if(C==0x57595d)MapRoads.Add(FVector4(Pos.X,Pos.Y,N(6)*100,N(4)*100));
+   // Keep the web layers ordered without creating thousands of physics bodies.
+   SpawnBox({Pos.X,Pos.Y,Pos.Z*1.25-.6},{N(6)*100,N(4)*100,.8},FColor(C>>16,C>>8,C,255),"paving",-FMath::RadiansToDegrees(N(7)),false);
+   Blocks.Pop();
+   continue;
+  }
+  if(N(4)>5&&N(6)>5&&N(5)>4){
+   const double S=FMath::Abs(FMath::Sin(N(7))),Co=FMath::Abs(FMath::Cos(N(7)));
+   Footprints.Add(FVector4(Pos.X,Pos.Y,(N(6)*Co+N(4)*S)*100,(N(4)*Co+N(6)*S)*100));
+  }
   if(Zone.Contains(TEXT("林荫与银杏"))||Zone.Contains(TEXT("坡地树木"))||Zone.Contains(TEXT("森林"))){
    const double Height=N(5)*100;
-   SpawnBox(Pos+FVector(0,0,.54*Height),FVector(.58,.62,.83)*Height,
-     N(8)>6000000?FColor(125,141,71):FColor(65,105,61),"crown",0,false);
+   // Separate the white trunk base from the canopy. Vary the silhouette
+   // without creating per-leaf collision bodies or unique draw calls.
+   if(Height>150){
+    FRandomStream Leaves(int(Pos.X*17+Pos.Y*29));
+    const bool Gold=N(8)>6000000;
+    for(int L=0;L<6;L++){
+     const double Azimuth=L*2.4+Leaves.FRandRange(-.32,.32);
+     const double Rad=L==0?0.:Leaves.FRandRange(.105,.218);
+     const double Width=L==0?.55:Leaves.FRandRange(.26,.44);
+     const FVector Off(Rad*FMath::Cos(Azimuth),Rad*FMath::Sin(Azimuth),L==0?.65:Leaves.FRandRange(.36,.77));
+     const FColor Leaf=Gold?(L%2?FColor(159,145,53):FColor(180,156,65)):(L%2?FColor(59,92,47):FColor(84,117,53));
+     SpawnBox(Pos+Off*Height,FVector(Width,Width*.91,Width*1.23)*Height,Leaf,"crown",Azimuth*57.,false);
+    }
+   }
   }
   AddPart(NAME_None,N(9)==1?"glass":N(9)==2?"metal":"stone",Pos,
     FVector(N(6),N(4),N(5))*100,FColor(C>>16,C>>8,C,255),-FMath::RadiansToDegrees(N(7)),false);
@@ -269,8 +303,30 @@ void ACampusMode::BeginPlay(){
   Lamp->SetCastShadows(false);
   Lamp->RegisterComponent();
  }
+ // Register each batch once after filling its instance buffer, preserving damage IDs.
+ for(auto& Pair:PendingInstances){
+  Pair.Key->AddInstances(Pair.Value,false,false,false);
+  Pair.Key->RegisterComponent();
+ }
+ PendingInstances.Empty();
+ Footprints.Add(FVector4(0,-3450,1500,8400));
+ Footprints.Add(FVector4(16200,3000,4700,4700));
+ // Block indices stay stable when damaged instances are hidden.
+ for(int i=0;i<Blocks.Num();++i){
+  const FVector P=Blocks[i].Pose.GetLocation();
+  Cells.FindOrAdd(FIntPoint(FMath::FloorToInt(P.X/1200),FMath::FloorToInt(P.Y/1200))).Add(i);
+ }
  Start=LastWalk=LastPlay=FVector(-2680,420,108);
  UE_LOG(LogTemp,Display,TEXT("JIEZI READY targets=%d props=%d groups=%d"),Targets.Num(),Furniture.Num(),Groups.Num());
+}
+
+TArray<int> ACampusMode::LocalBlocks(FVector P,double Radius) const{
+ TArray<int> Result;
+ for(int x=FMath::FloorToInt((P.X-Radius)/1200);x<=FMath::FloorToInt((P.X+Radius)/1200);++x)
+  for(int y=FMath::FloorToInt((P.Y-Radius)/1200);y<=FMath::FloorToInt((P.Y+Radius)/1200);++y)
+   if(const auto* List=Cells.Find(FIntPoint(x,y)))Result.Append(*List);
+ Result.Sort();
+ return Result;
 }
 
 static void Reveal(UPrimitiveComponent* Part,bool On){
@@ -296,7 +352,7 @@ void ACampusMode::Switch(bool Active){
  if(Flash)Flash->SetIntensity(0);
  if(Glow)Glow->SetIntensity(0);
  for(auto* Puff:Dust)Puff->SetVisibility(false);
- DustTime=-5;
+ DustTime=ImpactTime=-5;
  for(auto& Pair:Edges){
   Pair.Value->SetVisibility(Active);
   Pair.Value->SetCollisionEnabled(Active?ECollisionEnabled::QueryAndPhysics:ECollisionEnabled::NoCollision);
@@ -394,6 +450,17 @@ void ACampusMode::Launch(FVector Direction){
  if(auto* Held=Hand->GetGrabbedComponent()){
   Hand->ReleaseComponent();
   Held->SetPhysicsLinearVelocity(Direction*1450.);
+  // Check the first 50 ms immediately. A hitch can otherwise let Chaos
+  // bounce a thrown object before the next game-thread velocity sample.
+  FHitResult Hit;
+  FCollisionQueryParams Params;
+  Params.AddIgnoredComponent(Held);
+  const FVector Origin=Held->GetComponentLocation();
+  if(GetWorld()->SweepSingleByChannel(Hit,Origin,Origin+Direction*72.5,Held->GetComponentQuat(),ECC_Visibility,FCollisionShape::MakeBox(Held->GetComponentScale()*49),Params)){
+   auto* Target=Cast<UStaticMeshComponent>(Hit.GetComponent());
+   if(Test)UE_LOG(LogTemp,Display,TEXT("THROW first contact %s at %s"),*GetNameSafe(Target),*Hit.ImpactPoint.ToString());
+   if(Targets.Contains(Target))BreakPart(Target,Hit.ImpactPoint,Direction);
+  }
  }
 }
 
@@ -428,6 +495,7 @@ void ACampusMode::Tick(float Dt){
   PC->SetInputMode(FInputModeGameOnly());
  }
  Age+=Dt;
+ if(PC->WasInputKeyJustPressed(EKeys::M))LargeMap=!LargeMap;
  if(PC->WasInputKeyJustPressed(EKeys::F6))Switch(!Sandbox);
  if(PC->WasInputKeyJustPressed(EKeys::F7))ResetScene();
  if(PC->WasInputKeyJustPressed(EKeys::PageDown)||PC->WasInputKeyJustPressed(EKeys::PageUp)){
@@ -565,12 +633,15 @@ void ACampusMode::Verify(){
   if(!Check(!Probe->IsVisible()&&Loose.Last()->IsVisible()&&Now.Equals(Loose.Last()->GetComponentLocation(),1.),TEXT("resume")))return;
   ResetScene();
   if(!Check(Probe->IsVisible()&&Loose.Num()==9&&Broken.IsEmpty(),TEXT("reset")))return;
+  // The furniture map has no stable iteration order. Start in clear space
+  // in the foyer facing the central pane, so the test cannot hit a desk or the ceiling.
   auto* Prop=Loose[1];
+  Prop->SetWorldLocation(FVector(-359,186,194),false,nullptr,ETeleportType::TeleportPhysics);
   Hand->GrabComponentAtLocationWithRotation(Prop,NAME_None,Prop->GetComponentLocation(),FRotator::ZeroRotator);
-  Launch(FVector(-1,.34,.47).GetSafeNormal());
+  Launch(FVector::ForwardVector);
   Stage=2;ShotTime=Age;
  }else if(Stage==2&&Age-ShotTime>.4){
-  if(!Check(HitCount>0,TEXT("throw")))return;
+  if(!Check(HitCount>0&&Broken.ContainsByPredicate([](auto* B){return B->ComponentHasTag("hall/2");}),TEXT("throw")))return;
   Switch(false);ResetScene();
   Switch(true);
   Fire({-2300,-3100,950},{-694,-3100,950});
@@ -609,6 +680,12 @@ void ACampusMode::Verify(){
    if(!Check(Blocks.ContainsByPredicate([&](const FBlock& B){return B.Gone&&FVector::Dist(B.Pose.GetLocation(),Spot)<400;}),TEXT("campus district")))return;
   }
   ResetScene();
+  for(int Round=0;Round<3;++Round){
+   Fire(Start,Start+FVector(1800,0,0));
+   ResetScene();
+   CollectGarbage(RF_NoFlags);
+  }
+  UE_LOG(LogTemp,Display,TEXT("CAMPUS GC fire PASS"));
   UE_LOG(LogTemp,Display,TEXT("CAMPUS four districts PASS"));
   UE_LOG(LogTemp,Display,TEXT("JIEZI PASS fracture motion walk resume reset throw"));
   Stage=3;FPlatformMisc::RequestExit(false);
@@ -641,6 +718,30 @@ void ACampusHUD::DrawHUD(){
  auto* Mode=GetWorld()->GetAuthGameMode<ACampusMode>();
  if(!Mode||!Canvas)return;
  const float X=Canvas->SizeX*.5f,Y=Canvas->SizeY*.5f;
+ if(PlayerOwner&&PlayerOwner->GetPawn()){
+  const float Size=Mode->LargeMap?FMath::Min(X,Y)*1.65f:FMath::Min(190.f,Y*.57f);
+  const float CX=Mode->LargeMap?X:2*X-Size*.5f-18,CY=Mode->LargeMap?Y:2*Y-Size*.5f-18;
+  const FVector Player=PlayerOwner->GetPawn()->GetActorLocation();
+  const FVector Center=Mode->LargeMap?FVector(13200,500,0):Player;
+  const float Scale=Size/(Mode->LargeMap?61000.f:17300.f),Half=Size*.5f;
+  DrawRect(FLinearColor(.014,.053,.054,.91),CX-Half-3,CY-Half-3,Size+6,Size+6);
+  DrawRect(FLinearColor(.093,.19,.15,.94),CX-Half,CY-Half,Size,Size);
+  auto DrawFootprint=[&](const FVector4& B,FLinearColor Fill){
+   float U=(B.Y-Center.Y)*Scale,V=(Center.X-B.X)*Scale;
+   float L=FMath::Max(-Half,float(U-B.W*Scale*.5)),R=FMath::Min(Half,float(U+B.W*Scale*.5));
+   float A=FMath::Max(-Half,float(V-B.Z*Scale*.5)),D=FMath::Min(Half,float(V+B.Z*Scale*.5));
+   if(L<R&&A<D)DrawRect(Fill,CX+L,CY+A,R-L,D-A);
+  };
+  for(const auto& Road:Mode->MapRoads)DrawFootprint(Road,FLinearColor(.23,.32,.31));
+  DrawFootprint(FVector4(28700,-16800,17500,9300),FLinearColor(.53,.21,.14));
+  DrawFootprint(FVector4(28700,-16800,10400,6800),FLinearColor(.13,.35,.19));
+  for(const auto& B:Mode->Footprints)DrawFootprint(B,FLinearColor(.55,.66,.63));
+  const float PX=CX+(Player.Y-Center.Y)*Scale,PY=CY-(Player.X-Center.X)*Scale;
+  float Heading=FMath::DegreesToRadians(PlayerOwner->GetControlRotation().Yaw);
+  for(float Side:{-1.f,1.f})DrawLine(PX+10*FMath::Sin(Heading),PY-10*FMath::Cos(Heading),PX-6*FMath::Sin(Heading+Side*.86f),PY+6*FMath::Cos(Heading+Side*.86f),FLinearColor(1,.36,.04),3);
+  DrawText(TEXT("N"),FLinearColor::White,CX-4,CY-Half+3);
+  DrawText(TEXT("M  MAP"),FLinearColor::White,CX-Half+6,CY+Half-18);
+ }
  const FLinearColor Ink=Mode->Focus.IsEmpty()?FLinearColor::White:FLinearColor(.4f,1.f,.7f);
  DrawRect(FLinearColor(.008f,.022f,.03f,.8f),18,18,482,Mode->Sandbox?83:60);
  DrawRect(Mode->Sandbox?FLinearColor(1,.45f,.1f):FLinearColor(.2f,.86f,.72f),18,18,4,Mode->Sandbox?83:60);
@@ -675,7 +776,8 @@ void ACampusMode::Blast(FVector Point,FVector Normal){
    BreakPart(Pane,Point,Normal);
  int Budget=Quality==0?22:Quality==1?46:76;
  TArray<int> Sources;
- for(auto& B:Blocks){
+ for(int Id:LocalBlocks(Point,1000)){
+  auto& B=Blocks[Id];
   if(B.Gone)continue;
   const FVector P=B.Pose.GetLocation();
   const double Dist=FVector::Dist(P,Point);
@@ -739,7 +841,7 @@ void ACampusMode::Equip(FVector Eye,FRotator Look){
  }
  Glow->SetWorldLocation(DustPoint+DustNormal*120);
  Glow->SetIntensity(290000.f*FMath::Square(FMath::Max(0.f,1.f-2.f*T)));
- if(T<3.f)for(int i=0;i<Dust.Num();i++){
+ if(T<3.f||Age-ImpactTime<3.f)for(int i=0;i<Dust.Num();i++){
   const FVector V(FMath::Sin(i*7.),FMath::Cos(i*3.),FMath::Sin(i*4.));
   auto* Puff=Dust[i];
   if(i>=32){
@@ -764,14 +866,30 @@ void ACampusMode::Equip(FVector Eye,FRotator Look){
    Ember->SetScalarParameterValue("Alpha",(1-F*F)*(Spark?1.:.92));
    continue;
   }
+  // Low spreading dust from a falling panel is independent of the hot plume.
+  if(i<10&&ImpactTime>0&&Age-ImpactTime<2.6f){
+   const float Elapsed=Age-ImpactTime;
+   const float Ring=1.f-FMath::Exp(-2.6f*Elapsed);
+   const FVector Offset=FVector(V.X,V.Y,0).GetSafeNormal()*(45+235*Ring)+FVector(0,0,35+Elapsed*(30+i*5));
+   const FVector Origin=ImpactPoint+Offset;
+   Puff->SetVisibility(true);
+   Puff->SetWorldTransform(FTransform(FRotationMatrix::MakeFromZ(Eye-Origin).ToQuat(),Origin,FVector(1+2.5*Ring,1+Ring,1)));
+   auto* Ash=CastChecked<UMaterialInstanceDynamic>(Puff->GetMaterial(0));
+   Ash->SetVectorParameterValue("Tint",FLinearColor(.26,.224,.181));
+   Ash->SetScalarParameterValue("Alpha",.76f*FMath::Square(1.f-Elapsed/2.6f));
+   continue;
+  }
   Puff->SetVisibility(T<2.7f);
+  if(T>=2.7f)continue;
   const float Drift=1.f-FMath::Exp(-2.2f*T);
-  Puff->SetWorldLocation(DustPoint+(V+DustNormal*.7)*(55+225*Drift)+FVector(0,28*T,(i%3?60:-115)*T));
+  FVector Center=DustPoint+(V+DustNormal*.7)*(55+225*Drift)+FVector(0,28*T,(i%3?60:-115)*T);
+  Center.Z=FMath::Max(45.,Center.Z);
+  Puff->SetWorldLocation(Center);
   Puff->SetWorldRotation(FRotationMatrix::MakeFromZ(Eye-Puff->GetComponentLocation()).Rotator());
   Puff->SetWorldScale3D(FVector((1.15+Drift*2.5+T*.6)*(1+i%4*.19)));
   auto* M=CastChecked<UMaterialInstanceDynamic>(Puff->GetMaterial(0));
   M->SetScalarParameterValue("Alpha",.63f*FMath::Square(FMath::Max(0.f,1.f-T/2.7f)));
-  float Grey=.055f+.035f*(i%6)+.03f*T;
+  float Grey=.048f+.026f*(i%6)+.048f*T+.035f*V.Z;
   M->SetVectorParameterValue("Tint",FLinearColor(Grey,Grey*.92f,Grey*.8f)+FLinearColor(2,.6f,.08f)*FMath::Max(0.f,1.f-T*4));
  }
  if(!Flash){
@@ -885,7 +1003,8 @@ void ACampusMode::Detach(const FDrop& Drop){
    BreakPart(Pane,Q,Out);
  }
  int Chips=0;
- for(auto& Face:Blocks){
+ for(int Id:LocalBlocks(P,D.X+500)){
+  auto& Face=Blocks[Id];
   if(Face.Gone||IsPlate(Face))continue;
   const auto Q=Face.Pose.GetLocation();
   const double Spread=D.X*.5+(Face.Kind=="stone"?86.:144.);
@@ -929,7 +1048,7 @@ void ACampusMode::AdvanceFracture(float Dt){
   // Only propagate to the nearest panel inside the falling plate's swept underside.
   int Next=INDEX_NONE;
   double Best=Half.GetMax();
-  for(int i=0;i<Blocks.Num();i++){
+  for(int i:LocalBlocks(P,Best)){
    const auto& B=Blocks[i];if(B.Gone||!IsPlate(B))continue;
    const auto Q=B.Pose.GetLocation();
    const double Gap=Bottom-Q.Z;
@@ -940,8 +1059,10 @@ void ACampusMode::AdvanceFracture(float Dt){
   if(Next!=INDEX_NONE){
    Schedule(Next,.035f,It.Value()+1,V.GetSafeNormal2D());
    ++Chains;
-   DustPoint=Blocks[Next].Pose.GetLocation();DustNormal=FVector::UpVector;
-   DustTime=Age-.41f;
+   if(Age-ImpactTime>.44f){
+    ImpactPoint=Blocks[Next].Pose.GetLocation();
+    ImpactTime=Age;
+   }
    It.RemoveCurrent();
   }
  }
@@ -1015,7 +1136,7 @@ void ACampusMode::CleanWalls(FVector Point,bool Cracks){
  FRandomStream R(Variation^(819+HitCount));
  int LooseBudget=22,RayBudget=18;
  TArray<int> Plates;
- for(int k=0;k<Blocks.Num();k++)if(!Blocks[k].Gone&&IsPlate(Blocks[k]))Plates.Add(k);
+ for(int k:LocalBlocks(Point,1700))if(!Blocks[k].Gone&&IsPlate(Blocks[k]))Plates.Add(k);
  for(const auto& G:Walls){
   const int N=G.Across*G.Rows;
   const auto& First=Blocks[G.Base];
@@ -1118,7 +1239,7 @@ void ACampusMode::CleanWalls(FVector Point,bool Cracks){
  // Cross-check window trims and short wall strips that have their own local grids.
  struct FNear {int Id; FBox Box;};
  TArray<FNear> Nearby;
- for(int i=0;i<Blocks.Num();i++){
+ for(int i:LocalBlocks(Point,840)){
   const auto& B=Blocks[i];
   if(B.Gone||(B.Pose.GetLocation()-Point).GetAbsMax()>840)continue;
   auto Bounds=FBox(FVector(-50),FVector(50)).TransformBy(B.Pose);
