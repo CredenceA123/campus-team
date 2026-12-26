@@ -597,6 +597,7 @@ function easeLook(dt){
  if(Math.abs(lookY)<.00001||pitch===1.22||pitch===-1.14)lookY=0
 }
 function switchMode(i,reset=true){
+ if(i&&teachingLevel)showTeachingLevel(0)
  lookX=lookY=0
  if(!i)resetMotion()
  if(i===0&&inside){inside=false;room.visible=false;land.visible=world.visible=true;actor.position.set(-12,.09,-19);yaw=0}
