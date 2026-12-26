@@ -201,6 +201,9 @@ dialog.donate-dlg::backdrop{background:rgba(2,13,12,.77);-webkit-backdrop-filter
  <div class="donate-foot"><span>微信扫一扫或长按识别 · 感谢你的支持</span><div class="donate-actions"><a id="donateSave" class="donate-save" href="#" download="校园漫游-Credence-微信赞赏码.png">保存二维码</a><button id="donateDone" type="button">关闭</button></div></div>
 </dialog>
 <aside id="rtPanel" class="glass" aria-hidden="true"><div class="rt-phead"><div><small>光启 MAX · GRAPHICS &amp; TIME</small><h2>沉浸设置</h2></div><button id="rtPanelClose" aria-label="关闭设置">×</button></div><div class="rt-pbody">
+<section><div class="rt-label"><span>校园沙盒</span><b id="fxStatus">漫游</b></div>
+<div class="rt-seg" style="display:grid;grid-template-columns:1fr 1fr"><button id="fxToggle">开启破坏 · F6</button><button id="fxClear">恢复场景 · F7</button></div>
+<p class="rt-note">室外可用。瞄准建筑，长按左键发射。切回漫游会保留现场，刷新后清空。</p></section>
 <section><div class="rt-label"><span>画质预设</span><b id="rtQualName">满载</b></div><div class="rt-seg rt-panel-q"><button data-q="0">流畅</button><button data-q="1">高清</button><button data-q="2">极致</button><button data-q="3">满载</button></div><p class="rt-note" id="rtQualNote"></p></section>
 <section><div class="rt-label"><span>渲染精度</span><b id="rtScaleVal">100%</b></div><input id="rtScale" type="range" min="55" max="150" step="1" value="100"><p class="rt-note">渲染精度为手动调节，切换后固定渲染比例，避免自动变档带来的卡顿。</p></section>
 <section><div class="rt-label"><span>环境光遮蔽</span><b id="rtAOName">强 · 原版强度</b></div><div class="rt-seg rt-ao-level"><button data-ao="0">关闭</button><button data-ao="1">轻柔</button><button data-ao="2">标准</button><button data-ao="3">强</button><button data-ao="4">极致</button></div><p class="rt-note">5 档可调：轻柔/标准更通透，强＝上一版原版强度（默认），极致对比更浓。AO 与渲染精度无关，单独影响接触阴影。</p></section>

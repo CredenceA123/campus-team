@@ -10,7 +10,7 @@ if (!$game.WaitForExit(150000)) {
     throw "Timeout. See $log"
 }
 $report = Get-Content -LiteralPath $log -Raw
-if ($report -notmatch 'JIEZI WALLS scars=[1-9]' -or $report -notmatch 'JIEZI REBREAK PASS' -or $report -notmatch 'SLAB TEST dropped=[0-9]+ chained=[1-9]' -or $report -notmatch 'JIEZI PANELS [0-9]+ crater [0-9]+' -or $game.ExitCode -ne 0 -or $report -notmatch 'JIEZI PASS fracture motion walk resume reset throw' -or $report -match 'JIEZI FAIL|Fatal error:') {
+if ($report -notmatch 'CAMPUS four districts PASS' -or $report -notmatch 'JIEZI WALLS scars=[1-9]' -or $report -notmatch 'JIEZI REBREAK PASS' -or $report -notmatch 'SLAB TEST dropped=[0-9]+ chained=[1-9]' -or $report -notmatch 'JIEZI PANELS [0-9]+ crater [0-9]+' -or $game.ExitCode -ne 0 -or $report -notmatch 'JIEZI PASS fracture motion walk resume reset throw' -or $report -match 'JIEZI FAIL|Fatal error:') {
     throw "Campus test failed. See $log"
 }
-Select-String -LiteralPath $log -Pattern 'JIEZI READY|JIEZI REBREAK PASS|SLAB TEST|JIEZI PANELS|JIEZI PASS'
+Select-String -LiteralPath $log -Pattern 'CAMPUS loaded|CAMPUS four districts|JIEZI READY|JIEZI REBREAK PASS|SLAB TEST|JIEZI PANELS|JIEZI PASS'

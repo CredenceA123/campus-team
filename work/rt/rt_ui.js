@@ -372,7 +372,10 @@ render.domElement.addEventListener('click', () => {
   if (mode !== 0 && document.pointerLockElement !== render.domElement) rtRequestLock();
 });
 window.addEventListener('pointerdown', e => {
-  if (document.pointerLockElement === render.domElement && e.target === render.domElement) e.stopImmediatePropagation();
+  if (document.pointerLockElement === render.domElement && e.target === render.domElement) {
+    window.campusLockedPress?.(e)
+    e.stopImmediatePropagation()
+  }
 }, true);
 /* ---------------------------- intro / starting ---------------------------- */
 function rtSetIntroOverlay(show) {

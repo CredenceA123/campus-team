@@ -763,6 +763,7 @@ function hit(x,z,camera=false,eyeY=null,skip=null){
  if(inside)return interiorHit(x,z,camera,eyeY)
  if(!camera&&bikeHit(x,z,skip))return true
  if(x< -280||x>(abs(z+277)<6?146:abs(z+269)<16?140.5:136.4)||z< -433||z>27)return true
+ if(window.campusDamageAt?.(x,eyeY??walkY(x,z)+1,z))return false
  const list=buckets.get(cellKey(x,z));if(!list)return false
  const rad=(camera?.19:.36)*(riding?1:humanScale)
  for(let o of list){
@@ -1446,6 +1447,6 @@ function frame(now){
  scene.fog.density=inside?.013:mode?.0023:clamp(.245/dist,.00034,.00212)
  scene.fog.density/=siteScale;if(!inside)for(const part of staticParts)part.o.visible=!mode||flying||part.center.distanceToSquared(cam.position)<part.limit*part.limit
  for(const tile of meadowTiles)tile.o.visible=!inside&&!snowy&&tile.center.distanceToSquared(cam.position)<max(tile.limit,grassRadius.value+16)**2
- fillGrass(cam.position);fillDistantGrass(cam.position);drift(cam.position);blowLeaves(cam.position,dt);cam.position.multiplyScalar(siteScale);winterFrame(dt);updateDriveAudio();captureClassroom();render.render(scene,cam);renderedWinterFrames++;dirty=false}
+ fillGrass(cam.position);fillDistantGrass(cam.position);drift(cam.position);blowLeaves(cam.position,dt);cam.position.multiplyScalar(siteScale);winterFrame(dt);updateDriveAudio();captureClassroom();window.updateCampusFX?.(dt);render.render(scene,cam);renderedWinterFrames++;dirty=false}
  requestAnimationFrame(frame)}
 window.__startCampus=()=>Promise.all(jxMaps).then(()=>{home(true);actor.position.set(0,walkY(0,14),14);yaw=0;pitch=.08;switchMode(1,false);last=fpsLast=performance.now();frame(last);$('load').style.display='none';window.ready=true})

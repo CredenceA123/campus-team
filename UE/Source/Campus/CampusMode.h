@@ -33,6 +33,8 @@ public:
  FVector Start,LastWalk,LastPlay;
  float Age=0;
  int32 Quality=1;
+ bool ImportingCampus=false;
+ int32 CampusStop=0;
  bool Test=false, Shot=false;
  float GripDistance=180, GripYaw=0;
  UPROPERTY() TObjectPtr<AActor> Campus;
@@ -49,7 +51,7 @@ public:
  TMultiMap<int,UStaticMeshComponent*> Scars;
  TMap<int,class UProceduralMeshComponent*> Edges;
  TMap<int,int> Masks;
- void CutEdges();
+ void CutEdges(FVector Point);
  TSet<int> Rim;
  void CleanWalls(FVector Point,bool Cracks);
  void Scar(int Index,FVector P,FVector Dimensions,FQuat Rotation,bool Stone);

@@ -1,0 +1,243 @@
+// Effects use campus-local coordinates, including when the camera is in aerial mode.
+const campusFX=(()=>{
+ const group=new T.Group(), count={value:0}, limit=48
+ project.add(group)
+ const cuts={value:Array.from({length:limit},()=>new T.Vector4())}
+ const fragments=[],particles=[],shots=[],queue=[],targets=[],patched=new Set()
+ const light=new T.PointLight(0xff8633,0,24*siteScale)
+ group.add(light)
+ let enabled=false,used=0,clock=0,last=-1,hold=false,armed=false
+ const rand=(a,b)=>a+Math.random()*(b-a)
+ const ready=()=>window.ready&&!window.__campusGateLocked&&rtState.started&&!rtState.panel&&!rtState.intro&&!$('dlg').open&&!inside
+ // Clip the visible and shadow passes against the same rough boundary, across batch seams.
+ function patch(mat,depth=false){
+  if(patched.has(mat))return
+  patched.add(mat)
+  const prev=mat.onBeforeCompile,key=mat.customProgramCacheKey()
+  mat.customProgramCacheKey=()=>key+'-campus-cut-v1'
+  mat.onBeforeCompile=function(s,r){
+   prev.call(this,s,r)
+   if(!s.vertexShader.includes('#include <project_vertex>'))return
+   Object.assign(s.uniforms,{campusCuts:cuts,campusN:count})
+   s.vertexShader='varying vec3 campusP;\n'+s.vertexShader.replace('#include <project_vertex>',`
+    #include <project_vertex>
+    vec4 localCut = vec4(transformed,1.);
+    #ifdef USE_INSTANCING
+    localCut=instanceMatrix*localCut;
+    #endif
+    campusP=(modelMatrix*localCut).xyz/${siteScale};
+   `)
+   s.fragmentShader=`varying vec3 campusP;
+    uniform vec4 campusCuts[${limit}];
+    uniform int campusN;
+    float cutNoise(vec3 p){
+      return sin(p.x*2.3+p.y)*cos(p.y*3.2+p.z)+.42*sin(7.*p.z+p.x*6.4)*sin(8.1*p.y+p.x)+.18*cos(dot(p,vec3(19.4,24.7,17.)));
+    }
+   `+s.fragmentShader.replace(/void main\s*\(\s*\)\s*\{/,`void main(){
+    float scar=0.;
+    if(campusP.y>.08)for(int i=0;i<campusN;i++){
+     vec4 cut=campusCuts[i];
+     vec3 d=campusP-cut.xyz;
+     float rr=dot(d,d);
+     if(rr>4.*cut.w*cut.w)continue;
+     float k=cutNoise(campusP);
+     float rim=sqrt(rr)/cut.w-1.+.13*k;
+     if(rim<0.)discard;
+     float angle=atan(d.y+.001,d.x+d.z*.87+.002);
+     float vein=abs(sin(angle*11.+k*1.1+rim*2.1));
+     float split=abs(sin(angle*23.-rim*15.+k));
+     float crack=(1.-smoothstep(.0,.14,vein))+.7*(1.-smoothstep(.0,.125,split))*step(vein,.55);
+     scar=max(scar,max((1.-smoothstep(.0,.098,rim))*.83,crack*(1.-smoothstep(.02,.68,rim))));
+    }
+   `)
+   if(!depth)s.fragmentShader=s.fragmentShader.replace('#include <opaque_fragment>','outgoingLight *= 1.0 - .89*min(scar,1.);\n#include <opaque_fragment>')
+  }
+  mat.needsUpdate=true
+ }
+ const depth=new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking})
+ function arm(){
+  if(armed)return
+  armed=true
+  patch(depth,true)
+  land.traverse(o=>{
+   if(!o.isInstancedMesh||o.geometry===plane||o.material===ao||o.material===leafMat||o.name==='地面')return
+   if(!o.material.isMaterial||o.material.isShaderMaterial)return
+   targets.push(o)
+   patch(o.material)
+   if(!o.customDepthMaterial)o.customDepthMaterial=depth
+  })
+ }
+ const canvas=document.createElement('canvas')
+ canvas.width=canvas.height=96
+ const ctx=canvas.getContext('2d'),grad=ctx.createRadialGradient(48,48,0,48,48,48)
+ grad.addColorStop(0,'white');grad.addColorStop(.32,'#ffffffbb');grad.addColorStop(1,'#ffffff00')
+ ctx.fillStyle=grad;ctx.fillRect(0,0,96,96)
+ const map=new T.CanvasTexture(canvas)
+ const mats=[0x887869,0xb1a18b,0x645b51,0x89cce9].map((color,i)=>new T.MeshStandardMaterial({color,roughness:i===3?.13:.96,metalness:i===3?.4:0,flatShading:true}))
+ function chip(p,n,large,glass){
+  const radius=large?rand(.76,1.68):rand(.055,.42),h=glass?.018:large?.19:radius*rand(.45,1.5)
+  const poly=new T.Shape(),sides=5+Math.floor(Math.random()*7)
+  for(let j=0;j<sides;j++){
+   const a=tau*(j+rand(-.24,.24))/sides,r=radius*rand(.48,1.12)
+   poly[j?'lineTo':'moveTo'](cos(a)*r,sin(a)*r*(large?.84:.69))
+  }
+  poly.closePath()
+  const geo=new T.ExtrudeGeometry(poly,{depth:h,bevelEnabled:false}).translate(0,0,-h/2)
+  const o=new T.Mesh(geo,mats[glass?3:Math.floor(rand(0,3))])
+  o.position.copy(p).addScaledVector(n,large?.4:rand(.1,1.1))
+  o.rotation.set(large?pi/2:rand(0,pi),rand(-.2,.2),rand(0,pi))
+  const v=V(rand(-1,1),rand(.1,1),rand(-1,1)).add(n).multiplyScalar(large?1.6:rand(2,8))
+  fragments.push({o,v,r:radius,h,large,spin:V(rand(-1,1),rand(-1,1),rand(-1,1)).multiplyScalar(large?2:8),sleep:false})
+  group.add(o)
+  if(fragments.length>155)remove(fragments.shift())
+ }
+ function remove(f){group.remove(f.o);f.o.geometry.dispose()}
+ function sprite(p,col,add=true){
+  const o=new T.Sprite(new T.SpriteMaterial({color:col,map,transparent:true,depthWrite:false,blending:add?T.AdditiveBlending:T.NormalBlending}))
+  o.position.copy(p);group.add(o);return o
+ }
+ function destroy(o){group.remove(o);o.material.dispose()}
+ function puff(p,v,col,size,life,fire){
+  particles.push({o:sprite(p,col,fire),v,size,life,t:0,fire})
+ }
+ function impact(p,n,chain=false,glass=false){
+  if(used>=limit)return
+  const radius=chain?2.15:3.15
+  cuts.value[used++].set(p.x,p.y,p.z,radius)
+  count.value=used;render.shadowMap.needsUpdate=true
+  light.position.copy(p).addScaledVector(n,1.8);light.intensity=chain?45:520
+  for(let i=fragments.length-1;i>=0;i--){
+   const f=fragments[i]
+   if(f.o.position.distanceTo(p)<radius){
+    remove(f);fragments.splice(i,1)
+   }
+  }
+  for(let i=0;i<(chain?12:37);i++){
+   const a=rand(0,tau),v=V(cos(a),rand(-.3,1.2),sin(a)).addScaledVector(n,.72)
+   const fire=!chain&&i<21,spark=fire&&i>10
+   puff(p,v.multiplyScalar(spark?rand(6,16):rand(1,4)),spark?0xffae42:fire?0xff6413:0x574c44,
+    spark?.14:rand(1.6,4.7),fire?rand(.25,.71):rand(.94,2.25),fire)
+   if(i%2===0)chip(p.clone().addScaledVector(v,.12),n,false,glass&&i%4===0)
+  }
+  if(p.y>2.3){
+   chip(p,n,true,false)
+   if(!chain&&p.y>4.5)queue.push({at:clock+.42,p:p.clone().add(V(rand(-.7,.7),-3.2,rand(-.7,.7))),n})
+  }
+ }
+ const ray=new T.Raycaster()
+ function fire(){
+  if(!enabled||!ready()||clock-last<.49||used>=limit)return
+  last=clock
+  cam.updateMatrixWorld()
+  ray.setFromCamera({x:0,y:0},cam)
+  const start=cam.localToWorld(V(.24,-.22,-1.1).multiplyScalar(siteScale)).divideScalar(siteScale)
+  const hits=ray.intersectObjects(targets.filter(o=>o.visible),false)
+  ray.intersectObjects(fragments.filter(f=>f.large).map(f=>f.o),false,hits)
+  for(const hit of hits){
+   const p=hit.point.clone().divideScalar(siteScale)
+   if(p.y<.08||(hit.object.isInstancedMesh&&breach(p.x,p.y,p.z)))continue
+   const n=ray.ray.direction.clone().negate()
+   shots.push({start,p,n,loose:!hit.object.isInstancedMesh,glass:hit.object.material===pane,t:0,life:clamp(start.distanceTo(p)/66,.13,1.15),o:sprite(start,0xffb433)})
+   return
+  }
+ }
+ function breach(x,y,z){
+  if(!enabled||inside)return false
+  for(let i=0;i<used;i++){
+   const c=cuts.value[i]
+   if((c.x-x)**2+(c.y-y)**2+(c.z-z)**2<(c.w*.84)**2)return true
+  }
+  return false
+ }
+ function update(dt){
+  if(!enabled)return
+  group.visible=!inside
+  label.hidden=aim.hidden=!ready()||rtState.hudless
+  if(!ready()){hold=false;return}
+  clock+=dt
+  if(hold)fire()
+  light.intensity*=Math.exp(-dt*7)
+  for(let j=shots.length-1;j>=0;j--){
+   const f=shots[j],u=min(1,(f.t+=dt)/f.life)
+   f.o.position.lerpVectors(f.start,f.p,u);f.o.position.y+=sin(pi*u)*f.life*2
+   f.o.scale.setScalar(.46)
+   puff(f.o.position,V(0,.5,0),0xff7615,.18,.16,true)
+   if(u===1){
+    destroy(f.o);shots.splice(j,1)
+    if(f.loose){
+     const idx=fragments.findIndex(b=>b.large&&b.o.position.distanceTo(f.p)<b.r*1.35)
+     if(idx>=0){
+      remove(fragments.splice(idx,1)[0])
+      for(let i=0;i<13;i++)chip(f.p,f.n,false,false)
+     }
+    }else impact(f.p,f.n,false,f.glass)
+   }
+  }
+  while(queue.length&&queue[0].at<=clock){const f=queue.shift();impact(f.p,f.n,true)}
+  for(let j=particles.length-1;j>=0;j--){
+   const f=particles[j],u=(f.t+=dt)/f.life
+   if(u>=1){destroy(f.o);particles.splice(j,1);continue}
+   f.o.position.addScaledVector(f.v,dt)
+   f.o.scale.setScalar(f.size*(.52+1.3*u));f.o.material.opacity=(1-u)*(f.fire?1:.5)
+   if(f.fire)f.o.material.color.g=.6*(1-u)**2
+  }
+  for(const f of fragments){
+   if(f.sleep)continue
+   const o=f.o,p=o.position
+   f.v.y-=16*dt;p.addScaledVector(f.v,dt)
+   o.rotateX(dt*f.spin.x);o.rotateY(dt*f.spin.y);o.rotateZ(dt*f.spin.z)
+   let floor=walkY(p.x,p.z)+f.h/2
+   for(const other of fragments){
+    if(!other.sleep||!other.large)continue
+    const base=other.o.position
+    if((base.x-p.x)**2+(base.z-p.z)**2<(other.r*.68)**2&&p.y>=base.y-.25)
+     floor=max(floor,base.y+(other.h+f.h)*.5)
+   }
+   if(p.y<=floor&&f.v.y<0){
+    p.y=floor;f.v.multiplyScalar(.51);f.v.y*=-.55
+    if(f.v.y<.65){o.rotation.set(pi/2,0,o.rotation.z);f.sleep=true}
+   }
+  }
+  label.textContent=used===limit?'现场已满 · F7 重置':'破坏模式 · 长按左键发射 · F7 重置 · F6 返回'
+ }
+ function reset(){
+  for(const f of fragments)remove(f)
+  for(const f of [...particles,...shots])destroy(f.o)
+  fragments.length=particles.length=shots.length=queue.length=used=count.value=0
+  light.intensity=0;render.shadowMap.needsUpdate=true;hold=false
+ }
+ const label=document.createElement('div')
+ label.style.cssText='position:fixed;left:50%;top:16%;transform:translateX(-50%);padding:7px 14px;background:#23180bdb;color:#ffdf9a;border-radius:20px;pointer-events:none;z-index:45;font:14px sans-serif;white-space:nowrap'
+ const aim=document.createElement('div')
+ aim.style.cssText='position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:10px;height:10px;border:2px solid #ffda77;border-radius:50%;box-shadow:0 0 3px #222;pointer-events:none;z-index:44'
+ document.body.append(label,aim)
+ function toggle(){
+  if(!enabled)arm()
+  enabled=!enabled;hold=false;count.value=enabled?used:0
+  $('fxStatus').textContent=enabled?'破坏':'漫游'
+  $('fxToggle').textContent=enabled?'切回漫游 · F6':'开启破坏 · F6'
+  group.visible=enabled;label.hidden=aim.hidden=!enabled;render.shadowMap.needsUpdate=true
+ }
+ label.hidden=aim.hidden=true;group.visible=false
+ window.addEventListener('keydown',e=>{
+  if(!ready()||e.repeat||!['F6','F7'].includes(e.code))return
+  e.preventDefault();e.stopImmediatePropagation()
+  if(e.code==='F6')toggle();else reset()
+ },true)
+ $('fxToggle').onclick=()=>{
+  if(inside&&!enabled){rtToast('请先回到室外');return}
+  if(!rtState.started||window.__campusGateLocked)return
+  toggle();rtOpenPanel(false)
+ }
+ $('fxClear').onclick=()=>{reset();rtToast('场景已恢复')}
+ window.campusLockedPress=e=>{
+  if(enabled&&ready()&&e.target===screen3&&e.button===0){hold=true;fire()}
+ }
+ document.addEventListener('pointerdown',window.campusLockedPress,true)
+ window.addEventListener('pointercancel',()=>hold=false,true)
+ document.addEventListener('pointerlockchange',()=>hold=false)
+ window.addEventListener('pointerup',()=>hold=false,true)
+ window.addEventListener('blur',()=>hold=false)
+ window.campusDamageAt=breach;window.updateCampusFX=update
+ return {update,breach,get active(){return enabled},get damage(){return used}}
+})()

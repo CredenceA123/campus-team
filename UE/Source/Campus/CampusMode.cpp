@@ -27,7 +27,7 @@ ACampusMode::ACampusMode(){
 
 UStaticMeshComponent* ACampusMode::SpawnBox(FVector Centre,FVector Size,FColor Tint,FName Kind,double Yaw,bool Movable){
  const bool Glass=Kind=="glass", Metal=Kind=="metal", Tile=Kind=="stone";
- const uint64 Key=uint64(Tint.ToPackedARGB()) | (uint64(Glass?1:Metal?2:Tile?3:0)<<32);
+ const uint64 Key=uint64(Tint.ToPackedARGB()) | (uint64(Glass?1:Metal?2:Tile?3:Kind=="crown"?4:0)<<32);
  const FTransform Pose(FRotator(0,Yaw,0),Centre,Size/100.);
  if(!Movable){
   if(auto* Batch=Groups.FindRef(Key)){ Blocks.Add(FBlock{Batch,Batch->AddInstance(Pose,true),Pose,Kind,Tint,false}); return Batch; }
@@ -55,7 +55,7 @@ UStaticMeshComponent* ACampusMode::SpawnBox(FVector Centre,FVector Size,FColor T
  }
  Box->SetMobility(Movable?EComponentMobility::Movable:EComponentMobility::Static);
  if(Movable)Box->bDisallowNanite=true;
- Box->SetStaticMesh(Cube);
+ Box->SetStaticMesh(Kind=="crown"?LoadObject<UStaticMesh>(nullptr,TEXT("/Engine/BasicShapes/Sphere.Sphere")):Cube.Get());
  Box->SetMaterial(0,Mat);
  Box->SetCollisionProfileName(Movable?TEXT("BlockAllDynamic"):TEXT("BlockAll"));
  Box->SetGenerateOverlapEvents(false);
@@ -71,8 +71,8 @@ void ACampusMode::AddPart(FName Id,FName Kind,FVector Centre,FVector Dim,FColor 
   const FQuat Orient=FRotator(0,Yaw,0).Quaternion();
   auto Panel=[&](FVector Offset,FVector Size){
    const bool WallPanel=Kind=="stone"&&Size.Z>38&&FMath::Min(Size.X,Size.Y)<=220;
-   const double Span=WallPanel?55.:Kind=="metal"?48.:Kind=="glass"?76.:(Kind=="stone"&&Size.Z>=14&&Size.Z<=36&&Size.X>240&&Size.Y>240)?410.:155.;
-   const int NX=FMath::CeilToInt(Size.X/Span),NY=FMath::CeilToInt(Size.Y/Span),NZ=FMath::CeilToInt(Size.Z/(WallPanel?46.:140.));
+   const double Span=WallPanel?(ImportingCampus?155.:55.):Kind=="metal"?(ImportingCampus?210.:48.):Kind=="glass"?(ImportingCampus?160.:76.):(Kind=="stone"&&Size.Z>=14&&Size.Z<=36&&Size.X>240&&Size.Y>240)?410.:155.;
+   const int NX=FMath::CeilToInt(Size.X/Span),NY=FMath::CeilToInt(Size.Y/Span),NZ=FMath::CeilToInt(Size.Z/(WallPanel?(ImportingCampus?135.:46.):140.));
    const FVector Step(Size.X/NX,Size.Y/NY,Size.Z/NZ);
    if(!WallPanel){
     // Thin horizontal surfaces use XY, vertical strips use XZ or YZ.
@@ -167,7 +167,7 @@ void ACampusMode::BeginPlay(){
   const uint32 C=uint32(Part->GetNumberField(TEXT("c")));
   AddPart(*Id,Kind,Pos,Dim,FColor(C>>16,C>>8,C,255),-FMath::RadiansToDegrees(Part->GetNumberField(TEXT("yaw"))),Pane);
  }
- const FColor Wall(192,192,182),Stone(162,153,140),Al(86,103,112),Blue(70,155,184);
+ const FColor Wall(192,192,182),Al(86,103,112),Blue(70,155,184);
  auto Solid=[&](FVector At,FVector Size,FColor Tint,FName Kind="stone"){AddPart(NAME_None,Kind,At,Size,Tint,0,false);};
  // Read the vertical name in narrow gold relief strips on the south wall.
  FString SignJson;
@@ -181,7 +181,34 @@ void ACampusMode::BeginPlay(){
          {11,(B-A)*1.68,2.35},FColor(255,203,85),"metal");
   }
  }
- SpawnBox({0,0,-26},{22000,27000,50},Stone,"stone",0,false);
+ // The web exporter stores final local transforms before the site display scale.
+ FString District;
+ TSharedPtr<FJsonObject> MapData;
+ if(!FFileHelper::LoadFileToString(District,*(FPaths::ProjectContentDir()/TEXT("Data/Campus.json")))||
+    !FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(District),MapData)||!MapData){
+  UE_LOG(LogTemp,Error,TEXT("Missing campus manifest"));
+  FPlatformMisc::RequestExitWithStatus(false,2);return;
+ }
+ const auto& Zones=MapData->GetArrayField(TEXT("zones"));
+ ImportingCampus=true;
+ for(const auto& Entry:MapData->GetArrayField(TEXT("rows"))){
+  const auto& A=Entry->AsArray();
+  if(A.Num()!=10)continue;
+  auto N=[&](int i){return A[i]->AsNumber();};
+  const uint32 C=uint32(N(8));
+  const FVector Pos(-(N(3)+43)*100,(N(1)+30)*100,N(2)*100);
+  const FString Zone=Zones[int(N(0))]->AsString();
+  if(Zone.Contains(TEXT("林荫与银杏"))||Zone.Contains(TEXT("坡地树木"))||Zone.Contains(TEXT("森林"))){
+   const double Height=N(5)*100;
+   SpawnBox(Pos+FVector(0,0,.54*Height),FVector(.58,.62,.83)*Height,
+     N(8)>6000000?FColor(125,141,71):FColor(65,105,61),"crown",0,false);
+  }
+  AddPart(NAME_None,N(9)==1?"glass":N(9)==2?"metal":"stone",Pos,
+    FVector(N(6),N(4),N(5))*100,FColor(C>>16,C>>8,C,255),-FMath::RadiansToDegrees(N(7)),false);
+ }
+ ImportingCampus=false;
+ UE_LOG(LogTemp,Display,TEXT("CAMPUS loaded %d exterior records"),MapData->GetArrayField(TEXT("rows")).Num());
+ SpawnBox({14200,1000,-26},{65000,65000,50},FColor(136,155,104),"stone",0,false);
  Blocks.Pop();
  Solid({130,0,24},{1530,1290,50},FColor(166,159,146));
  Solid({885,0,965},{18,1300,1930},Wall);
@@ -403,6 +430,17 @@ void ACampusMode::Tick(float Dt){
  Age+=Dt;
  if(PC->WasInputKeyJustPressed(EKeys::F6))Switch(!Sandbox);
  if(PC->WasInputKeyJustPressed(EKeys::F7))ResetScene();
+ if(PC->WasInputKeyJustPressed(EKeys::PageDown)||PC->WasInputKeyJustPressed(EKeys::PageUp)){
+  // Campus-local X/Z and heading for fast travel between districts.
+  static const FVector Stops[]={{-30,-17,0},{-64,-70,0},{-64,-119,0},{49,-21,0},{61,-119,0},
+   {0,-163,0},{-133,-189,0},{70,-318,90},{-80,-334,0},{-214,-330,-90},{0,18,0}};
+  const int Count=UE_ARRAY_COUNT(Stops);
+  CampusStop=(CampusStop+Count+(PC->WasInputKeyJustPressed(EKeys::PageUp)?-1:1))%Count;
+  const FVector P=Stops[CampusStop];
+  Hand->ReleaseComponent();
+  Pawn->TeleportTo({-(P.Y+43)*100,(P.X+30)*100,150},FRotator(0,P.Z,0));
+  PC->SetControlRotation(FRotator(14,P.Z,0));
+ }
  if(PC->WasInputKeyJustPressed(EKeys::F8))SetTier((Quality+1)%3);
  if(PC->WasInputKeyJustPressed(EKeys::Home)||Pawn->GetActorLocation().Z< -350){
   Hand->ReleaseComponent();
@@ -488,6 +526,17 @@ void ACampusMode::Verify(){
    FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/TEXT("Settled.png"),true,false);
    Stage=2;
   }else if(Age>13&&Stage==4&&!FScreenshotRequest::IsScreenshotRequested()){
+   auto* PC=GetWorld()->GetFirstPlayerController();
+   PC->GetPawn()->SetActorLocation({2500,-3450,140});
+   PC->SetControlRotation(FRotator(15,0,0));
+   ShotTime=Age;Stage=8;
+  }else if(Stage==8&&Age-ShotTime>1.5){
+   Blast({4200,-3450,650},{-1,0,0});
+   ShotTime=Age;Stage=9;
+  }else if(Stage==9&&Age-ShotTime>.28){
+   FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/TEXT("District.png"),true,false);
+   Stage=10;
+  }else if(Stage==10&&Age-ShotTime>2&&!FScreenshotRequest::IsScreenshotRequested()){
    FPlatformMisc::RequestExit(false);Stage=5;
   }
   return;
@@ -555,6 +604,12 @@ void ACampusMode::Verify(){
   ResetScene();
   if(!Check(Edges.IsEmpty()&&Scars.IsEmpty()&&!Blocks.ContainsByPredicate([](const FBlock& B){return B.Gone;}),TEXT("restore")))return;
   UE_LOG(LogTemp,Display,TEXT("JIEZI PANELS %d crater %d"),Blocks.Num(),Crater);
+  for(FVector Spot:{FVector(4200,-3450,940),FVector(15900,-10300,850),FVector(30400,-5000,900),FVector(27500,12260,620)}){
+   Blast(Spot,{-1,0,0});
+   if(!Check(Blocks.ContainsByPredicate([&](const FBlock& B){return B.Gone&&FVector::Dist(B.Pose.GetLocation(),Spot)<400;}),TEXT("campus district")))return;
+  }
+  ResetScene();
+  UE_LOG(LogTemp,Display,TEXT("CAMPUS four districts PASS"));
   UE_LOG(LogTemp,Display,TEXT("JIEZI PASS fracture motion walk resume reset throw"));
   Stage=3;FPlatformMisc::RequestExit(false);
  }
@@ -590,7 +645,7 @@ void ACampusHUD::DrawHUD(){
  DrawRect(FLinearColor(.008f,.022f,.03f,.8f),18,18,482,Mode->Sandbox?83:60);
  DrawRect(Mode->Sandbox?FLinearColor(1,.45f,.1f):FLinearColor(.2f,.86f,.72f),18,18,4,Mode->Sandbox?83:60);
  const TCHAR* Tier=Mode->Quality==0?TEXT("Performance"):Mode->Quality==1?TEXT("Balanced"):TEXT("Ultra");
- DrawText(FString::Printf(TEXT("JIEZI    /    %s      F8  %s"),Mode->Sandbox?TEXT("SANDBOX"):TEXT("WALK"),Tier),FLinearColor::White,33,26,nullptr,1.25);
+ DrawText(FString::Printf(TEXT("CAMPUS  /  %s    F8 %s    PgUp/PgDn Travel"),Mode->Sandbox?TEXT("SANDBOX"):TEXT("WALK"),Tier),FLinearColor::White,33,26,nullptr,1.25);
  DrawText(TEXT("WASD  Move     F6  Mode     F7  Reset     Home  Return"),FLinearColor::White,33,51);
  if(Mode->Sandbox){
   DrawText(Mode->Cannon?TEXT("C   Pulse cannon   /   Hold LMB to fire     C   Switch tool"):TEXT("C   Grab tool    LMB  Hit / Throw    RMB  Grab    Q/E  Rotate"),FLinearColor::White,33,75);
@@ -1107,7 +1162,7 @@ void ACampusMode::CleanWalls(FVector Point,bool Cracks){
   Bit->SetPhysicsAngularVelocityInDegrees(R.VRand()*125);
   Loose.Add(Bit);Speeds.Add(FVector::ZeroVector);Spins.Add(FVector::ZeroVector);
  }
- CutEdges();
+ CutEdges(Point);
  for(auto It=Scars.CreateIterator();It;++It)if(Blocks[It.Key()].Gone){
   It.Value()->DestroyComponent();It.RemoveCurrent();
  }
@@ -1183,12 +1238,19 @@ void ACampusMode::Fly(FVector Eye){
 
 // Neighbouring cells share displaced corners, including the diagonal neighbours.
 // Only exposed sides receive a chipped profile. Unbroken surfaces retain their material.
-void ACampusMode::CutEdges(){
+void ACampusMode::CutEdges(FVector Point){
  for(auto It=Edges.CreateIterator();It;++It)if(Blocks[It.Key()].Gone){
   Masks.Remove(It.Key());It.Value()->DestroyComponent();It.RemoveCurrent();
  }
  for(const auto* Set:{&Walls,&Surfaces})for(const auto& G:*Set){
   const auto& Base=Blocks[G.Base].Pose;
+  const auto Local=Base.InverseTransformPositionNoScale(Point);
+  const auto Size=Base.GetScale3D()*100;
+  const double Along=G.AlongX?Local.X:Local.Y,Across=G.Flat?Local.Y:Local.Z;
+  const double Margin=1450;
+  if(Along< -Margin||Along>(G.AlongX?Size.X:Size.Y)*G.Across+Margin||
+     Across< -Margin||Across>(G.Flat?Size.Y:Size.Z)*G.Rows+Margin||
+     FMath::Abs(G.Flat?Local.Z:G.AlongX?Local.Y:Local.X)>Margin)continue;
   const FVector U=Base.GetRotation().RotateVector(G.AlongX?FVector::ForwardVector:FVector::RightVector);
   const FVector Z=G.Flat?Base.GetRotation().GetRightVector():FVector::UpVector,W=U.Cross(Z);
   const FVector Dim=Base.GetScale3D()*100;
