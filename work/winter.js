@@ -179,7 +179,7 @@ function samplePCM(encoded){
 }
 let boots,contacts,grassIndex=0,ballIndex=0
 // v55-MAX: 环境白噪/风噪的独立音量（只缩放 canopy/wind 两个环境总线，不影响脚步、球声、master）。
-let ambientVolume=.60
+let ambientVolume=.30
 try{const av=parseFloat(localStorage.getItem('campusAmbientVolume'));if(Number.isFinite(av))ambientVolume=Math.min(1,Math.max(0,av))}catch(e){}
 // Switch the mix on scene changes, independently of render speed.
 function syncCampusAudio(){
@@ -287,13 +287,7 @@ function impactSound(kind,side=0,heavy=false){
   recorded(7,.5);hit(220,.17,.33,0,111);hit(532,.088,.62,0,514);hit(1070,.047,.42,0,1058)
   hit(2700,.34,.13);hit(4400,.12,.36,.038)
  }else if(kind==='palm')hit(1250,.12,.085)
- else if(kind==='water'){
-  // 操场积水涉水音效：低频水花拍击 + 柔和气泡水波噪声
-  hit(115*r,.13,.16,0,52)
-  hit(560*r,.09,.19,.01,0,.75)
-  hit(1280*r,.045,.24,.035,0,.9)
-  hit(2100*r,.02,.18,.06,0,1.1)
- }else if(kind==='grass'){
+ else if(kind==='grass'){
   // 草地：柔和草叶摩擦 + 低沉松软泥土闷响
   grassIndex=(grassIndex+1+Math.floor(Math.random()*4))%5
   recorded(grassIndex,heavy?.34:.22)
@@ -318,7 +312,7 @@ function impactSound(kind,side=0,heavy=false){
  }
  if(heavy){
   hit(118,kind==='snow'?.085:.11,.22,0,54)
-  if(kind!=='snow'&&kind!=='water'){
+  if(kind!=='snow'){
    hit(320,.055,.16,.025,140)
   }
  }
@@ -414,18 +408,22 @@ const pavedFootprint=(()=>{
  return (x,z)=>mask[Math.floor((z+452)*scale)*size+Math.floor((x+320)*scale)]!==1
 })()
 function supportsGrass(x,z){
- if(pavedFootprint(x,z))return false
- if(onCourtDeck(x,z,.95))return false
- if(onNewPath(x,z)||onRoad(x,z,2.7)||abs(x)<22.4&&z>-182.4||Math.hypot(x,z-tz)<hallPlaza+.4)return false
+ if(isFieldGround(x,z))return false
+ if(onCourtDeck(x,z,1.15))return false
+ if(abs(x-pondX)<7.4&&abs(z-pondZ)<7.4)return false
+ if(onNewPath(x,z)||onRoad(x,z,2.7)||nearGardenWay(x,z,.55)||abs(x)<23&&z>-183&&z<6||Math.hypot(x,z-tz)<hallPlaza+.5)return false
+ if(pavedFootprint(x,z)||pavedFootprint(x-.45,z)||pavedFootprint(x+.45,z)||pavedFootprint(x,z-.45)||pavedFootprint(x,z+.45))return false
+ if(surfaceAt(x,z)!=='grass')return false
  for(const b of blocks){
   const u=x-b.x,v=z-b.z
-  if(abs(u*b.c-v*b.s)<b.w+.36&&abs(u*b.s+v*b.c)<b.d+.36)return false
+  if(b.round){if(Math.hypot(u,v)<b.w+.55)return false;continue}
+  if(abs(u*b.c-v*b.s)<b.w+.45&&abs(u*b.s+v*b.c)<b.d+.45)return false
  }
  for(const {box,kind,inv,bounds} of flatSurfaces){
-  if(kind==='grass'||x<box.min.x-.36||x>box.max.x+.36||z<box.min.z-.36||z>box.max.z+.36)continue
+  if(kind==='grass'||x<box.min.x-.45||x>box.max.x+.45||z<box.min.z-.45||z>box.max.z+.45)continue
   if(!inv)return false
   const q=V(x,box.max.y,z).applyMatrix4(inv)
-  if(q.x>=bounds.min.x-.4*Math.hypot(inv.elements[0],inv.elements[8])&&q.x<=bounds.max.x+.4*Math.hypot(inv.elements[0],inv.elements[8])&&q.y>=bounds.min.y-.4*Math.hypot(inv.elements[1],inv.elements[9])&&q.y<=bounds.max.y+.4*Math.hypot(inv.elements[1],inv.elements[9]))return false
+  if(q.x>=bounds.min.x-.45*Math.hypot(inv.elements[0],inv.elements[8])&&q.x<=bounds.max.x+.45*Math.hypot(inv.elements[0],inv.elements[8])&&q.y>=bounds.min.y-.45*Math.hypot(inv.elements[1],inv.elements[9])&&q.y<=bounds.max.y+.45*Math.hypot(inv.elements[1],inv.elements[9]))return false
  }
  return true
 }
@@ -435,9 +433,8 @@ for(const {o} of meadowTiles){
  const matrix=new T.Matrix4()
  for(let i=0;i<o.count;i++){
   o.getMatrixAt(i,matrix)
-  const x=Math.round(matrix.elements[12]*4)/4,z=Math.round(matrix.elements[14]*4)/4,key=x*8192+z
-  if(!grassCache.has(key))grassCache.set(key,supportsGrass(x,z))
-  if(grassCache.get(key)&&!pavedFootprint(matrix.elements[12],matrix.elements[14])&&surfaceAt(matrix.elements[12],matrix.elements[14])==="grass")o.setMatrixAt(count++,matrix)
+  const x=matrix.elements[12],z=matrix.elements[14]
+  if(supportsGrass(x,z))o.setMatrixAt(count++,matrix)
  }
  o.count=count;o.instanceMatrix.needsUpdate=true
 }
@@ -446,9 +443,6 @@ function stepSound(side,heavy=false){
  if(heavy)landingTime=uTime.value
  else if(uTime.value-landingTime<.24)return
  const {x,z,y}=actor.position
- if(!inside&&window.__stadiumFlooded&&typeof isFieldGround==='function'&&isFieldGround(x,z)&&y<.08){
-  impactSound('water',side,heavy);return
- }
  impactSound(inside?'cement':snowy?'snow':y>.15&&hill(x,z)<=.025?'cement':surfaceAt(x,z),side,heavy)
 }
 

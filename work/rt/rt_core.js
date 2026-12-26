@@ -117,10 +117,18 @@ void main(){
  float moon=smoothstep(.99976,.99988,md);
  float crater=.72+.28*rtn(r.xz*180.+r.y*50.);
  col+=vec3(.82,.89,1.)*(moon*crater*1.45+pow(md,180.)*.15+pow(md,20.)*.035)*uMoonAmount*step(0.,uMoonDir.y);
- // Clear sky: cumulus removed. The saved GPU budget goes to PBR materials, shadows and reflections.
- float cov=0.;
+ // Soft layered daylight cumulus clouds inspired by architectural flythrough sky
+ float clPlane=0.;
+ vec2 clUv=r.xz/(max(y,.045)+.12)*1.65+vec2(uTime*.0045,uTime*.0018);
+ float cBase=rtf(clUv+.35*rtf(clUv*1.9-uTime*.002));
+ float cDetail=rtf(clUv*3.8+vec2(uTime*.002,-uTime*.003));
+ float cov=smoothstep(.47,.79,cBase*.82+cDetail*.24)*smoothstep(.02,.24,y)*(1.-below);
+ float cLit=smoothstep(.35,.85,cBase*.6+dot(normalize(r.xz+1e-4),normalize(uSunDir.xz+1e-4))*.28+.2);
+ vec3 cCol=mix(uCloudShadow,uCloudLight,clamp(cLit,0.,1.));
+ cCol+=uSunColor*pow(sd,10.)*.22*sunVis;
+ col=mix(col,cCol,cov*(.78-.38*uNight));
  // sun disc on top of thin clouds
- col+=uSunColor*smoothstep(.99986,.99995,sd)*24.*sunVis*(1.-cov*.7)*(1.-below);
+ col+=uSunColor*smoothstep(.99986,.99995,sd)*24.*sunVis*(1.-cov*.75)*(1.-below);
  col=mix(col,uHorizon,exp(-abs(y)*18.)*.24);
  col+=(rth(gl_FragCoord.xy)-.5)/255.;
  col=mix(col,mix(vec3(.74,.79,.83),vec3(.34,.46,.57),smoothstep(0.,.85,r.y)),winter*(1.-uNight)*(.82-.54*dusk));

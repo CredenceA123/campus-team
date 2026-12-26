@@ -579,7 +579,7 @@ function drive(dt,dx,dz){
  if(n||steer)dirty=true
 }
 const buttons=['航拍','第三人称','第一人称'].map((v,i)=>{let b=document.createElement('button');b.innerHTML=ico(paths[i])+' '+v;b.onclick=()=>{b.blur();switchMode(i)};$('modes').append(b);return b})
-function aerialAllowed(){return window.__campusAerialAllowed === true}
+function aerialAllowed(){return window.__campusAerialAllowed !== false}
 const aerialNavButtons=[['rtAerial','先看校园全景'],['overview','全校鸟瞰（F）'],['north','北区鸟瞰（N）'],['home','回到校门（H）']];
 window.__campusApplyAerialAccess=function(flag){
  let ok=flag===undefined?aerialAllowed():flag===true;

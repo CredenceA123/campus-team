@@ -1,0 +1,10 @@
+# 由 platform/edgeone/prepare-site.cjs 生成，不入库
+/index.html
+/admin.html
+/assets/
+node_modules/
+.env
+.env.*
+# EdgeOne CLI 构建产物；project.json 是项目关联，要保留入库
+/.edgeone/*
+!/.edgeone/project.json

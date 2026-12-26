@@ -26,15 +26,16 @@ const SESSION_TTL = 12 * 3600 * 1000;
 fs.mkdirSync(DATA_DIR, { recursive: true });
 
 function freshState() {
-  return { version: 1, createdAt: new Date().toISOString(), settings: { allowAll: true, aerialEnabled: false }, entries: [], admin: null };
+  return { version: 2, createdAt: new Date().toISOString(), settings: { allowAll: true, aerialEnabled: true }, entries: [], checkins: [], admin: null };
 }
 function loadState() {
   try {
     const s = JSON.parse(fs.readFileSync(STATE_FILE, 'utf8'));
     s.entries = Array.isArray(s.entries) ? s.entries : [];
-    s.settings = s.settings && typeof s.settings === 'object' ? s.settings : { allowAll: true };
-    if (typeof s.settings.allowAll !== 'boolean') s.settings.allowAll = true;
-    if (typeof s.settings.aerialEnabled !== 'boolean') s.settings.aerialEnabled = false;
+    s.checkins = Array.isArray(s.checkins) ? s.checkins : [];
+    s.settings = s.settings && typeof s.settings === 'object' ? s.settings : { allowAll: true, aerialEnabled: true };
+    s.settings.allowAll = true;
+    if (typeof s.settings.aerialEnabled !== 'boolean') s.settings.aerialEnabled = true;
     s.admin = s.admin || null;
     for (const e of s.entries) if (typeof e.allowed !== 'boolean') e.allowed = true;
     return s;
@@ -101,21 +102,44 @@ function cleanField(v, max = 30) {
 }
 function normField(v) { return String(v || '').trim().replace(/\s+/g, ' ').toLocaleLowerCase('zh-CN'); }
 function clientIp(req) { return String(req.socket.remoteAddress || '').replace(/^::ffff:/, ''); }
+function cleanCheckinMessage(v, max = 120) {
+  if (typeof v !== 'string') return '';
+  return v.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, '').trim().slice(0, max);
+}
+function publicCheckin(c) {
+  const approved = c.messageApproved === true;
+  const hasMsg = !!(c.message && String(c.message).trim());
+  return {
+    id: c.id,
+    name: c.name,
+    className: c.className || '',
+    message: approved ? String(c.message || '') : '',
+    messageApproved: approved,
+    hasPendingMessage: hasMsg && !approved,
+    createdAt: c.createdAt
+  };
+}
 function accessFor(e) {
-  const allowAll = state.settings.allowAll !== false;
-  const allowed = allowAll && e.allowed !== false;
-  return { allowed, allowAll, reason: allowed ? null : (!allowAll ? 'global' : 'personal'), aerialEnabled: state.settings.aerialEnabled === true };
+  return { allowed: true, allowAll: true, reason: null, aerialEnabled: state.settings.aerialEnabled !== false };
 }
 function publicEntry(e) {
-  return { id: e.id, name: e.name, className: e.className, allowed: e.allowed !== false, allowedNow: state.settings.allowAll !== false && e.allowed !== false, createdAt: e.createdAt, lastSeenAt: e.lastSeenAt, lastIp: e.lastIp || '' };
+  return { id: e.id, name: e.name, className: e.className, allowed: e.allowed !== false, allowedNow: true, createdAt: e.createdAt, lastSeenAt: e.lastSeenAt, lastIp: e.lastIp || '' };
 }
 function publicState() {
   const entries = state.entries.map(publicEntry).sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
+  const checkins = state.checkins.slice().sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
+  const pendingMessages = checkins.filter(c => c.message && c.messageApproved !== true).length;
+  const approvedMessages = checkins.filter(c => c.message && c.messageApproved === true).length;
   return {
     admin: state.admin ? { name: state.admin.name } : null,
-    settings: { allowAll: state.settings.allowAll !== false, aerialEnabled: state.settings.aerialEnabled === true },
+    settings: { allowAll: true, aerialEnabled: state.settings.aerialEnabled !== false },
     entries,
-    counts: { total: entries.length, allowedNow: entries.filter(e => e.allowedNow).length }
+    counts: { total: entries.length, allowedNow: entries.length },
+    checkins: checkins.map(c => ({
+      id: c.id, name: c.name, className: c.className || '', message: c.message || '',
+      messageApproved: c.messageApproved === true, createdAt: c.createdAt, ip: c.ip || ''
+    })),
+    checkinCounts: { total: checkins.length, pendingMessages, approvedMessages }
   };
 }
 function hashPassword(password, salt) { return crypto.scryptSync(String(password), salt, 64).toString('hex'); }
@@ -171,8 +195,26 @@ async function route(req, res) {
   if (m === 'GET' && p === '/favicon.ico') { res.writeHead(204); return res.end(); }
   if (m === 'GET' && p === '/__rt_log') { res.writeHead(204, { 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'Content-Type, Authorization' }); return res.end(); }
 
-  if (p === '/api/health' && m === 'GET') return json(res, 200, { ok: true, service: 'campus-gate', time: new Date().toISOString(), entryCount: state.entries.length, initialized: !!state.admin });
-  if (p === '/api/admin/status' && m === 'GET') return json(res, 200, { initialized: !!state.admin, adminName: state.admin ? state.admin.name : null, allowAll: state.settings.allowAll !== false, aerialEnabled: state.settings.aerialEnabled === true, entryCount: state.entries.length });
+  if (p === '/api/health' && m === 'GET') return json(res, 200, { ok: true, service: 'campus-gate', time: new Date().toISOString(), checkinCount: state.checkins.length, initialized: !!state.admin });
+  if (p === '/api/admin/status' && m === 'GET') return json(res, 200, { initialized: !!state.admin, adminName: state.admin ? state.admin.name : null, allowAll: true, aerialEnabled: state.settings.aerialEnabled !== false, checkinCount: state.checkins.length });
+
+  if (p === '/api/checkins' && m === 'GET') {
+    const list = state.checkins.slice().sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt))).map(publicCheckin);
+    return json(res, 200, { total: list.length, checkins: list });
+  }
+
+  if (p === '/api/checkins' && m === 'POST') {
+    const b = await readBody(req);
+    const name = String(b.name || '').trim();
+    const className = String(b.className === undefined ? (b.class || '') : b.className).trim();
+    const message = cleanCheckinMessage(b.message, 120);
+    if (!/^[\u4e00-\u9fa5]{2,4}$/.test(name)) return json(res, 400, { error: '姓名仅允许输入 2-4 个汉字' });
+    if (className && !/^\d{1,3}$/.test(className)) return json(res, 400, { error: '班级仅允许输入 1-3 位数字（可留空）' });
+    const record = { id: crypto.randomUUID(), name, className, message, messageApproved: false, createdAt: new Date().toISOString(), ip: clientIp(req) };
+    state.checkins.push(record);
+    saveState();
+    return json(res, 200, { ok: true, checkin: publicCheckin(record), total: state.checkins.length });
+  }
 
   if (p === '/api/login' && m === 'POST') {
     const b = await readBody(req);
@@ -268,6 +310,33 @@ async function route(req, res) {
     const a = requireAdmin(req, res); if (!a) return;
     state.entries = []; saveState();
     console.log('[admin] entries cleared by ' + a.name);
+    return json(res, 200, publicState());
+  }
+
+  if (p === '/api/admin/checkin/approve' && m === 'POST') {
+    const a = requireAdmin(req, res); if (!a) return;
+    const b = await readBody(req);
+    const c = state.checkins.find(x => x.id === b.id);
+    if (!c) return json(res, 404, { error: '找不到该打卡记录' });
+    if (typeof b.approved !== 'boolean') return json(res, 400, { error: 'approved 必须是布尔值' });
+    c.messageApproved = b.approved; saveState();
+    console.log('[admin] checkin ' + c.name + ' approved=' + c.messageApproved + ' by ' + a.name);
+    return json(res, 200, publicState());
+  }
+
+  if (p === '/api/admin/checkin/delete' && m === 'POST') {
+    const a = requireAdmin(req, res); if (!a) return;
+    const b = await readBody(req);
+    const before = state.checkins.length;
+    state.checkins = state.checkins.filter(x => x.id !== b.id);
+    if (state.checkins.length === before) return json(res, 404, { error: '找不到该打卡记录' });
+    saveState();
+    return json(res, 200, publicState());
+  }
+
+  if (p === '/api/admin/checkins/clear' && m === 'POST') {
+    const a = requireAdmin(req, res); if (!a) return;
+    state.checkins = []; saveState();
     return json(res, 200, publicState());
   }
 

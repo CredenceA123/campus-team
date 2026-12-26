@@ -8,7 +8,7 @@
 
 ## 校园破坏沙盒
 
-运行 `node work/build.cjs` 后执行 `启动平台.cmd`，在本机打开 http://127.0.0.1:8787/game/ 并登记。进入室外后按 F6，或在 C 键设置里的「校园沙盒」切换。瞄准建筑并按住左键发射，F6 返回漫游，再次开启可恢复现场。F7 清空，刷新后不保存。
+运行 `node work/build.cjs` 后执行 `启动平台.cmd`，在本机打开 http://127.0.0.1:8787/game/ 。进入室外后按 F6，或在 C 键设置里的「校园沙盒」切换。瞄准建筑并按住左键发射，F6 返回漫游，再次开启可恢复现场。F7 清空，刷新后不保存。
 
 网页采用着色器裁剪和轻量碎块动画，每局最多保留 48 处缺口（含连锁），地面与独立教室不参与。UE5 使用独立的分块、物理碰撞与楼板翻落，操作和场景范围见 [UE 说明](UE/README.md)。
 
@@ -42,3 +42,9 @@
 ## 测试和模型导出
 
 安装 Edge，运行 npm ci，再依次运行 node work/walk-check.cjs 和 node work/motion-check.cjs。用 node work/views.cjs 生成预览图。需要 Blender 工程时，先运行 node work/glb.cjs 和 node work/valid.cjs，再执行 blender -b --factory-startup -P work/blend.py。重新生成会覆盖输出目录中的同名模型，手工编辑前请另存副本。
+
+## 上线与运维
+
+线上网站使用腾讯云 EdgeOne Pages（Makers）+ Node 云函数 + Blob，地址是 `https://jxyz-campus.top/`。
+部署、域名/DNS、HTTPS、管理员后台和 exe 发布请看 [docs/运维接手手册.md](docs/运维接手手册.md)。
+`platform/README.md` 描述的是旧的本地 Node 原型，不再是线上服务。

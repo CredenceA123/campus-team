@@ -10,27 +10,27 @@ function rtAtmo(h) {
   const twilight = rtClamp(1 - Math.abs(sy - .02) / .25, 0, 1);
   const golden = rtSstep(.48, .05, sy) * rtSstep(-.08, .04, sy);
   const nightW = 1 - rtSstep(-.18, 0, sy), stars = 1 - rtSstep(-.24, -.04, sy);
-  let zen = rtMix([.005, .012, .038], [.055, .16, .42], skyDay);
+  let zen = rtMix([.005, .012, .038], [.08, .22, .48], skyDay);
   zen = rtMix(zen, [.08, .085, .23], twilight * .76); zen = rtMix(zen, [.21, .13, .2], golden * .24);
-  let hor = rtMix([.022, .032, .07], [.50, .64, .82], skyDay);
+  let hor = rtMix([.022, .032, .07], [.58, .71, .86], skyDay);
   hor = rtMix(hor, [1.04, .39, .15], twilight * .92); hor = rtMix(hor, [1.0, .55, .25], golden * .45);
-  let ground = rtMix([.022, .028, .048], [.24, .25, .22], skyDay); ground = rtMix(ground, [.29, .2, .14], golden * .5);
-  const sunCol = rtMix([1.0, .4, .15], [1.0, .9, .79], rtSstep(.03, .42, sy));
-  let cloudLight = rtMix([.025, .036, .07], [1.0, .97, .92], skyDay);
+  let ground = rtMix([.022, .028, .048], [.22, .24, .21], skyDay); ground = rtMix(ground, [.29, .2, .14], golden * .5);
+  const sunCol = rtMix([1.0, .4, .15], [1.0, .94, .86], rtSstep(.03, .42, sy));
+  let cloudLight = rtMix([.025, .036, .07], [1.0, .98, .96], skyDay);
   cloudLight = rtMix(cloudLight, [1.15, .68, .48], twilight * .82); cloudLight = rtMix(cloudLight, [1.1, .82, .58], golden * .42);
-  let cloudShadow = rtMix([.012, .018, .04], [.38, .5, .68], skyDay);
+  let cloudShadow = rtMix([.012, .018, .04], [.52, .60, .72], skyDay);
   cloudShadow = rtMix(cloudShadow, [.32, .21, .28], twilight * .75); cloudShadow = rtMix(cloudShadow, [.38, .3, .36], golden * .4);
   const fog = rtMix(hor, zen, .24);
-  const exposure = .92 + nightW * .4 + golden * .06;
+  const exposure = .96 + nightW * .4 + golden * .05;
   const sunUp = rtSstep(-.035, .05, sy);
-  const sunPower = (.24 + 2.35 * dayW + golden * .25) * sunUp;
+  const sunPower = (.24 + 2.45 * dayW + golden * .25) * sunUp;
   const moonPower = (.42 * rtSstep(.02, .18, my) + .05) * nightW;
   const useMoon = sy <= -.02;
   const lightDir = useMoon ? moon : sun, lightPower = useMoon ? moonPower : sunPower, lightColor = useMoon ? [.66, .74, .88] : sunCol;
-  const specPower = (useMoon ? moonPower : sunPower) * (useMoon ? .25 : 1.6) + (useMoon ? 0 : golden * .7);
-  let hemiSky = rtMix([.20, .23, .32], [.66, .75, .88], skyDay); hemiSky = rtMix(hemiSky, [.82, .55, .4], golden * .24);
-  let hemiGround = rtMix([.06, .06, .07], [.48, .42, .34], skyDay); hemiGround = rtMix(hemiGround, [.4, .29, .22], golden * .35);
-  const hemiPower = .74 + .30 * skyDay + .1 * golden;
+  const specPower = (useMoon ? moonPower : sunPower) * (useMoon ? .25 : 1.7) + (useMoon ? 0 : golden * .7);
+  let hemiSky = rtMix([.20, .23, .32], [.70, .80, .92], skyDay); hemiSky = rtMix(hemiSky, [.82, .55, .4], golden * .24);
+  let hemiGround = rtMix([.06, .06, .07], [.44, .41, .36], skyDay); hemiGround = rtMix(hemiGround, [.4, .29, .22], golden * .35);
+  const hemiPower = .76 + .32 * skyDay + .08 * golden;
   let period;
   if (h < 5) period = '深夜'; else if (h < 6.4) period = '拂晓'; else if (h < 8.6) period = '晨光'; else if (h < 11.3) period = '上午'; else if (h < 13.5) period = '正午'; else if (h < 16.8) period = '午后'; else if (h < 18.5) period = '黄昏'; else if (h < 19.7) period = '暮色'; else if (h < 23) period = '夜晚'; else period = '深夜';
   let fxLight = rtMix([.12, .17, .28], [1.04, .97, .86], skyDay); fxLight = rtMix(fxLight, [1.12, .72, .46], golden * .36); fxLight = rtMix(fxLight, [1.04, .82, .6], twilight * .15);
@@ -144,7 +144,7 @@ function rtTick(now) {
   }
 
   // keep gameplay keys suspended in menus / intro
-  window.__rtBlockGameplay = rtState.intro || rtState.panel || !!window.__campusGateLocked || !!(window.__isClassPcOpen && window.__isClassPcOpen());
+  window.__rtBlockGameplay = rtState.intro || rtState.panel || !!(window.__isCheckinOpen && window.__isCheckinOpen()) || !!(window.__isClassPcOpen && window.__isClassPcOpen());
   if (mode === 0 && document.pointerLockElement) document.exitPointerLock();
   if (rtState.panel && !rtState._panelStopped) { rtState._panelStopped = true; }
 }
@@ -211,7 +211,8 @@ let rtLastHint = null;
 function rtUpdateHint() {
   const dlg = rt$('dlg');
   const donate = rt$('donateDlg');
-  const show = RT_FINE && rtState.started && !rtState.intro && !rtState.panel && !rtState.hudless && mode !== 0 && !rtState.locked && !(dlg && dlg.open) && !(donate && donate.open);
+  const checkin = rt$('checkinDlg');
+  const show = RT_FINE && rtState.started && !rtState.intro && !rtState.panel && !rtState.hudless && mode !== 0 && !rtState.locked && !(dlg && dlg.open) && !(donate && donate.open) && !(checkin && checkin.open);
   if (show === rtLastHint) return; rtLastHint = show;
   const e = rt$('rtMouseHint'); if (e) e.classList.toggle('show', show);
 }
@@ -225,16 +226,16 @@ function rtUpdateCompass() {
   for (let deg = Math.ceil((head - 74) / 5) * 5; deg <= head + 74; deg += 5) {
     const x = cx + (deg - head) * f, m = ((deg % 360) + 360) % 360, major = m % 45 === 0, mid = m % 15 === 0;
     const edgeFade = 1 - smoothEdge(Math.abs(deg - head) / 74);
-    ctx.strokeStyle = major ? (m === 0 ? 'rgba(241,203,128,' + (.95 * edgeFade) + ')' : 'rgba(236,245,239,' + (.8 * edgeFade) + ')') : 'rgba(215,233,224,' + ((mid ? .5 : .3) * edgeFade) + ')';
+    ctx.strokeStyle = major ? (m === 0 ? 'rgba(2,132,199,' + (.95 * edgeFade) + ')' : 'rgba(15,23,42,' + (.78 * edgeFade) + ')') : 'rgba(51,65,85,' + ((mid ? .48 : .26) * edgeFade) + ')';
     ctx.lineWidth = major ? 2.2 : mid ? 1.5 : 1;
     ctx.beginPath(); ctx.moveTo(x, 8); ctx.lineTo(x, 8 + (major ? 15 : mid ? 10 : 6)); ctx.stroke();
     if (major) {
-      ctx.fillStyle = m === 0 ? 'rgba(241,203,128,' + edgeFade + ')' : 'rgba(238,246,240,' + (.92 * edgeFade) + ')';
+      ctx.fillStyle = m === 0 ? 'rgba(2,132,199,' + edgeFade + ')' : 'rgba(15,23,42,' + (.88 * edgeFade) + ')';
       ctx.font = (m === 0 ? '700 19px ' : '600 15px ') + '"Microsoft YaHei","STKaiti",sans-serif';
       ctx.fillText(names[m] || (m + '°'), x, 40);
     }
   }
-  ctx.fillStyle = '#f1cb80'; ctx.beginPath(); ctx.moveTo(cx, 1); ctx.lineTo(cx - 5, 7); ctx.lineTo(cx + 5, 7); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#0284c7'; ctx.beginPath(); ctx.moveTo(cx, 1); ctx.lineTo(cx - 5, 7); ctx.lineTo(cx + 5, 7); ctx.closePath(); ctx.fill();
   function smoothEdge(v) { const t = rtClamp((v - .55) / .45, 0, 1); return t * t * (3 - 2 * t); }
 }
 function rtUpdateStats() {
@@ -357,6 +358,7 @@ function rtRequestLock() {
   if (!RT_FINE || rtState.intro || rtState.panel || rtState.hudless || mode === 0) return;
   const d = rt$('dlg'); if (d && d.open) return;
   const donate = rt$('donateDlg'); if (donate && donate.open) return;
+  const checkin = rt$('checkinDlg'); if (checkin && checkin.open) return;
   const c = render.domElement;
   try { const p = c.requestPointerLock && c.requestPointerLock(); if (p && p.catch) p.catch(() => { }); } catch (e) { }
 }
@@ -396,7 +398,7 @@ function rtShowIntro() {
 function rtEnterGame(choice) {
   if (window.__campusGateLocked) return;
   if (!rtState.intro) return;
-  if (choice === 'aerial' && window.__campusAerialAllowed !== true) { rtToast('航拍视角暂未开放 · 管理员后台可开启'); return; }
+  if (choice === 'aerial' && window.__campusAerialAllowed === false) { rtToast('航拍视角暂未开放 · 管理员后台可开启'); return; }
   rtState.intro = false; rtState.introShown = false; rtState.started = true;
   document.body.classList.add('rt-started');
   rtSetIntroOverlay(false);
@@ -430,6 +432,7 @@ window.__rtKeyFilter = e => {
   }
   const donateDlg = document.getElementById('donateDlg');
   if (donateDlg && donateDlg.open) return true; // 打赏弹窗打开时暂停游戏按键，Esc 交给原生 dialog 关闭
+  if (window.__isCheckinOpen && window.__isCheckinOpen()) return true; // 打卡弹窗打开时暂停游戏按键
   if (rtState.intro) {
     if (rtState.introShown && e.code === 'Enter' && !e.repeat) { e.preventDefault(); rtEnterGame('walk'); return true; }
     if (['KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space', 'KeyE', 'ShiftLeft', 'ShiftRight', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) { e.preventDefault(); return true; }
