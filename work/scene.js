@@ -1717,7 +1717,7 @@ function jxPhoto(data){
 
  return mat({map:tex})
 }
-// 647 班隐私模糊贴图：加载后在离屏 Canvas 上对指定区域（默认全图）做下采样马赛克 + 高斯模糊，避免显示真实姓名与成绩单
+// 拟录取名单隐私模糊贴图：加载后在离屏 Canvas 上对指定区域（默认全图）做下采样马赛克 + 高斯模糊，避免显示真实姓名与成绩信息
 function blurredPhoto(data,boxes=null,blurPx=18){
  const src=/^(?:data:|https?:\/\/|\/assets\/)/.test(data)?data:'data:image/jpeg;base64,'+data
  const c=document.createElement('canvas');c.width=1024;c.height=576
@@ -4922,12 +4922,12 @@ function interiorHit(x,z,camera=false,eyeY=null){
  B(0,1.71,4.826+ext,6.06,1.49,.095,edge)
  for(let j=-1;j<=1;j++){
   B(j*2,1.71,4.77+ext,1.966,1.434,.039,board)
-  const [photo,uv,blurBoxes]=[
-   ['ATLAS_board1a42',[.10,.002,.866,.966,.107,0,.878],[[.08,0,.84,.98]]],
-   ['ATLAS_boardddb0',[.08,0,.849,.945,.084,0,.858],[[.84,0,.16,1]]],
-   ['ATLAS_boardbcaa',[.137,.084,.842,.999,.11,0,.843],[[.11,.25,.76,.75]]]
+  const [photo,uv]=[
+   ['ATLAS_board1a42',[.10,.002,.866,.966,.107,0,.878]],
+   ['ATLAS_boardddb0',[.08,0,.849,.945,.084,0,.858]],
+   ['ATLAS_boardbcaa',[.137,.084,.842,.999,.11,0,.843]]
   ][j+1]
-  artifact(blurredPhoto(photo,blurBoxes,16),j*2,1.71,4.747+ext,1.96,1.43,pi,uv)
+  artifact(jxPhoto(photo),j*2,1.71,4.747+ext,1.96,1.43,pi,uv)
  }
  // The upper wall is recessed 38 mm behind the wainscot. Fill only behind the print.
  const noticeZ=8.105,noticeY=1.365,noticeW=1.54,noticeH=.89
