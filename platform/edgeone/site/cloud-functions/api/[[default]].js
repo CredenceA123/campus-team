@@ -63,7 +63,8 @@ async function bodyJson(req) {
 }
 async function getSettings() {
   const s = await getJson('settings.json');
-  return { allowAll: true, aerialEnabled: !s || s.aerialEnabled !== false };
+  const announcement = s && s.announcement && typeof s.announcement === 'object' ? s.announcement : { text: '', updatedAt: null, updatedBy: null };
+  return { allowAll: true, aerialEnabled: !s || s.aerialEnabled !== false, announcement };
 }
 async function saveSettings(s) { await setJson('settings.json', s); }
 function accessFor(settings, e) {
@@ -110,6 +111,7 @@ async function publicState() {
   return {
     admin: admin ? { name: admin.name } : null,
     settings,
+    announcement: settings.announcement,
     entries,
     counts: { total: entries.length, allowedNow: entries.length },
     checkins: checkins.map(c => ({
@@ -143,6 +145,10 @@ async function handle(req) {
   if (m === 'GET' && p === '/api/admin/status') {
     const settings = await getSettings(), a = await getAdmin(), checkins = await allCheckins();
     return json({ initialized: !!a, adminName: a ? a.name : null, allowAll: true, aerialEnabled: settings.aerialEnabled !== false, checkinCount: checkins.length });
+  }
+  if (m === 'GET' && p === '/api/announcement') {
+    const settings = await getSettings();
+    return json({ text: settings.announcement.text || '', updatedAt: settings.announcement.updatedAt || null });
   }
   if (m === 'GET' && p === '/api/checkins') {
     const list = (await allCheckins()).map(publicCheckin);
@@ -217,6 +223,12 @@ async function handle(req) {
     const a = await requireAdmin(req);
     if (!a) return json({ error: '管理员登录已失效，请重新登录' }, 401);
     if (m === 'GET' && p === '/api/admin/state') return json(await publicState());
+    if (m === 'POST' && p === '/api/admin/announcement') {
+      const b = await bodyJson(req), settings = await getSettings();
+      settings.announcement = { text: cleanField(b.text, 200), updatedAt: new Date().toISOString(), updatedBy: a.name };
+      await saveSettings(settings);
+      return json(await publicState());
+    }
     if (m === 'POST' && p === '/api/admin/global') {
       const b = await bodyJson(req); if (typeof b.allowAll !== 'boolean') return json({ error: 'allowAll 必须是布尔值' }, 400);
       const s = await getSettings(); s.allowAll = b.allowAll; await saveSettings(s);

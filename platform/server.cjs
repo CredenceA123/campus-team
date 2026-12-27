@@ -26,7 +26,7 @@ const SESSION_TTL = 12 * 3600 * 1000;
 fs.mkdirSync(DATA_DIR, { recursive: true });
 
 function freshState() {
-  return { version: 2, createdAt: new Date().toISOString(), settings: { allowAll: true, aerialEnabled: true }, entries: [], checkins: [], admin: null };
+  return { version: 2, createdAt: new Date().toISOString(), settings: { allowAll: true, aerialEnabled: true }, announcement: { text: '', updatedAt: null, updatedBy: null }, entries: [], checkins: [], admin: null };
 }
 function loadState() {
   try {
@@ -36,6 +36,8 @@ function loadState() {
     s.settings = s.settings && typeof s.settings === 'object' ? s.settings : { allowAll: true, aerialEnabled: true };
     s.settings.allowAll = true;
     if (typeof s.settings.aerialEnabled !== 'boolean') s.settings.aerialEnabled = true;
+    if (!s.announcement || typeof s.announcement !== 'object') s.announcement = { text: '', updatedAt: null, updatedBy: null };
+    if (typeof s.announcement.text !== 'string') s.announcement.text = '';
     s.admin = s.admin || null;
     for (const e of s.entries) if (typeof e.allowed !== 'boolean') e.allowed = true;
     return s;
@@ -133,6 +135,7 @@ function publicState() {
   return {
     admin: state.admin ? { name: state.admin.name } : null,
     settings: { allowAll: true, aerialEnabled: state.settings.aerialEnabled !== false },
+    announcement: { text: state.announcement.text || '', updatedAt: state.announcement.updatedAt || null, updatedBy: state.announcement.updatedBy || null },
     entries,
     counts: { total: entries.length, allowedNow: entries.length },
     checkins: checkins.map(c => ({
@@ -197,6 +200,8 @@ async function route(req, res) {
 
   if (p === '/api/health' && m === 'GET') return json(res, 200, { ok: true, service: 'campus-gate', time: new Date().toISOString(), checkinCount: state.checkins.length, initialized: !!state.admin });
   if (p === '/api/admin/status' && m === 'GET') return json(res, 200, { initialized: !!state.admin, adminName: state.admin ? state.admin.name : null, allowAll: true, aerialEnabled: state.settings.aerialEnabled !== false, checkinCount: state.checkins.length });
+
+  if (p === '/api/announcement' && m === 'GET') return json(res, 200, { text: state.announcement.text || '', updatedAt: state.announcement.updatedAt || null });
 
   if (p === '/api/checkins' && m === 'GET') {
     const list = state.checkins.slice().sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt))).map(publicCheckin);
@@ -273,6 +278,16 @@ async function route(req, res) {
     if (typeof b.allowAll !== 'boolean') return json(res, 400, { error: 'allowAll 必须是布尔值' });
     state.settings.allowAll = b.allowAll; saveState();
     console.log('[admin] global allowAll=' + state.settings.allowAll + ' by ' + a.name);
+    return json(res, 200, publicState());
+  }
+
+  if (p === '/api/admin/announcement' && m === 'POST') {
+    const a = requireAdmin(req, res); if (!a) return;
+    const b = await readBody(req);
+    const text = cleanField(b.text, 200);
+    state.announcement = { text, updatedAt: new Date().toISOString(), updatedBy: a.name };
+    saveState();
+    console.log('[admin] announcement ' + (text ? 'published' : 'cleared') + ' by ' + a.name);
     return json(res, 200, publicState());
   }
 

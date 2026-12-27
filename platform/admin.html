@@ -68,6 +68,7 @@ td.msgcell{max-width:380px;word-break:break-word;color:#1e3a5f}
 .password-row input{border:1px solid #bae6fd;border-radius:10px;background:#f7fbff;color:var(--text);padding:8px 11px;min-width:150px}
 .password-row input:focus{outline:0;border-color:var(--accent2)}
 .small{font-size:12px;color:var(--muted);margin-top:12px}
+.notice-admin{margin-top:18px;padding:17px 19px;border:1px solid #bae6fd;border-radius:16px;background:#f4faff}.notice-admin h2{margin:0 0 2px;font-size:17px;color:#0c2d48}.notice-admin textarea{display:block;width:100%;min-height:62px;resize:vertical;margin-top:10px;border:1px solid #bae6fd;border-radius:11px;background:#fff;color:var(--text);font:inherit;padding:10px 12px;outline:0}.notice-admin textarea:focus{border-color:var(--accent2);box-shadow:0 0 0 3px rgba(56,189,248,.18)}.notice-admin .actions{align-items:center;margin-top:10px}.notice-admin .actions .small{margin:0}
 @media(max-width:620px){.wrap{padding:18px 13px 44px}.card{padding:19px 15px}.master{align-items:flex-start;flex-direction:column}}
 </style>
 </head>
@@ -122,6 +123,18 @@ td.msgcell{max-width:380px;word-break:break-word;color:#1e3a5f}
         <label class="switch"><input id="aerialToggle" type="checkbox" checked><i></i><em id="aerialText">允许航拍视角</em></label>
       </div>
 
+      <div class="notice-admin">
+        <p class="eyebrow">GREEN UI · 绿色ui通知栏</p>
+        <h2>给旧版（绿色ui）发通知</h2>
+        <p class="small" style="margin-top:4px">同一管理员后台发布的公告会显示在旧版绿色ui的入校登记门与游戏内顶部通知栏，最多 200 字；清空或点“清除通知”可撤下。</p>
+        <textarea id="announcementText" maxlength="200" rows="2" placeholder="例如：今天放学后操场暂停开放，请同学们注意安全。"></textarea>
+        <div class="actions">
+          <button id="saveAnnouncement" class="primary" type="button">发布通知</button>
+          <button id="clearAnnouncement" class="ghost" type="button">清除通知</button>
+          <span id="announcementMeta" class="small" style="margin:0"></span>
+        </div>
+        <div id="announcementMsg" class="msg"></div>
+      </div>
       <div class="bar">
         <h2>全部打卡记录</h2>
         <button id="refreshBtn" class="ghost">刷新</button>
@@ -157,6 +170,8 @@ td.msgcell{max-width:380px;word-break:break-word;color:#1e3a5f}
     $('adminName').textContent=s.admin?s.admin.name:'管理员';
     const cc=s.checkinCounts||{total:0,pendingMessages:0,approvedMessages:0};
     $('ckTotal').textContent=cc.total;$('ckPending').textContent=cc.pendingMessages;$('ckApproved').textContent=cc.approvedMessages;
+    const ann=s.announcement||{};if(document.activeElement!==$('announcementText'))$('announcementText').value=ann.text||'';
+    $('announcementMeta').textContent=ann.text?('当前生效 · '+(ann.updatedBy?('管理员 '+ann.updatedBy+' · '):'')+fmt(ann.updatedAt)):'当前未发布';
     const aerial=!(s.settings&&s.settings.aerialEnabled===false);
     $('aerialToggle').checked=aerial;$('aerialText').textContent=aerial?'允许航拍视角':'禁用航拍视角';
     $('aerialCard').classList.toggle('on',aerial);$('aerialCard').classList.toggle('off',!aerial);
@@ -216,6 +231,8 @@ td.msgcell{max-width:380px;word-break:break-word;color:#1e3a5f}
   $('aerialToggle').onchange=async e=>{try{render(await api('/api/admin/aerial',{method:'POST',body:{aerialEnabled:e.target.checked}}));err('dashMsg',e.target.checked?'已开启航拍视角':'已禁用航拍视角',true);}catch(ex){err('dashMsg',ex.message);loadState();}};
   $('clearBtn').onclick=async()=>{if(!confirm('确定清空全部打卡记录吗？此操作不可恢复。'))return;try{render(await api('/api/admin/checkins/clear',{method:'POST'}));err('dashMsg','已清空全部打卡记录',true);}catch(ex){err('dashMsg',ex.message);}};
   $('changePassBtn').onclick=async()=>{try{const r=await api('/api/admin/password',{method:'POST',body:{current:$('curPass').value,next:$('newPass').value}});alert(r.message||'密码已修改，请重新登录');token='';sessionStorage.removeItem('campusAdminToken');show('loginView');}catch(ex){err('dashMsg',ex.message);}};
+  $('saveAnnouncement').onclick=async()=>{const text=$('announcementText').value.trim();if(!text){err('announcementMsg','请输入通知内容');return;}try{const s=await api('/api/admin/announcement',{method:'POST',body:{text}});render(s);err('announcementMsg','通知已发布',true);}catch(ex){err('announcementMsg',ex.message);}};
+  $('clearAnnouncement').onclick=async()=>{if(!confirm('清除绿色ui通知栏的当前消息？'))return;try{const s=await api('/api/admin/announcement',{method:'POST',body:{text:''}});render(s);err('announcementMsg','通知已清除',true);}catch(ex){err('announcementMsg',ex.message);}};
   setInterval(()=>{if(token&&!document.hidden&&!$('dashView').classList.contains('hidden'))loadState();},5000);
   boot();
 })();
