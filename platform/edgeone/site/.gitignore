@@ -1,6 +1,7 @@
 # 由 platform/edgeone/prepare-site.cjs 生成，不入库
 /index.html
 /admin.html
+/classic.html
 /assets/
 node_modules/
 .env

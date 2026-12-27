@@ -31,6 +31,23 @@ fs.mkdirSync(site, { recursive: true });
 fs.copyFileSync(outHtml, path.join(site, 'index.html'));
 fs.copyFileSync(path.join(root, 'platform', 'admin.html'), path.join(site, 'admin.html'));
 
+// 绿色ui经典版：外链资源版由 feat/three-teaching-buildings 构建后存放在 platform/edgeone/classic.html。
+// 白色 UI (index.html) 的导航「绿色ui版」入口与这里的「返回新版白色ui」链接构成双向切换。
+const classicSource = path.join(__dirname, 'classic.html');
+if (fs.existsSync(classicSource)) {
+  let classicHtml = fs.readFileSync(classicSource, 'utf8');
+  if (!classicHtml.includes('id="classicBackWhite"')) {
+    const back = '<a id="classicBackWhite" href="index.html" style="position:fixed;left:14px;bottom:14px;z-index:9999;padding:8px 14px;border-radius:999px;background:#0b2824f2;border:1px solid #f1cb8066;color:#fff3d6;font:13px Microsoft YaHei,sans-serif;text-decoration:none;box-shadow:0 8px 22px #0006">← 返回新版白色ui</a>';
+    const at = classicHtml.lastIndexOf('</body>');
+    if (at < 0) throw new Error('classic.html missing </body>');
+    classicHtml = classicHtml.slice(0, at) + back + classicHtml.slice(at);
+  }
+  fs.writeFileSync(path.join(site, 'classic.html'), classicHtml);
+  console.log('classic.html:', fs.statSync(path.join(site, 'classic.html')).size, 'bytes');
+} else {
+  console.warn('classic.html source missing, skipped');
+}
+
 fs.rmSync(assetsDir, { recursive: true, force: true });
 fs.mkdirSync(assetsDir, { recursive: true });
 const copied = [];
@@ -43,14 +60,19 @@ for (const name of fs.readdirSync(path.join(root, 'work'))) {
 fs.copyFileSync(path.join(root, 'work', 'music.mp3'), path.join(assetsDir, 'music.mp3'));
 copied.push('music.mp3');
 
-const html = fs.readFileSync(path.join(site, 'index.html'), 'utf8');
-const refs = [...new Set([...html.matchAll(/\/assets\/([A-Za-z0-9_.-]+)/g)].map(m => m[1]))].sort();
-const missing = refs.filter(name => !fs.existsSync(path.join(assetsDir, name)));
-if (missing.length) throw new Error('missing assets: ' + missing.join(', '));
-for (const name of ['index.html', ...fs.readdirSync(assetsDir).map(n => path.join('assets', n))]) {
+const pageNames = fs.existsSync(path.join(site, 'classic.html')) ? ['index.html', 'classic.html'] : ['index.html'];
+for (const pageName of pageNames) {
+  const h = fs.readFileSync(path.join(site, pageName), 'utf8');
+  const refs = [...new Set([...h.matchAll(/\/assets\/([A-Za-z0-9_.-]+)/g)].map(m => m[1]))].sort();
+  const missing = refs.filter(name => !fs.existsSync(path.join(assetsDir, name)));
+  if (missing.length) throw new Error(pageName + ' missing assets: ' + missing.join(', '));
+  console.log(pageName + ': referenced ' + refs.length + ' assets; missing 0');
+}
+for (const name of [...pageNames, ...fs.readdirSync(assetsDir).map(n => path.join('assets', n))]) {
   const full = path.join(site, name);
   if (fs.statSync(full).size > 25 * 1024 * 1024) throw new Error('over EdgeOne 25MiB per-file limit: ' + name);
 }
 console.log('EdgeOne site ready:', path.relative(root, site));
 console.log('index.html:', fs.statSync(path.join(site, 'index.html')).size, 'bytes');
-console.log('assets:', copied.length, 'files; referenced:', refs.length, '; missing:', missing.length);
+console.log('assets:', copied.length, 'files');
+
