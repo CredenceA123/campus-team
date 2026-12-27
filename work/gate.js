@@ -24,6 +24,7 @@
   let busy = false;
   let checking = false;
   let lastAccess = null;
+  const notice = $('campusNotice'), noticeText = $('campusNoticeText');
 
   nameInput.value = savedName; classInput.value = savedClass;
   urlInput.value = isWeb() ? location.origin : baseFromStore;
@@ -87,6 +88,16 @@
       if (e && e.status) throw e;
       throw new Error('无法连接登录平台（' + baseUrl() + '）。请确认平台服务已启动、地址正确、设备在同一网络。');
     } finally { if (timer) clearTimeout(timer); }
+  }
+  function showAnnouncement(data) {
+    const text = data && typeof data.text === 'string' ? data.text.trim() : '';
+    if (!notice || !noticeText) return;
+    noticeText.textContent = text;
+    notice.hidden = !text;
+    window.__campusAnnouncement = text;
+  }
+  async function refreshAnnouncement() {
+    try { showAnnouncement(await request('/api/announcement')); } catch (e) {}
   }
   async function checkAccess(manual) {
     if (!token || busy || checking) return;
@@ -159,6 +170,8 @@
     lockGate('login');
   }
   setInterval(() => { if (token && !document.hidden) checkAccess(false); }, 5000);
+  refreshAnnouncement();
+  setInterval(() => { if (!document.hidden) refreshAnnouncement(); }, 5000);
   // expose a tiny read-only state for diagnostics / tests (never the token)
   window.__campusGateState = () => ({ locked: !!window.__campusGateLocked, lastAccess, hasToken: !!token, base: baseUrl() });
 })();

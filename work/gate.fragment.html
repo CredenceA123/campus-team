@@ -30,7 +30,14 @@
 #campusGate .cg-credit{color:#f1cb80;letter-spacing:.06em}
 #campusGate .cg-view[hidden]{display:none!important}
 @media(max-width:560px){#campusGate{padding:14px}#campusGate .cg-card{padding:24px 20px 18px}#campusGate h1{font-size:29px}#campusGate .cg-head b{font-size:20px}#campusGate .cg-foot{font-size:9px}}
+#campusNotice{position:fixed;left:50%;top:82px;transform:translateX(-50%);z-index:620;display:flex;align-items:center;gap:10px;max-width:min(820px,calc(100vw - 24px));padding:10px 18px;border:1px solid #f1cb8055;border-radius:999px;background:linear-gradient(135deg,#103a30f2,#0b2824f2);box-shadow:0 12px 35px #0009;color:#fff5d6;font:14px/1.45 "Microsoft YaHei",system-ui,sans-serif;backdrop-filter:blur(12px)}
+#campusNotice[hidden]{display:none!important}
+body.campus-gate-locked #campusNotice{top:14px}
+#campusNotice .cn-tag{flex:0 0 auto;font:700 11px/1 "Microsoft YaHei",sans-serif;letter-spacing:.12em;color:#17312c;background:#f1cb80;border-radius:7px;padding:6px 8px}
+#campusNotice .cn-text{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media(max-width:560px){#campusNotice{top:8px;width:calc(100vw - 18px);border-radius:16px;padding:9px 12px;gap:8px}#campusNotice .cn-text{white-space:normal}}
 </style>
+<div id="campusNotice" role="status" aria-live="polite" hidden><span class="cn-tag">校园通知</span><span class="cn-text" id="campusNoticeText"></span></div>
 <div id="campusGate" role="dialog" aria-modal="true" aria-labelledby="cgTitle">
   <div class="cg-card">
     <div class="cg-head"><div class="cg-mark">校</div><div><b>介休一中 · 校园漫游</b><span>光启 MAX 复刻 · 入校登记</span></div></div>

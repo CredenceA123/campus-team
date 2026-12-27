@@ -11,6 +11,7 @@
 .hero{display:flex;align-items:flex-start;justify-content:space-between;gap:20px;flex-wrap:wrap}.stats{display:flex;gap:12px;flex-wrap:wrap}.stat{min-width:112px;padding:11px 15px;border:1px solid var(--line);border-radius:15px;background:#ffffff07}.stat b{display:block;font:700 24px/1.15 Consolas,monospace;color:#fff}.stat span{font-size:12px;color:var(--muted)}
 .master{margin-top:18px;display:flex;align-items:center;justify-content:space-between;gap:18px;padding:17px 19px;border-radius:17px;border:1px solid #ffffff24;background:#0b2420}.master.on{border-color:#78d6af55;background:linear-gradient(90deg,#0e2c26,#0b2420)}.master.off{border-color:#ff8b7955;background:linear-gradient(90deg,#321b17,#251613)}.master h2{margin:0 0 4px;font-size:17px}.master p{margin:0;color:var(--muted);font-size:12.5px}.switch{position:relative;display:inline-flex;align-items:center;gap:10px;cursor:pointer;white-space:nowrap}.switch input{position:absolute;opacity:0;width:1px;height:1px}.switch i{width:48px;height:28px;border-radius:20px;background:#ffffff25;position:relative;transition:background .2s;display:inline-block}.switch i:after{content:"";position:absolute;left:3px;top:3px;width:22px;height:22px;border-radius:50%;background:#fff;transition:transform .2s}.switch input:checked+i{background:#61c79e}.switch input:checked+i:after{transform:translateX(20px)}.switch em{font-style:normal;font-size:13px}
 .bar{display:flex;gap:9px;align-items:center;flex-wrap:wrap;margin:22px 0 12px}.bar h2{margin:0 auto 0 0;font-size:18px}.bar .ghost,.bar button{font-size:12.5px}.danger{border-color:#ff8b7955!important;color:#ffb09d!important}.tablewrap{overflow:auto;border:1px solid var(--line);border-radius:17px;background:#061a17ab}table{border-collapse:collapse;width:100%;min-width:760px}th,td{padding:12px 14px;border-bottom:1px solid #ffffff12;text-align:left;vertical-align:middle}th{font-size:11.5px;letter-spacing:.08em;color:var(--gold);background:#0f2b26;font-weight:700}tr:last-child td{border-bottom:0}td.name{font-weight:700;color:#fff}td .sub{display:block;font-size:11px;color:var(--muted);margin-top:2px}td.allowed{color:var(--ok)}td.denied{color:var(--bad)}.pill{display:inline-block;padding:3px 9px;border-radius:99px;font-size:11px;background:#ffffff12}.empty{padding:28px;text-align:center;color:var(--muted)}.mini{border:1px solid var(--line);border-radius:9px;background:#ffffff0b;color:#fff;padding:6px 10px}.mini.yes{border-color:#77d6af66;color:#a9efd2}.mini.no{border-color:#ff8b7966;color:#ffb4a4}.small{font-size:12px;color:var(--muted);margin-top:14px}.password-row{display:flex;gap:8px;flex-wrap:wrap;margin-top:18px;padding-top:16px;border-top:1px solid var(--line)}.password-row input{border:1px solid var(--line);border-radius:9px;background:#061a17;color:white;padding:8px 10px;min-width:140px}.password-row input::placeholder{color:#79958b}
+.notice-admin{margin-top:18px;padding:17px 19px;border:1px solid #f1cb8040;border-radius:17px;background:#0b2420}.notice-admin h2{margin:0 0 2px;font-size:17px}.notice-admin textarea{display:block;width:100%;min-height:62px;resize:vertical;margin-top:10px;border:1px solid var(--line);border-radius:11px;background:#061a17;color:white;font:inherit;padding:10px 12px;outline:0}.notice-admin textarea:focus{border-color:#f1cb80aa;box-shadow:0 0 0 3px #f1cb8020}.notice-admin .actions{align-items:center;margin-top:10px}.notice-admin .actions .tiny{margin-top:0}
 @media(max-width:620px){.wrap{padding:18px 13px 44px}.card{padding:19px 15px}.brand b{font-size:19px}.top{gap:8px}.hero{gap:12px}.stat{min-width:96px;padding:9px 11px}.master{align-items:flex-start;flex-direction:column}}
 </style>
 </head>
@@ -55,6 +56,18 @@
         <div><h2 id="masterTitle">所有人可以进入</h2><p id="masterDesc">总开关已打开。已登记学生还会受各自“个人许可”开关控制，新登记默认允许。</p></div>
         <label class="switch"><input id="masterToggle" type="checkbox" checked><i></i><em id="masterText">允许所有人进入</em></label>
       </div>
+      <div class="notice-admin">
+        <p class="eyebrow">BROADCAST · 绿色 UI 通知栏</p>
+        <h2>给校园发一条通知</h2>
+        <p class="tiny" style="margin-top:4px">发布后会出现在旧版绿色 UI 的顶部通知栏，最多 200 字；清空或点“清除通知”可撤下。</p>
+        <textarea id="announcementText" maxlength="200" rows="2" placeholder="例如：今天放学后操场暂停开放，请同学们注意安全。"></textarea>
+        <div class="actions">
+          <button id="saveAnnouncement" class="primary" type="button">发布通知</button>
+          <button id="clearAnnouncement" class="ghost" type="button">清除通知</button>
+          <span id="announcementMeta" class="tiny"></span>
+        </div>
+        <div id="announcementMsg" class="msg"></div>
+      </div>
       <div class="bar">
         <h2>入校登记名单</h2>
         <button id="refreshBtn" class="ghost">刷新</button>
@@ -89,6 +102,8 @@
     currentState=s;$('adminName').textContent=s.admin?s.admin.name:'管理员';$('countTotal').textContent=s.counts.total;$('countAllowed').textContent=s.counts.allowedNow;
     const on=s.settings.allowAll;$('globalLabel').textContent=on?'允许':'暂停';$('masterToggle').checked=on;$('masterText').textContent=on?'允许所有人进入':'暂停所有人进入';
     $('masterCard').classList.toggle('on',on);$('masterCard').classList.toggle('off',!on);$('masterTitle').textContent=on?'所有人可以进入':'所有人已暂停进入';$('masterDesc').textContent=on?'总开关已打开。已登记学生还会受各自“个人许可”开关控制，新登记默认允许。':'总开关已关闭：不论个人许可如何，所有学生当前都会被挡在入校界面。';
+    const ann=s.announcement||{};if(document.activeElement!==$('announcementText'))$('announcementText').value=ann.text||'';
+    $('announcementMeta').textContent=ann.text?('当前生效 · '+(ann.updatedBy?('管理员 '+ann.updatedBy+' · '):'')+fmt(ann.updatedAt)):'当前未发布';
     const tb=$('rows');tb.textContent='';$('empty').classList.toggle('hidden',s.entries.length>0);
     for(const e of s.entries){
       const tr=document.createElement('tr');
@@ -128,6 +143,8 @@
   $('denyAllBtn').onclick=async()=>{if(!confirm('把每个人的“个人许可”都设为拒绝？之后仍可逐个允许。'))return;try{render(await api('/api/admin/bulk',{method:'POST',body:{allowed:false}}));err('dashMsg','已把所有人的个人许可设为拒绝',true);}catch(ex){err('dashMsg',ex.message);}};
   $('clearBtn').onclick=async()=>{if(!confirm('清空全部入校登记记录？所有学生需要重新登记。'))return;try{render(await api('/api/admin/clear',{method:'POST'}));err('dashMsg','已清空全部登记记录',true);}catch(ex){err('dashMsg',ex.message);}};
   $('changePassBtn').onclick=async()=>{try{const r=await api('/api/admin/password',{method:'POST',body:{current:$('curPass').value,next:$('newPass').value}});alert(r.message||'密码已修改，请重新登录');token='';sessionStorage.removeItem('campusAdminToken');show('loginView');}catch(ex){err('dashMsg',ex.message);}};
+  $('saveAnnouncement').onclick=async()=>{const text=$('announcementText').value.trim();if(!text){err('announcementMsg','请输入通知内容');return;}try{const s=await api('/api/admin/announcement',{method:'POST',body:{text}});render(s);err('announcementMsg','通知已发布',true);}catch(ex){err('announcementMsg',ex.message);}};
+  $('clearAnnouncement').onclick=async()=>{if(!confirm('清除当前通知栏消息？'))return;try{const s=await api('/api/admin/announcement',{method:'POST',body:{text:''}});render(s);err('announcementMsg','通知已清除',true);}catch(ex){err('announcementMsg',ex.message);}};
   setInterval(()=>{if(token&&!document.hidden&&!$('dashView').classList.contains('hidden'))loadState();},5000);
   boot();
 })();

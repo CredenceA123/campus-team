@@ -26,7 +26,7 @@ const SESSION_TTL = 12 * 3600 * 1000;
 fs.mkdirSync(DATA_DIR, { recursive: true });
 
 function freshState() {
-  return { version: 1, createdAt: new Date().toISOString(), settings: { allowAll: true }, entries: [], admin: null };
+  return { version: 1, createdAt: new Date().toISOString(), settings: { allowAll: true }, announcement: { text: '', updatedAt: null, updatedBy: null }, entries: [], admin: null };
 }
 function loadState() {
   try {
@@ -34,6 +34,8 @@ function loadState() {
     s.entries = Array.isArray(s.entries) ? s.entries : [];
     s.settings = s.settings && typeof s.settings === 'object' ? s.settings : { allowAll: true };
     if (typeof s.settings.allowAll !== 'boolean') s.settings.allowAll = true;
+    if (!s.announcement || typeof s.announcement !== 'object') s.announcement = { text: '', updatedAt: null, updatedBy: null };
+    if (typeof s.announcement.text !== 'string') s.announcement.text = '';
     s.admin = s.admin || null;
     for (const e of s.entries) if (typeof e.allowed !== 'boolean') e.allowed = true;
     return s;
@@ -113,6 +115,7 @@ function publicState() {
   return {
     admin: state.admin ? { name: state.admin.name } : null,
     settings: { allowAll: state.settings.allowAll !== false },
+    announcement: { text: state.announcement.text || '', updatedAt: state.announcement.updatedAt || null, updatedBy: state.announcement.updatedBy || null },
     entries,
     counts: { total: entries.length, allowedNow: entries.filter(e => e.allowedNow).length }
   };
@@ -199,6 +202,10 @@ async function route(req, res) {
     return json(res, 200, { id: e.id, name: e.name, className: e.className, ...accessFor(e) });
   }
 
+  if (p === '/api/announcement' && m === 'GET') {
+    return json(res, 200, { text: state.announcement.text || '', updatedAt: state.announcement.updatedAt || null });
+  }
+
   if (p === '/api/admin/setup' && m === 'POST') {
     if (state.admin) return json(res, 409, { error: '管理员已经创建，请直接登录' });
     const b = await readBody(req);
@@ -221,6 +228,16 @@ async function route(req, res) {
 
   if (p === '/api/admin/state' && m === 'GET') {
     const a = requireAdmin(req, res); if (!a) return;
+    return json(res, 200, publicState());
+  }
+
+  if (p === '/api/admin/announcement' && m === 'POST') {
+    const a = requireAdmin(req, res); if (!a) return;
+    const b = await readBody(req);
+    const text = cleanField(b.text, 200);
+    state.announcement = { text, updatedAt: new Date().toISOString(), updatedBy: a.name };
+    saveState();
+    console.log('[admin] announcement ' + (text ? 'published' : 'cleared') + ' by ' + a.name);
     return json(res, 200, publicState());
   }
 
