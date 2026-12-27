@@ -17,6 +17,7 @@ const {chromium}=require('playwright'),{startTestGate}=require('./gate-test-help
      const name=teachingPrefix+i+'/'+b.name
      if(!land.children.some(o=>o.name.startsWith(name)))throw Error('floor '+name)
     }
+    if(hit(-25.56,b.z+10.34)||!hit(-27,b.z+10.34))throw Error('wall '+b.name)
     yaw=0
     actor.position.set(teachingEntranceX,walkY(teachingEntranceX,b.z+14.75,0),b.z+14.75)
     const door=lobbyDoors.find(d=>Math.abs(d.z-b.z)<10)
@@ -31,6 +32,7 @@ const {chromium}=require('playwright'),{startTestGate}=require('./gate-test-help
    if(vy!==4.55)throw Error('normal jump')
    air=vy=0
    $('quickAvatar').click()
+   if(body.scale.y>=humanScale||!studentHead.getObjectByName('女生面部').visible)throw Error('avatar height/face')
    const zoom=followZoom
    screen3.dispatchEvent(new WheelEvent('wheel',{deltaY:100}))
    if(mode!==1||followZoom<=zoom)throw Error('zoom')
@@ -67,6 +69,10 @@ const {chromium}=require('playwright'),{startTestGate}=require('./gate-test-help
    }
    return results
   })
+  await page.evaluate(()=>changeSeason(false,true))
+  await page.evaluate(()=>{if(!rainy||snowy||asphalt.roughness>.3)throw Error('rain')})
+  await page.evaluate(()=>changeSeason(false))
+  await page.evaluate(()=>{if(rainy||asphalt.roughness<.9)throw Error('dry')})
   if(errors.length)throw Error(JSON.stringify(errors.slice(0,3)))
   await page.evaluate(()=>{
    yaw=0;actor.position.set(5.68,walkY(5.68,-34),-34)
@@ -82,7 +88,7 @@ const {chromium}=require('playwright'),{startTestGate}=require('./gate-test-help
   await page.evaluate(()=>{actor.position.set(0,.1,tz+37);yaw=0;pitch=.04;switchMode(2,false)})
   await page.keyboard.press('F6')
   await page.waitForFunction(()=>campusFX.active,null,{timeout:8000})
-  await page.waitForFunction(()=>scene.children.some(o=>o.name==='校园沙盒 · 火箭筒'&&o.visible))
+  await page.waitForFunction(()=>scene.children.some(o=>o.name==='校园沙盒 · 火箭筒'&&o.visible&&o.getWorldDirection(V()).y<.1))
   await page.evaluate(()=>{
    const button=$('quickAvatar'),rect=button.getBoundingClientRect()
    if(!button.contains(document.elementFromPoint(rect.x+rect.width/2,rect.y+rect.height/2)))throw Error('avatar covered '+JSON.stringify(rect))

@@ -335,9 +335,7 @@ void main(){
  vec2 wx=w4.xz/uScale;
  float p1=rsf(wx*vec2(.047,.063)+vec2(7.2,1.8));
  float p2=rsf(wx*vec2(.131,.107)+vec2(1.3,5.4));
- // Restrict the road pass to the two wet-stone groups. Water has its own pass.
- float splash=min(length(vec2(abs(wx.x)-9.5,wx.y+21.5)),length(vec2(abs(wx.x+235.)-5.,wx.y+197.85)));
- float wet=(1.-smoothstep(.35,1.55,splash))*(.12+.13*p1+.06*p2);
+ float wet=clamp(smoothstep(.47,.67,p1)*.86+smoothstep(.57,.74,p2)*.32,0.,1.);
  if(wet<.025){gl_FragColor=vec4(0.);return;}
  vec3 baseC=texture2D(tScene,vUv).rgb;float bmx=max(baseC.r,max(baseC.g,baseC.b)),bmn=min(baseC.r,min(baseC.g,baseC.b));float bsat=(bmx-bmn)/max(bmx,.001);
  wet*=1.-smoothstep(.30,.56,bsat);if(wet<.025){gl_FragColor=vec4(0.);return;}
@@ -535,7 +533,7 @@ function rtDrawFrame() {
 
   // wet-ground screen-space reflections (full-resolution in MAX tier)
  // Snowy surfaces are rough frosted snow, not wet asphalt; suspend SSR in winter mode.
- const useSSR = rtState.cfg.ssr !== false && qp.ssr > 0 && R.ssr && !inside && !RT_SOFT && !snowy;
+ const useSSR = rtState.cfg.ssr !== false && qp.ssr > 0 && R.ssr && !inside && !RT_SOFT && rainy && !snowy;
   if (useSSR) {
     const U = rtMatSsr.uniforms;
     U.tScene.value = R.scene.texture; U.tDepth.value = R.scene.depthTexture;

@@ -235,19 +235,34 @@ function sqStudent(a){return a*a}
  const badge=new T.Mesh(label,new T.MeshBasicMaterial({map:print,vertexColors:true,transparent:true,depthWrite:false,alphaTest:.09}))
  badge.name='左胸 · 介休一中';m.add(badge)
  // 头部轮廓、耳廓、眉眼、嘴唇和分层发束，无人物照片贴图。
- shell(h,skin,[[.016,.009,.014,-.052],[.022,.04,.055,-.035],[.039,.062,.078,-.023],[.07,.086,.09,-.016],[.111,.098,.104,-.008],[.157,.099,.107,-.003],[.197,.095,.104],[.243,.066,.074],[.26,.006,.008]],32)
- oval(h,skin,0,.094,-.111,.012,.021,.01,.3)
- oval(h,0xd8987c,0,.083,-.115,.011,.005,.008)
- wire(h,lip,.0025,[-.021,.061,-.102],[-.011,.058,-.105],[0,.057,-.105],[.011,.058,-.105],[.021,.061,-.102])
+ const femaleFace=pivot(h,'女生面部',0,0,0),maleFace=pivot(h,'男生面部',0,0,0)
+ shell(femaleFace,0xf0bfa5,[[.019,.008,.014,-.051],[.029,.041,.059,-.032],[.053,.067,.085,-.018],[.085,.088,.096,-.013],[.119,.096,.104,-.008],[.164,.098,.105,-.003],[.206,.092,.098],[.246,.061,.073],[.26,.005,.01]],32)
+ oval(femaleFace,skin,0,.093,-.11,.009,.018,.008,.22)
+ oval(femaleFace,0xdf9e83,0,.083,-.115,.009,.004,.006)
+ wire(femaleFace,0xa34751,.0028,[-.02,.063,-.104],[0,.059,-.108],[.02,.063,-.104])
+ for(const t of [-1,1]){
+  oval(femaleFace,skin,t*.094,.104,-.003,.015,.024,.014)
+  oval(femaleFace,trim,t*.037,.115,-.104,.021,.011,.006,0,-t*.32)
+  oval(femaleFace,0x462e29,t*.036,.115,-.11,.01,.011,.004)
+  oval(femaleFace,shadow,t*.036,.116,-.113,.006,.008,.003)
+  oval(femaleFace,trim,t*.036-.003,.12,-.116,.0028,.0026,.001)
+  wire(femaleFace,hair,.0024,[t*.017,.12,-.111],[t*.034,.126,-.113],[t*.052,.124,-.105],[t*.061,.126,-.097])
+  wire(femaleFace,hair,.0029,[t*.019,.138,-.111],[t*.04,.144,-.106],[t*.06,.14,-.094])
+  oval(femaleFace,hair,t*.088,.139,-.061,.013,.078,.017,-.12,0,.11*t)
+ }
+ shell(maleFace,skin,[[.016,.009,.014,-.052],[.022,.04,.055,-.035],[.039,.062,.078,-.023],[.07,.086,.09,-.016],[.111,.098,.104,-.008],[.157,.099,.107,-.003],[.197,.095,.104],[.243,.066,.074],[.26,.006,.008]],32)
+ oval(maleFace,skin,0,.094,-.111,.012,.021,.01,.3)
+ oval(maleFace,0xd8987c,0,.083,-.115,.011,.005,.008)
+ wire(maleFace,lip,.0025,[-.021,.061,-.102],[-.011,.058,-.105],[0,.057,-.105],[.011,.058,-.105],[.021,.061,-.102])
  for(let t of [-1,1]){
-   oval(h,skin,t*.097,.101,-.004,.018,.027,.016)
-   oval(h,0xda9880,t*.106,.102,-.014,.008,.013,.006)
-   oval(h,trim,t*.037,.113,-.104,.019,.009,.005,0,-t*.3)
-   oval(h,0x3b2c2a,t*.036,.113,-.107,.009,.009,.005)
-   oval(h,shadow,t*.036,.113,-.111,.005,.007,.003)
-   oval(h,trim,t*.036-.002,.117,-.114,.0024,.0022,.0012)
-   wire(h,hair,.0032,[t*.019,.117,-.11],[t*.036,.123,-.109],[t*.054,.12,-.1],[t*.06,.12,-.094])
-   wire(h,hair,.004,[t*.018,.139,-.111],[t*.043,.144,-.105],[t*.061,.142,-.094])
+   oval(maleFace,skin,t*.097,.101,-.004,.018,.027,.016)
+   oval(maleFace,0xda9880,t*.106,.102,-.014,.008,.013,.006)
+   oval(maleFace,trim,t*.037,.113,-.104,.019,.009,.005,0,-t*.3)
+   oval(maleFace,0x3b2c2a,t*.036,.113,-.107,.009,.009,.005)
+   oval(maleFace,shadow,t*.036,.113,-.111,.005,.007,.003)
+   oval(maleFace,trim,t*.036-.002,.117,-.114,.0024,.0022,.0012)
+   wire(maleFace,hair,.0032,[t*.019,.117,-.11],[t*.036,.123,-.109],[t*.054,.12,-.1],[t*.06,.12,-.094])
+   wire(maleFace,hair,.004,[t*.018,.139,-.111],[t*.043,.144,-.105],[t*.061,.142,-.094])
  }
  oval(h,hair,0,.185,.011,.115,.103,.125)
  oval(h,shadow,0,.134,.052,.103,.109,.079)
@@ -280,8 +295,8 @@ function sqStudent(a){return a*a}
    const sleeve=[[-.343,.044,.055],[-.302,.066,.071],[-.236,.066,.074],[-.178,.07,.076],[-.086,.071,.082],[-.007,.072,.084],[.029,.061,.078,0,0,-t*.014],[.047,.052,.069,0,0,-t*.051],[.062,.03,.054,0,0,-t*.112]]
    shell(arm,scarlet,sleeve);stripes(arm,sleeve,t,.225)
    const elbow=[[-.247,.048,.05],[-.231,.06,.061],[-.207,.055,.056],[-.18,.061,.06],[-.131,.062,.064],[-.078,.063,.068],[-.028,.065,.071],[.011,.065,.066],[.049,.05,.054]]
-   shell(fore,scarlet,elbow);stripes(fore,elbow,t,.205)
-   shell(fore,navy,[[-.286,.037,.042],[-.266,.047,.048],[-.239,.051,.053]])
+   oval(fore,scarlet,0,0,0,.066,.071,.072);shell(fore,scarlet,elbow);stripes(fore,elbow,t,.205)
+   shell(fore,navy,[[-.297,.045,.052],[-.266,.047,.048],[-.239,.051,.053]])
    const wrist=pivot(fore,side+'手腕',0,-.274,0),fingers=pivot(wrist,side+'指节',0,-.076,0)
    oval(wrist,skin,0,-.044,-.001,.029,.055,.046)
    oval(wrist,skin,-t*.018,-.043,-.04,.016,.038,.018,.34)
@@ -303,7 +318,9 @@ function sqStudent(a){return a*a}
   ponytail.visible=girl
   $('quickAvatar').textContent=girl?'切换男生':'切换女生'
   studentChest.scale.x=girl?.92:1
+  femaleFace.visible=girl;maleFace.visible=!girl
   h.scale.x=girl?1.04:1
+  body.scale.y=humanScale*(girl?.955:1)
   $('studentBoy').classList.toggle('on',!girl)
   $('studentGirl').classList.toggle('on',girl)
   dirty=true
@@ -1504,6 +1521,7 @@ function frame(now){
  }else lookX=lookY=0
  const gait=paces[walking&&!run?pace:0]
  let spd=gait[1]*(mode?humanScale*(inside?(run?3.65:2.5):run?8:3.5):max(14,dist*.48)*(run?2:1))*dt/max(1,len)
+ if(rainy&&!inside)dirty=true
  if(window.heliTick)heliTick(dt)
  updateLobbyDoors(dt)
  if(window.campusDamageAt&&campusFX.active)dirty=true
@@ -1532,10 +1550,11 @@ function frame(now){
  if(mode&&!inside&&!riding&&!flying){let label=nearby()?'上车 · E':'召车 · E';if($('ride').textContent!==label)$('ride').textContent=label;if($('heliBtn')&&typeof heliNear==='function'){let hl=heliNear()?'登机 · F':'直升机 · F';if($('heliBtn').textContent!==hl)$('heliBtn').textContent=hl}}
  basketball.advance(dt,run)
  animateStudent(dt,basketball.busy||run)
+ if(ponytail.visible&&!riding&&!flying)body.position.y-=.04*humanScale
  basketball.pose(dt)
  let back=V(sin(yaw)*cos(pitch),sin(pitch),cos(yaw)*cos(pitch))
  if(!mode){cam.position.copy(target).addScaledVector(back,dist);cam.position.y=max(2.1,cam.position.y);cam.lookAt(target)}
- else{let p=actor.position.clone();p.y+=humanScale*(air+(mode===2?1.63:1.36))+(riding?.17:flying?.28:0);let d=0
+ else{let p=actor.position.clone();if(ponytail.visible&&!riding&&!flying)p.y-=.07*humanScale;p.y+=humanScale*(air+(mode===2?1.63:1.36))+(riding?.17:flying?.28:0);let d=0
  basketball.camera(p,back)
  cockpit.visible=riding&&mode===2&&rideType!==2
  // First-person equipment and the ball are siblings of the avatar.

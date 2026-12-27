@@ -168,7 +168,7 @@ function makeDrifts(){
 }
 let drifts,renderedWinterFrames=0
 flakes.frustumCulled=false;scene.add(flakes)
-let snowy=false,aud,wind,buffer,muted=false,previousStep=0
+let rainy=false,snowy=false,aud,wind,buffer,muted=false,previousStep=0
 let mixState='',footBus,canopy,master,lastClip=-1,landingTime=-1
 function samplePCM(encoded){
  const raw=Uint8Array.from(atob(encoded),c=>c.charCodeAt(0))
@@ -479,18 +479,48 @@ function setSnowLevel(level){
 }
 $('intensity').onclick=()=>setSnowLevel((snowLevel+1)%3)
 setSnowLevel(2)
-function setWinter(on){
+const rainField=(()=>{
+ const count=4700,points=new Float32Array(count*6)
+ const geo=new T.BufferGeometry(),pos=new T.BufferAttribute(points,3)
+ geo.setAttribute('position',pos)
+ for(let i=0;i<points.length;i+=6){
+  points[i]=Math.random()*44-22;points[i+1]=Math.random()*24-7;points[i+2]=Math.random()*44-22
+ }
+ const lines=new T.LineSegments(geo,new T.LineBasicMaterial({color:0xc4def5,transparent:true,opacity:.36,depthWrite:false}))
+ lines.frustumCulled=false;lines.visible=false;project.add(lines)
+ return dt=>{
+  lines.visible=rainy&&!inside
+  if(!lines.visible)return
+  const p=lines.position.copy(cam.position).divideScalar(siteScale)
+  for(let i=0;i<points.length;i+=6){
+   let x=points[i]+dt*2.1,y=points[i+1]-dt*(14+i%7),z=points[i+2]
+   if(y< -7)y+=24
+   if(x>22)x-=44
+   points[i]=x;points[i+1]=y
+   const sheltered=y+p.y<19&&underTeachingRoof(p.x+x,p.z+z)
+   points[i+3]=sheltered?x:x-.042;points[i+4]=sheltered?y:y+.31+i%5*.028;points[i+5]=z
+  }
+  pos.needsUpdate=true
+  scene.fog.density*=mode?2.4:1.5
+ }
+})()
+function setWinter(on,rain=false){
+ rainy=rain&&!on
+ $('rain').setAttribute('aria-pressed',rainy)
+ asphalt.roughness=rainy?.27:.95
+ asphalt.color.setScalar(rainy?.63:1)
+ paving.roughness=rainy?.39:.9
  snowy=on
  syncCampusAudio()
- $('regular').setAttribute('aria-pressed',!on);$('snow').setAttribute('aria-pressed',on)
+ $('regular').setAttribute('aria-pressed',!on&&!rainy);$('snow').setAttribute('aria-pressed',on)
  $('intensity').hidden=!on
  if(!on){for(let p of prints)p.visible=false;light()}
  previousStep=Math.floor(steps/pi);dirty=true
 }
 let switchingSnow=false
 const nextPaint=()=>new Promise(resolve=>requestAnimationFrame(resolve))
-async function changeSeason(on){
- if(switchingSnow||on===snowy)return
+async function changeSeason(on,rain=false){
+ if(switchingSnow||(on===snowy&&rain===rainy))return
  switchingSnow=true
  const canvas=render.domElement
  $('regular').disabled=$('snow').disabled=true
@@ -500,7 +530,7 @@ async function changeSeason(on){
   canvas.style.filter='blur(14px)'
   await nextPaint()
   await new Promise(resolve=>setTimeout(resolve,300))
-  setWinter(on)
+  setWinter(on,rain)
   const start=renderedWinterFrames
   while(renderedWinterFrames-start<2){dirty=true;await nextPaint()}
  }finally{
@@ -511,10 +541,12 @@ async function changeSeason(on){
  }
 }
 $('regular').onclick=()=>changeSeason(false)
+$('rain').onclick=()=>changeSeason(false,true)
 $('snow').onclick=()=>changeSeason(true)
 $('sound').onclick=()=>{muted=!muted&&aud?.state==='running';unlockCampusAudio();syncCampusAudio();audioLabel();$('sound').blur()}
 setWinter(new URLSearchParams(location.search).get('snow')==='1')
 function winterFrame(dt){
+ rainField(dt)
  const active=snowy&&!inside
  if(active&&!drifts)drifts=makeDrifts()
  if(drifts)drifts.visible=active
