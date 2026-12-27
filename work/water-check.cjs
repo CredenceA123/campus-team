@@ -23,17 +23,35 @@ const {chromium}=require('playwright'),{startTestGate}=require('./gate-test-help
     for(let i=190;i<=467;i++)check('garage',garageX,north?-187+i/10:-i/10)
     check('shutter',garageX,north?-140:-47,true)
    }
+   if(rtBasins.length!==4)throw Error('water')
+   for(const c of plazaPools){
+    if(walkY(4.65,c)<1)throw Error('hedge gap')
+    yaw=0;actor.position.set(5.92,walkY(5.92,c),c)
+    move(-1.6,0)
+    if(actor.position.x<5.2)throw Error('walk through hedge')
+   }
+   for(const side of [-1,1]){
+    actor.position.set(-141+side*.8,.06,-105)
+    yaw=side*pi/2
+    jump()
+    if(!vault)throw Error('vault start '+side)
+    for(let i=0;i<150&&vault;i++){advanceVault(1/60);animateStudent(1/60,false)}
+    if(vault||(actor.position.x+141)*side>=0)throw Error('landing')
+   }
    return results
   })
   if(errors.length)throw Error(JSON.stringify(errors.slice(0,3)))
   await page.evaluate(()=>{
-   yaw=0;actor.position.set(5.92,walkY(5.92,-34),-34)
-   jump()
+   yaw=0;actor.position.set(5.68,walkY(5.68,-34),-34)
+   keys.KeyA=1;jump()
   })
-  await page.keyboard.down('KeyA')
+
   await page.waitForFunction(()=>actor.position.x<2.7,null,{timeout:16000})
-  await page.keyboard.up('KeyA')
+  await page.evaluate(()=>{keys.KeyA=0})
   await page.waitForFunction(()=>air===0&&Math.abs(actor.position.y-.512)<.001,null,{timeout:6000})
-  console.log('PASS pools, live jump, rock, auditorium and both garage ramps')
+  await page.evaluate(()=>{keys.KeyD=1;jump()})
+  await page.waitForFunction(()=>actor.position.x>5.66,null,{timeout:18000})
+  await page.evaluate(()=>{keys.KeyD=0})
+  console.log('PASS vault both sides, pools, live jump, rock, auditorium and both garage ramps')
  }finally{await browser?.close();await gate.stop()}
 })().catch(e=>{console.error(e);process.exitCode=1})

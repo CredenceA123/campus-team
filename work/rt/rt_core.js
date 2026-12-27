@@ -504,7 +504,7 @@ function rtDrawFrame() {
   rtState.mirrorWasFast = fastTurn;
   rtState.mirrorFrame++;
   rtWaterU.tReflection.value = R.mirror.texture;
-  rtWaterU.uReflect.value = reflect;
+  for(const {center,uniforms} of rtBasins)uniforms.uReflect.value=center.y===rtMirrorWorldPos.y?reflect:0;
   rtWaterU.uTime.value = rtState.sec;
   rtWaterU.uSunDir.value.set(...atm.lightDir).normalize();
   rtWaterU.uSunColor.value.setRGB(atm.lightColor[0], atm.lightColor[1], atm.lightColor[2]).multiplyScalar(atm.specPower);

@@ -103,12 +103,17 @@ void main(){
  col+=vec3(.22,.33,.3)*foam*.11;
  gl_FragColor=vec4(col,1.);
 }`;
-const rtWater = new T.Mesh(new T.PlaneGeometry(12.55, 12.55), new T.ShaderMaterial({ uniforms: rtWaterU, vertexShader: RT_WATER_VERT, fragmentShader: RT_WATER_FRAG, depthTest: true, depthWrite: true }));
-rtWater.rotation.x = -Math.PI / 2;
-rtWater.position.set(pondX, .219, pondZ);
-rtWater.renderOrder = 3;
-rtWater.name = 'RT · 实时倒影池';
-land.add(rtWater);
+const rtWater=new T.Group()
+land.add(rtWater)
+const rtBasins=[[pondX,.219,pondZ,12.55,12.55],...plazaPools.map(z=>[0,.625,z,5.56,17.12])].map(([x,y,z,w,d])=>{
+ const uniforms={...rtWaterU,uPondCenter:{value:new T.Vector2(x,z)},uReflect:{value:0}}
+ const mesh=new T.Mesh(new T.PlaneGeometry(w,d),new T.ShaderMaterial({uniforms,vertexShader:RT_WATER_VERT,fragmentShader:RT_WATER_FRAG}))
+ mesh.rotation.x=-Math.PI/2
+ mesh.position.set(x,y,z)
+ mesh.renderOrder=3
+ rtWater.add(mesh)
+ return {uniforms,center:mesh.position.clone().multiplyScalar(siteScale),half:new T.Vector3(w/2,.03,d/2).multiplyScalar(siteScale)}
+})
 const rtOldPond = [];
 land.traverse(o => { if (o.isMesh && o.material === pondSurface) rtOldPond.push(o); });
 
@@ -146,33 +151,24 @@ function rtUpdateMirrorCamera(camera) {
   return true;
 }
 const rtFrustum = new T.Frustum(), rtCamCombined = new T.Matrix4();
-const rtPondSphere = new T.Sphere(new T.Vector3(pondX * siteScale, .2 * siteScale, pondZ * siteScale), 9.5 * siteScale);
-const rtPondCenter = new T.Vector3(pondX * siteScale, .25 * siteScale, pondZ * siteScale), rtPondProj = new T.Vector3();
-const rtPondCorner = new T.Vector3();
-function rtPondInView() {
-  cam.updateMatrixWorld();
-  rtState.pondArea = 0;
-  // Broad reject first: the planar pass re-renders the whole campus on the CPU.
-  if (!rtWater || cam.position.distanceTo(rtPondCenter) > 210 * siteScale) return false;
-  rtCamCombined.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse);
-  rtFrustum.setFromProjectionMatrix(rtCamCombined);
-  if (!rtFrustum.intersectsSphere(rtPondSphere)) return false;
-  // Precise screen coverage: project the four water corners. A pond that is partly on screen
-  // (even off-centre) still gets its reflection; a big off-axis bounding sphere does not trigger it.
-  let minx = 2, miny = 2, maxx = -2, maxy = -2, any = false;
-  const half = 6.25 * siteScale, wy = .24 * siteScale;
-  for (let i = 0; i < 4; i++) {
-    rtPondCorner.set(pondX * siteScale + ((i & 1) ? half : -half), wy, pondZ * siteScale + ((i & 2) ? half : -half)).project(cam);
-    if (!(rtPondCorner.z > -1 && rtPondCorner.z < 1)) continue;
-    any = true;
-    minx = Math.min(minx, rtPondCorner.x); maxx = Math.max(maxx, rtPondCorner.x);
-    miny = Math.min(miny, rtPondCorner.y); maxy = Math.max(maxy, rtPondCorner.y);
+const rtBasinBox=new T.Box3()
+function rtPondInView(){
+ cam.updateMatrixWorld()
+ rtFrustum.setFromProjectionMatrix(rtCamCombined.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse))
+ let best=Infinity,planeY=0
+ for(const {center,half} of rtBasins){
+  rtBasinBox.min.copy(center).sub(half)
+  rtBasinBox.max.copy(center).add(half)
+  const distance=cam.position.distanceTo(center)
+  if(distance<best&&distance<210*siteScale&&cam.position.y>center.y&&rtFrustum.intersectsBox(rtBasinBox)){
+   best=distance;planeY=center.y
   }
-  if (!any) return false;
-  const x0 = Math.max(minx, -1), x1 = Math.min(maxx, 1), y0 = Math.max(miny, -1), y1 = Math.min(maxy, 1);
-  if (x1 <= x0 || y1 <= y0) return false;
-  rtState.pondArea = (x1 - x0) * (y1 - y0) * .25; // fraction of screen
-  return true;
+ }
+ if(!planeY)return false
+ if(rtMirrorWorldPos.y!==planeY)rtState.mirrorDirty=true
+ rtMirrorWorldPos.y=planeY
+ rtState.pondArea=Math.min(1,95*siteScale*siteScale/(best*best))
+ return true
 }
 
 /* ------------------------------ grass tufts ------------------------------ */

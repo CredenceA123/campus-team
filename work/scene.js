@@ -844,66 +844,7 @@ outgoingLight=mix(deepWater,skyRef,fres)+vec3(1.,.94,.8)*glint;`)
 const pondColor=0x287982
 // Shallow plaza basins. Shade refraction, caustics and reflected light in one pass.
 const plazaPools=[-34,-90,-123]
-const poolWater=surface(`
-vec2 p=wp.xz;
-float t=uTime*.74;
-float resolution=max(length(dFdx(p)),length(dFdy(p)));
-float details=1.-smoothstep(.026,.16,resolution);
-vec2 flow=vec2(noise(p*1.55+vec2(.28,-.14)*t),noise(p*2.34-vec2(.15,.19)*t))-.5;
-vec2 ripple=vec2(sin(dot(p,vec2(3.6,6.1))+t*1.75+flow.x*4.),
-                 cos(dot(p,vec2(7.3,-4.9))-t*1.41+flow.y*4.));
-vec2 fine=vec2(noise(p*8.1+t*.53),noise(p*12.3-t*.67))-.5;
-vec2 slope=flow*.15+ripple*.027+fine*.099*details;
-vec3 n=normalize(vec3(slope.x,1.,slope.y));
-vec3 eye=normalize(cameraPosition/${siteScale}-wp);
-vec3 ray=reflect(-eye,n);
-vec3 through=refract(-eye,n,.751);
-vec3 along=abs(vec3(p.y)-vec3(${plazaPools.map(z=>z.toFixed(1)).join(',')}));
-float distanceToWall=min(2.77-abs(p.x),8.55-min(along.x,min(along.y,along.z)));
-float edge=smoothstep(0.,.58,distanceToWall);
-vec2 floorP=p+through.xz*.42/max(.35,-through.y)+slope*.36;
-// Blue-green ceramic mosaic beneath the ripples, with filtered grout lines.
-vec2 tile=floorP*5.;
-vec2 border=abs(fract(tile+.5)-.5)/max(fwidth(tile),vec2(.001));
-float seam=(1.-smoothstep(.0,.82,min(border.x,border.y)))*(1.-smoothstep(.015,.087,resolution));
-vec3 ceramic=mix(vec3(.015,.23,.29),vec3(.038,.37,.40),noise(floorP*.52));
-ceramic*=1.+details*.21*(hash(floor(tile))-.5);
-ceramic+=vec3(.038,.049,.046)*seam;
-// Warp the nearest two wave fronts to form a shifting network of focused light.
-vec2 cell=(floorP+.29*flow+.08*ripple)*2.22;
-vec2 id=floor(cell),f=fract(cell);
-float d1=9.,d2=9.;
-for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++){
- vec2 q=vec2(float(i),float(j));
- vec2 seed=vec2(hash(id+q),hash(id+q+35.3));
- vec2 v=q+.5+.37*sin(6.283*seed+t*.73)-f;
- float d=dot(v,v);
- d2=min(d2,max(d1,d));d1=min(d1,d);
-}
-float focus=exp(-13.*(d2-d1))*(.32+.68*noise(p*1.45-.19*t))*details;
-float shade=clamp(outgoingLight.g*1.58,.08,1.1);
-vec3 bed=(ceramic+vec3(.18,.44,.4)*focus)*shade*(.47+.53*edge);
-float facing=clamp(dot(n,eye),0.,1.);
-float fresnel=.103+.86*pow(1.-facing,3.7);
-float clouds=smoothstep(.39,.75,fb(ray.xz*2.9/(abs(ray.y)+.24)+vec2(.014*t,0.)));
-vec3 skyColor=mix(vec3(.14,.39,.71),vec3(.83,.94,1.),clouds);
-skyColor=mix(skyColor,vec3(.89,.36,.14)+clouds*.34,dusk);
-skyColor=mix(skyColor,vec3(.033,.08,.17),uNight);
-// Project the rows of lanterns beside the pools into the reflected ray.
-float lampDist=(6.23-sign(ray.x)*p.x)/max(.001,abs(ray.x));
-float lampY=.62+lampDist*ray.y;
-float lampZ=abs(mod(p.y+lampDist*ray.z+22.+4.175,8.35)-4.175);
-float lamp=(1.-smoothstep(.12,.35,lampZ))*smoothstep(3.2,3.48,lampY)*(1.-smoothstep(5.2,5.5,lampY));
-float hedge=1.-smoothstep(.04,.18+.10*noise(ray.xz*21.),ray.y);
-skyColor=mix(skyColor,vec3(.025,.066,.026)*(1.-.85*uNight),hedge);
-float sunDot=clamp(dot(ray,normalize(uSunDir)),0.,1.);
-float sunSpot=(pow(sunDot,108.)*.43+pow(sunDot,930.)*3.2)*shade;
-float halo=exp(-2.4*lampZ-.86*abs(lampY-4.35))*uNight;
-vec3 shine=mix(vec3(1.,.9,.69),vec3(.45,.68,1.),uNight)*sunSpot
-          +vec3(1.,.64,.27)*(lamp*(.23+1.4*uNight)+.43*halo);
-outgoingLight=mix(bed,skyColor,fresnel)+shine+vec3(.16,.32,.35)*exp(-35.*abs(distanceToWall-.035))*shade;
-`)
-
+const poolWater=pondSurface
 area='银杏广场 · 心声'
 {
  const saved=area
@@ -925,7 +866,7 @@ for(let i=-5;i<=5;i++)for(let t of [-1,1])ground(10*t,-35+i*2.4,7.45,.019,0x7368
 for(const z of plazaPools){
  B(0,.17,z,11.3,.34,25,con);B(0,.36,z,10.8,.1,24.6,0x879344)
  B(0,.46,z,6,.1,17.6,0x275962)
- ground(0,z,5.56,17.12,0xffffff,.62,poolWater)
+ ground(0,z,5.56,17.12,pondColor,.62,poolWater)
  // Segmented stone coping stands above the waterline. Leave the centre recessed.
  for(const side of [-1,1]){
   B(side*2.88,.565,z,.22,.22,17.1,0x83989b)
@@ -933,12 +874,10 @@ for(const z of plazaPools){
   for(let j=-9;j<=9;j++)B(side*2.89,.688,z+j*.9,.275,.076,.892,0xd2cbbd)
   for(let j=0;j<6;j++)B(j-2.5,.688,z+side*8.694,.993,.076,.288,0xd2cbbd)
  }
- // Break the side hedges at the two stepping stones.
  for(let s of [-1,1]){
- for(const end of [-1,1])hedge(s*4.65,z+end*6.35,1.2,10.3,1.01)
- B(s*4.37,.422,z,2.65,.04,2.28,0xd2cbbd)
+ hedge(s*4.65,z,1.2,23,1.01)
  hedge(0,z+s*11,9.6,1,1)
- for(let i=-4;i<=4;i++)if(i!==0)plant(s*3.75,z+i*2,.75,pick([0xabb546,0x6e8825,0xa64034]),.39)}
+ for(let i=-4;i<=4;i++)plant(s*3.75,z+i*2,.75,pick([0xabb546,0x6e8825,0xa64034]),.39)}
 }
 for(let s of [-1,1]){for(let i=0;i<15;i++)lamp(s*6.23,-22-i*8.35,true);for(let i=0;i<19;i++)trees.push([s*18.8,-20-i*6.85,R(8.5,11.6),1])}
 let sz=-62
@@ -3414,7 +3353,9 @@ const wireMat=meshScreen(texture(1024,640,(g,w,h)=>{
   g.closePath();g.stroke()
  }
 }))
+const climbRails=[]
 function courtFence(x,z,n,dx,dz){
+ climbRails.push({x,z,dx, dz,n})
  let w=Math.hypot(dx,dz),a=atan2(-dz,dx)
  for(let j=0;j<=n;j++){
  let xx=x+dx*j,zz=z+dz*j

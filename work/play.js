@@ -25,6 +25,23 @@ function animateStudent(dt,run){
  for(const {foot,wrist,fingers} of legs){
   foot.rotation.set(0,0,0);wrist.rotation.set(0,0,0);fingers.rotation.set(0,0,0)
  }
+ if(vault){
+  const u=vault.t,reach=vaultEase(0,.16,u)-vaultEase(.43,.65,u)
+  const tuck=vaultEase(.38,.59,u)-vaultEase(.71,.86,u)
+  const land=sin(pi*clamp((u-.90)/.10,0,1))
+  body.position.set(0,.91-.18*land,0).multiplyScalar(humanScale)
+  studentChest.rotation.set(-.48*tuck-.32*land,.4*tuck,0)
+  studentHead.rotation.set(.2*tuck,0,0)
+  for(const {t,arm,fore,thigh,shin,foot} of legs){
+   const step=reach*(.58+t*.48*sin(u*29))
+   arm.rotation.set(2.74*reach+.68*tuck+.7*land,0,t*(.16+.6*tuck))
+   fore.rotation.set(.35*reach+.45*tuck,0,0)
+   thigh.rotation.set(step+(1.73+t*.32)*tuck+.7*land,0,t*.44*tuck)
+   shin.rotation.x=-step*1.3-1.85*tuck-1.4*land
+   foot.rotation.x=.2*reach
+  }
+  return
+ }
  if(flying){
   body.position.set(0,.72,.08).multiplyScalar(humanScale)
   body.rotation.set(0,0,0);studentChest.rotation.set(-.08,0,0);studentHead.rotation.set(.06,0,0)
@@ -518,7 +535,7 @@ function park(step){
  }
  currentBike=null;vehicleModels[rideType].visible=riding=false;speed=0;actor.rotation.x=0
 }
-function resetMotion(){basketball.stop();park(false);if(window.heliReset)heliReset();air=vy=speed=0}
+function resetMotion(){vault=null;basketball.stop();park(false);if(window.heliReset)heliReset();air=vy=speed=0}
 function nearClassPc(){
  return inside&&roomName==='教室'&&Math.hypot(actor.position.x,actor.position.z+3.6)<4.2
 }
@@ -535,7 +552,7 @@ function actions(){
 }
 if($('pcBtn'))$('pcBtn').onclick=e=>{e.currentTarget.blur();if(nearClassPc()&&window.__openClassPc)window.__openClassPc()}
 function mount(){
- if(inside||flying||air||vy||basketball.busy)return
+ if(vault||inside||flying||air||vy||basketball.busy)return
  if(!mode)switchMode(1)
  if(riding)park(true)
  else{
@@ -549,11 +566,52 @@ function mount(){
  }
  stop();actions();dirty=true
 }
+let vault=null
+function startVault(){
+ if(inside||!mode)return false
+ const p=actor.position
+ for(const {x,z,dx,dz,n} of climbRails){
+  const along=((p.x-x)*dx+(p.z-z)*dz)/(dx*dx+dz*dz)
+  if(along<.16||along>n-.16)continue
+  const edge=V(x+along*dx,4.02,z+along*dz)
+  const dir=V(edge.x-p.x,0,edge.z-p.z),gap=dir.length()
+  if(gap>1.35||gap<.1)continue
+  dir.normalize()
+  if(-dir.x*sin(yaw)-dir.z*cos(yaw)<.48)continue
+  const end=edge.clone()
+  const reach=[1.12,.84,.58,1.42].find(r=>{
+   end.copy(edge).addScaledVector(dir,r)
+   return !hit(end.x,end.z)
+  })
+  if(!reach)continue
+  end.y=walkY(end.x,end.z)
+  vault={from:p.clone(),edge,dir,end,reach,t:0}
+  actor.rotation.y=atan2(-dir.x,-dir.z)
+  moving=0;dirty=true
+  return true
+ }
+ return false
+}
+function vaultEase(a,b,t){
+ const f=clamp((t-a)/(b-a),0,1)
+ return f*f*(3-2*f)
+}
+function advanceVault(dt){
+ const {edge,dir,end,from}=vault
+ const p=actor.position,t=vault.t=min(1,vault.t+dt/2.25)
+ const lift=vaultEase(0,.23,t),pull=vaultEase(.23,.54,t),over=vaultEase(.49,.77,t)
+ p.copy(from).lerp(edge, lift).addScaledVector(dir,-.39*lift+(.39+vault.reach)*over)
+ const drop=clamp((t-.68)/.26,0,1)
+ p.y=from.y+(1.46-from.y)*lift+1.27*pull+1.57*vaultEase(.45,.65,t)-(4.30-end.y)*drop*drop
+ dirty=true
+ if(t>=1){p.copy(end);vault=null;stepSound(0,true)}
+}
 function jump(){
+ if(vault)return
  unlockCampusAudio()
  if(flying||basketball.busy)return
  if(!mode)switchMode(1)
- if(!riding&&!air&&!vy){vy=4.55;dirty=true}
+ if(!riding&&!air&&!vy){if(startVault())return;vy=inside?4.55:7.6;dirty=true}
 }
 $('jump').onclick=e=>{e.currentTarget.blur();jump()}
 $('ride').onclick=e=>{e.currentTarget.blur();mount()}
@@ -700,7 +758,8 @@ function walkY(x,z){
   if(dz>12.5)continue
   if(abs(x)<2.75&&dz<8.55)return .512
   if(abs(x)<=3.03&&dz<=8.84)return .728
-  if(dz<1.14&&abs(x)>3.03)return .444
+  if(abs(abs(x)-4.65)<=.6&&dz<=11.5)return 1.012
+  if(abs(x)<=4.8&&abs(dz-11)<=.5)return 1.002
   return abs(x)<=5.4&&dz<=12.3?.412:.342
  }
  const pondEdge=max(abs(x-pondX),abs(z-pondZ))
@@ -1398,7 +1457,8 @@ function frame(now){
   if(air<=0){if(vy< -2.4&&!riding)stepSound(0,true);air=vy=0;if(typeof heliFall!=='undefined')heliFall=false;if(!inside)actor.position.y=walkY(actor.position.x,actor.position.z);actions()}
   dirty=true
  }
- if(flying)flyHeli(dt,dx,dz)
+ if(vault)advanceVault(dt)
+ else if(flying)flyHeli(dt,dx,dz)
  else if(riding)drive(dt,dx,dz)
  else if(!basketball.busy&&len>.05&&move(dx*spd,dz*spd)){steps+=dt*(run?12:8*gait[2]);moving+=(gait[1]/gait[2]-moving)*(1-Math.exp(-dt*13))}
  else if(moving){moving=max(0,moving-dt*7);dirty=true}
@@ -1435,7 +1495,7 @@ function frame(now){
  if(mode===1&&!inside&&!flying&&Math.hypot(p.x-cx,p.z-cz)<13&&pitch<-.45){
    // Keep steep views of the dial clear of the student and the low hedge.
    p.y+=.27;actor.visible=false
- }else if(mode===1){let lim=flying?8.6:riding?5.05:humanScale*(inside?2.35:5.45);for(let r=.2;r<lim;r+=.19){let v=p.clone().addScaledVector(back,r);if(!flying&&(hit(v.x,v.z,true,v.y)||(!inside&&abs(v.x-cx)<2.98&&abs(v.z-cz)<2.98)))break;d=r}
+ }else if(mode===1){let lim=flying?8.6:riding?5.05:humanScale*(inside?2.35:5.45);for(let r=.2;r<lim;r+=.19){let v=p.clone().addScaledVector(back,r);if(!flying&&!vault&&(hit(v.x,v.z,true,v.y)||(!inside&&abs(v.x-cx)<2.98&&abs(v.z-cz)<2.98)))break;d=r}
  actor.visible=flying||d>humanScale*(inside?1.65:2.85);if(!actor.visible)d=0}
  cam.position.copy(p).addScaledVector(back,d);cam.position.y=clamp(cam.position.y,inside?.56:walkY(cam.position.x,cam.position.z)+.63,inside?(p.x<-10?8:3.36):flying?240:200)
  if(mode===2&&walking&&!basketball.busy&&!air&&!vy){
