@@ -14,13 +14,13 @@ for(let {area,base,g,m,inst} of batches.values()){
   base=land
  }
  if(base!==(indoor?room:land)||m===ao)continue
- if(!area.startsWith(teachingPrefix))continue
+ if(!area.startsWith(teachingPrefix)&&!area.startsWith(teachingExterior))continue
  const [,floor,name]=area.split('/')
  let building=sections[name]
  if(!building){building=sections[name]=new T.Group();building.name=name;group.add(building)}
  let parent=sections[area]
  const levels=['','一层','二层','三层','四层','五层']
- if(!parent){parent=sections[area]=new T.Group();parent.name=levels[Number(floor)]??(floor==='roof'?'主楼屋顶':'阶梯教室屋顶');building.add(parent)}
+ if(!parent){parent=sections[area]=new T.Group();parent.name=levels[Number(floor)]??(floor==='roof'?'主楼屋顶':floor==='skin'?'原版外立面':'阶梯教室屋顶');building.add(parent)}
  if(m===leafMat){let a=g.attributes.color.array;for(let k=0;k<a.length;k++)a[k]=clamp(a[k],0,1);
  for(let [matrix,color] of inst){let key=g.id+'/'+color.getHexString()
  let material=cache[key]??(cache[key]=new T.MeshStandardMaterial({map:m.map,side:2,color,vertexColors:true,alphaTest:.42}))

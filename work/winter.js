@@ -23,6 +23,15 @@ sky.material.uniforms.winter=winter
 sky.material.fragmentShader='uniform float winter;\n'+sky.material.fragmentShader.replace('gl_FragColor=vec4(col',`
 col=mix(col,mix(vec3(.74,.79,.83),vec3(.34,.46,.57),smoothstep(0.,.85,r.y)),winter*(1.-uNight)*(.82-.54*dusk));
 gl_FragColor=vec4(col`)
+const schoolShelterGLSL=`
+bool schoolSheltered(vec3 p){
+ if(p.x < -119. || p.x > -22. || p.z < -163. || p.z > -23. || p.y>=18.55)return false;
+ float z=mod(p.z+43.+24.5,49.)-24.5;
+ return (p.x>=-108.3 && p.x<=-39.64 && z>=-7. && z<=4.84)
+ || (p.x>=-39.64 && p.x<=-23. && z>=-8.76 && z<=9.64)
+ || (p.x>=-118. && p.x<=-98.29 && z>=-20.76 && z<=18.6 && p.y<3.72)
+ || (p.x>=-39.64 && p.x<=-36.36 && p.z>=-141. && p.z<=-43. && p.y<7.32);
+}`
 const winterMats=new Set()
 for(const root of [land,world])root.traverse(o=>{
  const m=o.material
@@ -55,8 +64,8 @@ for(const root of [land,world])root.traverse(o=>{
   fp=instanceMatrix*fp;
   #endif
   frost=vec4((modelMatrix*fp).xyz/1.953125,inverseTransformDirection(transformedNormal,viewMatrix).y);`)
-  s.fragmentShader='varying vec4 frost; uniform float winter;uniform sampler2D frostMap,cleared;\n'+s.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
-  if(winter>.5){
+  s.fragmentShader=schoolShelterGLSL+'\nvarying vec4 frost; uniform float winter;uniform sampler2D frostMap,cleared;\n'+s.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+  if(winter>.5&&!schoolSheltered(frost.xyz)){
    vec2 q=frost.xz+frost.y*.22;
    float n=texture2D(frostMap,q*.061).r;
    float grit=texture2D(frostMap,q*.83).r;
@@ -72,6 +81,7 @@ for(const root of [land,world])root.traverse(o=>{
 const snowGeo=new T.BufferGeometry()
 snowGeo.setAttribute('position',new T.BufferAttribute(Float32Array.from({length:3*(safeMode?17500:68000)},()=>Math.random()*64),3))
 const flakes=new T.Points(snowGeo,new T.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{uTime,storm:{value:1},flakeScale:{value:1}},vertexShader:`
+ ${schoolShelterGLSL}
  uniform float uTime,flakeScale,storm; varying float softness;
  varying float alpha;
  void main(){
@@ -85,6 +95,7 @@ const flakes=new T.Points(snowGeo,new T.ShaderMaterial({transparent:true,depthWr
  float d=length(p);
  softness=1.-smoothstep(1.,5.,d);
  alpha=(1.-smoothstep(.29,.5,d/span))*smoothstep(.52,2.,d)*(.47+.48*size);
+ if(schoolSheltered((p+cameraPosition)/1.953125))alpha=0.;
  gl_Position=projectionMatrix*viewMatrix*vec4(p+cameraPosition,1.);
  gl_PointSize=clamp(flakeScale*(30.+(99.+66.*storm)*size*size)/max(.1,gl_Position.w),1.,26.*flakeScale);
  }`,fragmentShader:`varying float alpha,softness;
@@ -177,7 +188,7 @@ function samplePCM(encoded){
  for(let i=0;i<pcm.length;i++)dst[i]=pcm[i]/32768
  return b
 }
-let boots,contacts,grassIndex=0,ballIndex=0
+let sneakers,lastSole=-1,boots,contacts,grassIndex=0,ballIndex=0
 // v55-MAX: 环境白噪/风噪的独立音量（只缩放 canopy/wind 两个环境总线，不影响脚步、球声、master）。
 let ambientVolume=.60
 try{const av=parseFloat(localStorage.getItem('campusAmbientVolume'));if(Number.isFinite(av))ambientVolume=Math.min(1,Math.max(0,av))}catch(e){}
@@ -218,7 +229,7 @@ function unlockCampusAudio(){
   limiter.threshold.value=-9;limiter.knee.value=6;limiter.ratio.value=8
   limiter.attack.value=.002;limiter.release.value=.13
   master.connect(limiter).connect(aud.destination)
-  boots=samplePCM('PCM_snowsteps');contacts=samplePCM('PCM_contacts')
+  sneakers=samplePCM('PCM_sneakers');boots=samplePCM('PCM_snowsteps');contacts=samplePCM('PCM_contacts')
   canopy=aud.createGain();canopy.gain.value=0;canopy.connect(master)
   const leavesLoop=aud.createBufferSource()
   leavesLoop.buffer=samplePCM('PCM_leaves');leavesLoop.loop=true
@@ -292,13 +303,24 @@ function impactSound(kind,side=0,heavy=false){
   grassIndex=(grassIndex+1+Math.floor(Math.random()*4))%5
   recorded(grassIndex,heavy?.76:.54)
   hit(155,.065,.17,0,78)
- }else if(kind==='asphalt'){
-  hit(315,.61,.19);hit(1460,.24,.19);hit(3850,.14,.22,.036)
- }else if(kind==='brick'){
-  hit(355,.12,.082,0,195);hit(2250,.24,.064)
-  hit(530,.064,.11,.064,345);hit(1660,.19,.083,.065)
  }else{
-  hit(198,.17,.15,0,86);hit(940,.34,.102);hit(420,.26,.12,.043)
+  const fast=heavy||keys.ShiftLeft||keys.ShiftRight||Math.hypot(joyX,joyY)>.86
+  let pair=Math.floor(Math.random()*6)
+  if(pair===lastSole)pair=(pair+1)%6
+  lastSole=pair
+  const index=(fast?12:0)+pair*2+(side>0?1:0)
+  const sole=aud.createBufferSource(),tone=aud.createBiquadFilter(),gain=aud.createGain()
+  sole.buffer=sneakers;sole.playbackRate.value=(heavy?.88:1)*(.97+.06*Math.random())
+  tone.type='lowpass';tone.frequency.value=kind==='asphalt'?4100:kind==='brick'?7800:9600
+  gain.gain.value=(heavy?.91:fast?.69:.56)*(.93+.12*Math.random())
+  sole.connect(tone).connect(gain).connect(pan)
+  if(inside||underTeachingRoof(actor.position.x,actor.position.z)){
+   const delay=aud.createDelay(),echo=aud.createGain()
+   delay.delayTime.value=.047;echo.gain.value=.13
+   gain.connect(delay).connect(echo).connect(pan)
+  }
+  sole.start(t,index*.3,.3)
+  return
  }
  if(heavy){
   hit(151,kind==='snow'?.135:.14,.31,0,65)
@@ -400,6 +422,7 @@ const pavedFootprint=(()=>{
  return (x,z)=>mask[Math.floor((z+452)*scale)*size+Math.floor((x+320)*scale)]!==1
 })()
 function supportsGrass(x,z){
+ if(teachingPavement(x,z))return false
  if(pavedFootprint(x,z))return false
  if(onCourtDeck(x,z,.95))return false
  if(onNewPath(x,z)||onRoad(x,z,2.7)||abs(x)<22.4&&z>-182.4||Math.hypot(x,z-tz)<hallPlaza+.4)return false
@@ -432,7 +455,7 @@ function stepSound(side,heavy=false){
  if(heavy)landingTime=uTime.value
  else if(uTime.value-landingTime<.24)return
  const {x,z,y}=actor.position
- impactSound(inside?'cement':snowy?'snow':y>.15&&hill(x,z)<=.025?'cement':surfaceAt(x,z),side,heavy)
+ impactSound(inside||underTeachingRoof(x,z)?'cement':snowy?'snow':teachingPavement(x,z)||y>.15&&hill(x,z)<=.025?'cement':surfaceAt(x,z),side,heavy)
 }
 
 const tread=texture(64,128,g=>{
@@ -517,7 +540,7 @@ function winterFrame(dt){
  if(timePhase===1)scene.fog.color.setHex(0xdbe2ea)
  for(const p of prints)if(p.visible)p.material.opacity=.86*clamp((52-uTime.value+p.userData.at)/14,0,1)
  if(!mode||air>.01||riding||flying||basketball.busy||moving<.01)return
- if(!landed)return
+ if(!landed||underTeachingRoof(actor.position.x,actor.position.z))return
  const side=step%2?1:-1
 
  if(prints.length<64){

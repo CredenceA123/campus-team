@@ -6,7 +6,7 @@ let scene = read('scene.js');
 scene = scene.replace(/INK_([0-8])/g, (_, i) => fs.readFileSync('work/ink' + i + '.png').toString('base64'));
 scene = scene.replace('GATE_CONTOURS', () => read('glyphs.json'));
 scene = scene.replace(/ATLAS_(\w+)/g, (_, id) => fs.readFileSync('work/' + id + '.jpg').toString('base64'));
-const winter = read('winter.js').replace(/PCM_(snowsteps|leaves|contacts)/g, (_, id) => fs.readFileSync('work/' + id + '.pcm').toString('base64'));
+const winter = read('winter.js').replace(/PCM_(snowsteps|leaves|contacts|sneakers)/g, (_, id) => fs.readFileSync('work/' + id + '.pcm').toString('base64'));
 // v55 内容在前；其后是 37 MAX 的渲染层（rt_core 先定义管线，rt_world 扩场景，rt_ui 负责接管 render + 启动）。
 // gate.js 放在 rt_ui 之前：先锁定入校登记门，再让 rt_ui 接管启动和键盘。
 const code = [scene, read('play.js'), read('teaching-view.js'), read('basketball.js'), read('heli.js'), winter, read('ambience.js'), read('music.js'), ...(teachingPreview ? [] : [read('gate.js')]), read('rt/rt_core.js'), read('rt/rt_world.js'), read('rt/rt_ui.js')].join('\n') + (teachingPreview ? '\n' + read('teaching-preview.js') : '');

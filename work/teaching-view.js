@@ -4,13 +4,14 @@ let teachingLevel = 0
 function showTeachingLevel(level){
  teachingLevel=level
  land.traverse(mesh=>{
+  if(mesh.name.startsWith(teachingExterior)){
+   mesh.visible=level===0
+   return
+  }
   if(!mesh.name.startsWith(teachingPrefix))return
   const floor=mesh.name.split('/')[1]
   mesh.visible=level===0||Number(floor)===level||(level===2&&floor==='lowRoof')
  })
- for(const button of teachingView.querySelectorAll('[data-floor]')){
-  button.setAttribute('aria-pressed',String(Number(button.dataset.floor)===level))
- }
  dirty=true
 }
 function focusTeaching(level){
@@ -28,13 +29,16 @@ document.getElementById('teachingToggle').onclick=()=>{
 teachingView.addEventListener('click',event=>{
  const button=event.target.closest('button')
  if(!button)return
- if(button.dataset.floor!==undefined)focusTeaching(Number(button.dataset.floor))
- else if(button.id==='teachingWalk'){
+ if(button.id==='teaching647'){
+  go(outdoor.length)
+ }else if(button.id==='teachingWalk'||button.id==='teachingEntry'){
   showTeachingLevel(0)
   resetMotion()
   inside=room.visible=false
   land.visible=world.visible=true
-  actor.position.set(-35.24,walkY(-35.24,-67.5),-67.5)
+  const z=button.id==='teachingEntry'?-28.25:-67.5
+  const x=button.id==='teachingEntry'?teachingEntranceX:teachingAisleX
+  actor.position.set(x,walkY(x,z,0),z)
   yaw=0;pitch=.05
   switchMode(2,false)
   teachingView.hidden=true

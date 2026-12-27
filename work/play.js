@@ -2,12 +2,12 @@ const $=s=>document.getElementById(s),ico=(path)=>'<svg viewBox="0 0 24 24"><pat
 const paths=['M3 9l9-5 9 5-9 5-9-5M3 13l9 5 9-5M3 17l9 5 9-5','M12 7a2.5 2.5 0 1 0-.01 0M6 13l3-4 4-.2 3 4 3 1M13 9l-2 6-4 6M11 15l4 1 2 5','M2 12Q12 -3 22 12Q12 27 2 12ZM15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0','M2 5l7-2 6 3 7-2v15l-7 2-6-3-7 2ZM9 3v15M15 6v15','M3 11l9-8 9 8M5 9v12h5v-7h4v7h5V9','M16 12a4 4 0 1 1-8 0 4 4 0 1 1 8 0M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5','M20 15A9 9 0 0 1 9 3a9 9 0 1 0 11 12Z']
 $('mapOpen').innerHTML=ico(paths[3])+'地图';$('home').innerHTML=ico(paths[4]);$('time').innerHTML=ico(paths[5])+'<span>晴日</span>'
 const outdoor=[
- ['校门',0,14,0,-.08],['心声广场',11,-45,.51,-.16],['介子楼',-18,-18,.63,-.35],['林宗楼',-30,-66,-.05,-.35],['彦博楼',-30,-116,-.05,-.35],['行政楼',17,-18,-.77,-.21],['实验楼',17,-115,-.53,-.21],['礼堂正门',-5,-163,-.11,-.19],['综合楼①',30,-165,-.65,-.21],['钟楼',-107,-187,1.02,-.25],
+ ['校门',0,14,0,-.08],['心声广场',11,-45,.51,-.16],['介子楼',teachingEntranceX,-28.25,0,.03],['林宗楼',teachingEntranceX,-77.25,0,.03],['彦博楼',teachingEntranceX,-126.25,0,.03],['行政楼',17,-18,-.77,-.21],['实验楼',17,-115,-.53,-.21],['礼堂正门',-5,-163,-.11,-.19],['综合楼①',30,-165,-.65,-.21],['钟楼',-107,-187,1.02,-.25],
  ['篮球场',-204,-102,0,.07],['田径场',-184,-304,1.14,.08],['时光路',-132,-227,0,.04],['小绵山 · 1区亭子',px+10,pz+.2,pi/2,-.176],['女生公寓1号',-125,-378.5,-pi/2,-.16],['银杏树下',-17,-43,.13,.25],['教学楼庭院',-57,-61,1.06,-.08],['女生公寓2号',-125,-378.5,-pi/2,-.16],['男生公寓1号',51,-378.5,pi/2,-.16],['男生公寓2号',51,-378.5,pi/2,-.16],
  ['知辛阁 · 旧食堂',60,-318,-pi/2,-.174],['允升堂',66,-227,-1.76,-.12],['澡堂',65,-378.5,-pi/2,-.14],['开水房',100,-378.5,-pi/2,-.14],['综合楼②',15,-68,-.58,-.19],['东校门',128,-277,-pi/2,-.135],
  ...fieldExits.slice(0,3).map(r=>[r.name,r.x,r.z0+r.t*6,r.t<0?pi:0,.09]),['南侧水池',-222,-197,1.02,.22],['主席台',fx-36,fz,pi/2,-.13],['升旗台',fx+37,fz,-pi/2,-.26],['地下车库',garageX,-14,0,.06],['电动车棚',shedX,shedZ+shedD/2+4,0,.01],['孔子像',0,statueFront+3.45,0,-.155],['球场群雕',-154,-98,-pi/2,-.21],['校训石',stoneX,stoneZ+5.4,0,.038],['光荣榜',64.15,-207,pi/2,0],['东看台',fx+38,fz+21,-pi/2,-.04],['庭院长椅',-77,-116.55,.2,.24],['西北口',-242,-430,pi,.09],['综合楼北门',38,-260,pi-.59,-.18],['操场东路',-139.3,-310,0,-.05],['彦博楼门廊',-31,-126,0,-.06]
 ]
-const spots=[...outdoor,['教室',1.36,6.85,.185,-.12],['教学走廊',5.97,5.32,.08,.04],['宿舍内景',28,3.3,0,.05],['礼堂内景',-34,8,0,-.082]]
+const spots=[...outdoor,['教室',1.36,6.85,.185,-.12],['教学走廊',5.97,5.32,.08,.04],['宿舍内景',28,3.3,0,.05],['礼堂内景',-40,23.65,-.21,-.12]]
 let roomName=''
 
 
@@ -606,7 +606,39 @@ function switchMode(i,reset=true){
  mode=i;if(!i&&document.pointerLockElement)document.exitPointerLock?.();if(i===2&&riding)pitch=.235;if(i===2&&flying)pitch=.16;actor.visible=mode===1;buttons.forEach((b,j)=>b.classList.toggle('selected',i===j))
  $('help').textContent=!i?'拖动环绕　·　滚轮缩放　·　右键或 WASD 平移　·　M 地图　·　T 昼夜':'点击画面锁定视角（ESC 退出）　·　WASD 移动　·　P 切换步速　·　Shift 奔跑　·　空格跳跃　·　V 切换车型　·　E 上下车　·　T 昼夜'
  actions();dirty=true;light()}
+let classAccess=false
+const classGate=document.createElement('dialog')
+classGate.id='classGate'
+classGate.style.cssText='background:#142c29;color:#fff7e1;padding:26px;border:1px solid #56746b;border-radius:18px;width:min(320px,80vw);box-shadow:0 15px 75px #0008'
+classGate.innerHTML='<form style="display:grid;gap:14px"><strong style="font-size:21px">647 教室</strong><label for="classPin">请输入六位密码</label><input id="classPin" type="password" inputmode="numeric" maxlength="6" autocomplete="off" style="font-size:22px;letter-spacing:8px;padding:10px;border-radius:8px;width:100%;box-sizing:border-box"><span role="alert" style="color:#ffb894"></span><div style="display:flex;justify-content:flex-end;gap:12px"><button type="button">取消</button><button type="submit" style="background:#f0c97a;color:#17312c;border-radius:8px;padding:8px 22px">进入</button></div></form>'
+document.body.append(classGate)
+const classPin=classGate.querySelector('input'),classError=classGate.querySelector('span')
+let afterPin=null
+function askClassPin(next){
+ if(classGate.open)return
+ stop()
+ if(document.pointerLockElement)document.exitPointerLock()
+ afterPin=next;classError.textContent='';classPin.value=''
+ classGate.showModal();classPin.focus()
+}
+classGate.onkeydown=e=>e.stopPropagation()
+classGate.querySelector('button').onclick=()=>classGate.close()
+classGate.oncancel=()=>{afterPin=null}
+classGate.querySelector('form').onsubmit=e=>{
+ e.preventDefault()
+ if(classPin.value!=='991286'){
+  classError.textContent='密码错误，请重新输入';classPin.select();return
+ }
+ const next=afterPin
+ classPin.value='';afterPin=null;classGate.close();next()
+}
 function go(i){
+ if(i===outdoor.length)return askClassPin(()=>enterSpot(i))
+ enterSpot(i)
+}
+function enterSpot(i){
+ classAccess=i===outdoor.length
+ if(classAccess)document.getElementById("teachingView").hidden=true
  resetMotion()
  dormReturn=null
  stop()
@@ -634,25 +666,31 @@ for(let {area,base,g,m,inst} of batches.values()){
  if(area==="棚内车辆"||base!==land||g===plane||area.startsWith('田径场')||m===ao||m===leafMat||g===roofPanel)continue
  if(g!==cube&&g!==cylinder&&g!==ball&&g!==trunk)continue
  for(let [mat] of inst){
+ if(teachingFloorMeshes.has(mat))continue
  let e=mat.elements,x=e[12],y=e[13],z=e[14],sphere=g===ball
  let half=sphere?1:.5,hh=(abs(e[1])+abs(e[5])+abs(e[9]))*half
- let level=walkY(x,z)
- if(y+hh<level+.23||y-hh>level+1.79*humanScale)continue
+ const teaching=area.startsWith(teachingPrefix)||area.startsWith(teachingExterior)
+ if(area.startsWith(teachingExterior)&&y+hh<.54)continue
+ const level=teaching?0:walkY(x,z)
+ if(!teaching&&(y+hh<level+.23||y-hh>level+1.79*humanScale))continue
+ if(teaching&&y+hh<.02)continue
  if(area==='篮球场 · 西侧台阶')continue
  if(area.endsWith('公寓门厅')&&y+hh<.5)continue
   if(area==='知辛阁 · 旧食堂'&&abs(z+318)<dining.half&&x>dining.foot&&x<92.85&&y+hh<=dining.height+.04)continue
  if(area==='小绵山 · 石径'||(area==='小绵山 · 亭子'&&y+hh<=level+.34))continue
  let w=Math.hypot(e[0],e[2]),d=Math.hypot(e[8],e[10])
- if(w<.025||d<.025)continue
+ if((w<.025||d<.025)&&m!==teachingGlass)continue
  const f=g===cube?.5:1
  if(g!==cube&&abs(e[5])<Math.hypot(e[4],e[6]))continue
- let o={x,z,w:w*f,d:d*f,c:e[0]/w,s:-e[2]/w,top:y+hh,bottom:y-hh,round:g!==cube}
+ let o={x,z,w:w*f,d:d*f,c:e[0]/w,s:-e[2]/w,top:y+hh,bottom:y-hh,round:g!==cube,teaching}
  if(half===1&&o.w>2.5)continue
  registerObstacle(o)
  }
 }
-function walkY(x,z){
+function walkY(x,z,reference=actor.position.y){
  if(inside)return classroomFloor(x,z)
+ const teachingY=teachingWalkHeight(x,z,reference)
+ if(teachingY!==null)return teachingY
  const west=westSteps.edge-x
  if(west>=0&&west<westSteps.tread*westSteps.count){
   const tier=Math.floor(west/westSteps.tread)
@@ -668,16 +706,10 @@ function walkY(x,z){
  if(abs(z+378.5)<2.7){const d=x<0?-116-x:x-42;if(d>=0&&d<2.24)return d<1.48?.36:d<1.86?.24:.12}
  if(x>=-38.32&&x<=-20.68)for(let center of [-43,-92,-141]){
   const v=z-center
-  if(x< -34.76&&v>=7.16&&v<=10.08){
-   if(x>=-36.5)return .499
-   if(v>8.9)return .096+.403*(x+38.32)/1.82
-   if(x>=-37.42)return x< -36.96?.174:.334
-   return .096
-  }
   if(x< -36.25)continue
-  if(v>=8.88&&v<=8.94&&x<=-24.25)return .499
   if(v>=6.34&&v<=8.91&&x>=-27.12)return x< -21.6?.494:x< -21.14?.334:.174
-  if(x<=-24.25&&v>=8.93-(x>=-34.76&&x<=-27.12?doorInset:0)&&v<=13.42)return v<12.51?.499:v<12.965?.344:.189
+  if(v>=8.88&&v<=8.94&&x<=-24.25)return .499
+  if(x<=-24.25&&v>=8.9-(x<=-27.12?doorInset:0)&&v<=13.42)return v<12.51?.499:v<12.965?.344:.189
  }
  if(isFieldGround(x,z)){
  for(const surface of sportsFloors){
@@ -717,13 +749,18 @@ function walkY(x,z){
  if(x>-268&&x<-140&&z>=-179&&z<-17)return .061
  return .036
 }
-function hit(x,z,camera=false,eyeY=null,skip=null){
+function hit(x,z,camera=false,eyeY=null,skip=null,floorY=null){
  if(inside)return interiorHit(x,z,camera,eyeY)
  if(!camera&&bikeHit(x,z,skip))return true
  if(x< -280||x>(abs(z+277)<6?146:abs(z+269)<16?140.5:136.4)||z< -433||z>27)return true
  const list=buckets.get(cellKey(x,z));if(!list)return false
  const rad=(camera?.19:.36)*(riding?1:humanScale)
  for(let o of list){
+
+ if(o.teaching&&!camera){
+  const foot=floorY??walkY(x,z)
+  if(o.top<=foot+.105||o.bottom>=foot+1.24*humanScale)continue
+ }
  if(camera&&eyeY!=null&&o.top!=null&&(eyeY>o.top+.16||eyeY<o.bottom-.16))continue
  let dx=x-o.x,dz=z-o.z,u=abs(dx*o.c-dz*o.s),v=abs(dx*o.s+dz*o.c)
  if(u>o.w+rad||v>o.d+rad)continue
@@ -747,8 +784,17 @@ function move(dx,dz){
  else{
  let p=actor.position,ox=p.x,oz=p.z,n=max(1,Math.ceil(Math.hypot(x,z)/.105))
  function tryAdvance(a,b){
- if(hit(a,b))return
- const y=walkY(a,b),rise=y-p.y
+ const y=walkY(a,b,p.y),rise=y-p.y
+ // Keep feet on the active flight at the open side of a stairwell.
+ if(rise<-.33&&p.y>1.5&&underTeachingRoof(p.x,p.z)&&underTeachingRoof(a,b))return
+ if(hit(a,b,false,null,null,y))return
+ if(inside&&(roomName==='教学走廊'||roomName==='教室')){
+  if(a<4.02&&!classAccess){
+   askClassPin(()=>{classAccess=true})
+   return
+  }
+  if(a>4.38&&p.x<=4.38)classAccess=false
+ }
  if(riding?abs(rise)>.28:rise>max(.325,air*humanScale+.018))return
  // Preserve absolute foot height when jumping onto a ledge or leaving it.
  if(!riding&&(air>0||rise<-.325)){
@@ -1055,10 +1101,10 @@ if(!safeMode){
    const rand=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296)
    for(let a=0;a<8;a++)for(let b=0;b<8;b++){
     const x=i*4+a*.5+.25,z=j*4+b*.5+.25
-    if(x< -284||x>154||z< -437||z>-.5||isFieldGround(x,z)||!supportsGrass(x,z)||surfaceAt(x,z)!=='grass')continue
+    if(x< -284||x>154||z< -437||z>-.5||isFieldGround(x,z)||underTeachingRoof(x,z,.22)||!supportsGrass(x,z)||surfaceAt(x,z)!=='grass')continue
     for(let k=0;k<4;k++){
      const X=x+.45*(rand()-.5),Z=z+.45*(rand()-.5)
-     if(pavedFootprint(X,Z)||onNewPath(X,Z)||hill(X,Z)>.01&&surfaceAt(X,Z)!=='grass')continue
+     if(teachingPavement(X,Z)||pavedFootprint(X,Z)||onNewPath(X,Z)||hill(X,Z)>.01&&surfaceAt(X,Z)!=='grass')continue
      blade.position.set(X,hill(X,Z)-.012,Z)
      blade.rotation.y=rand()*tau
      blade.scale.setScalar(.43+.49*rand()+.1*sin(X*1.2+Z))
@@ -1094,10 +1140,10 @@ if(!safeMode){
    const rand=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296)
    for(let k=0;k<100;k++){
     const x=i*10+k%10+.5,z=j*10+Math.floor(k/10)+.5
-    if(x< -284||x>154||z< -437||z>-.5||isFieldGround(x,z)||!supportsGrass(x,z)||surfaceAt(x,z)!=='grass')continue
+    if(x< -284||x>154||z< -437||z>-.5||isFieldGround(x,z)||underTeachingRoof(x,z,.22)||!supportsGrass(x,z)||surfaceAt(x,z)!=='grass')continue
     for(let b=0;b<4;b++){
      const X=x+.55*(rand()-.5),Z=z+.55*(rand()-.5)
-     if(pavedFootprint(X,Z)||onNewPath(X,Z)||hill(X,Z)>.01&&surfaceAt(X,Z)!=='grass')continue
+     if(teachingPavement(X,Z)||pavedFootprint(X,Z)||onNewPath(X,Z)||hill(X,Z)>.01&&surfaceAt(X,Z)!=='grass')continue
      blade.position.set(X,hill(X,Z)-.015,Z)
      blade.rotation.y=rand()*tau
      blade.scale.set(1.48,.62+.55*rand(),1.48)
@@ -1153,7 +1199,7 @@ function looseLitter(shape){
   mesh.setColorAt(i,new T.Color([0xc47a21,0xe9a821,0xf5c543,0xa95c18,0xf3d866][i%5]))
  }
  return (p,dt)=>{
-  mesh.visible=foliageEnabled.value&&!snowy&&!inside&&p.y<19
+  mesh.visible=foliageEnabled.value&&!snowy&&!inside&&p.y<19&&!underTeachingRoof(p.x,p.z)
   if(!mesh.visible)return
   if(Math.hypot(p.x-cx,p.z-cz)>3){
    cx=p.x;cz=p.z
@@ -1256,7 +1302,7 @@ const drift=(()=>{
  mesh.frustumCulled=false;mesh.visible=false;land.add(mesh)
  let px=Infinity,pz=Infinity,capacity=0
  return p=>{
-  mesh.visible=foliageEnabled.value&&!snowy&&!inside&&p.y<24
+  mesh.visible=foliageEnabled.value&&!snowy&&!inside&&p.y<24&&!(p.y<18.75&&underTeachingRoof(p.x,p.z))
   if(!mesh.visible)return
   if(Math.hypot(p.x-px,p.z-pz)>4){
    px=p.x;pz=p.z
@@ -1304,7 +1350,7 @@ for(const [slider,label] of [[leafAmount,'amountText'],[leafSpeed,'speedText']])
 let bobStrength=0
 function frame(now){
  if(failed)return
- if(document.hidden||$('dlg').open){last=now;fpsFrames=0;fpsLast=now;requestAnimationFrame(frame);return}
+ if(document.hidden||classGate.open||$('dlg').open){last=now;fpsFrames=0;fpsLast=now;requestAnimationFrame(frame);return}
  if(now-last<15.5&&now>last){requestAnimationFrame(frame);return}
  uTime.value=now*.001
  if(room.visible&&abs(actor.position.x)<9){
@@ -1344,7 +1390,7 @@ function frame(now){
  }
  if(flying)flyHeli(dt,dx,dz)
  else if(riding)drive(dt,dx,dz)
- else if(!basketball.busy&&len>.05&&move(dx*spd,dz*spd)){steps+=dt*(run?12:8*gait[2]);moving+=(gait[1]/gait[2]-moving)*(1-Math.exp(-dt*13))}
+ else if(!basketball.busy&&len>.05&&move(dx*spd,dz*spd)){steps+=dt*(run?9.7:8*gait[2]);moving+=(gait[1]/gait[2]-moving)*(1-Math.exp(-dt*13))}
  else if(moving){moving=max(0,moving-dt*7);dirty=true}
  if(mode!==2&&!riding&&!flying&&(keys.ArrowLeft||keys.ArrowRight)){yaw+=dt*((keys.ArrowLeft||0)-(keys.ArrowRight||0))*1.9;dirty=true}
  if(!mode&&(keys.ArrowUp||keys.ArrowDown)){if(mode)move(0,spd*((keys.ArrowDown||0)-(keys.ArrowUp||0)));else dist=clamp(dist*Math.exp(dt*((keys.ArrowDown||0)-(keys.ArrowUp||0))),10,1100);dirty=true}

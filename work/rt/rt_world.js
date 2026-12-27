@@ -176,6 +176,7 @@ function rtPondInView() {
 /* ------------------------------ grass tufts ------------------------------ */
 let rtGrass = null, rtGrassMax = 0;
 function rtIsGrassAllowed(x, z) {
+  if (teachingPavement(x,z)) return false;
   if (x < -282 || x > 138 || z < -434 || z > 28) return false;
   if (hit(x, z, true)) return false;
   if (onRoad(x, z, .95) || nearGardenWay(x, z, .5)) return false;

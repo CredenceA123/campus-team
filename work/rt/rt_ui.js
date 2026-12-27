@@ -131,7 +131,7 @@ function rtTick(now) {
   // particles & vegetation population
   if (rtGrass) rtGrass.count = Math.floor(rtGrassMax * qp.grass);
   if (rtLeafPts) {
-    const can = mode !== 0 && !inside && rtState.cfg.wind;
+    const can = mode !== 0 && !inside && rtState.cfg.wind && !(actor.position.y < 18.75 && underTeachingRoof(actor.position.x, actor.position.z));
     rtLeafPts.userData.wantVisible = can && qp.leaves > 0; rtLeafPts.visible = rtLeafPts.userData.wantVisible;
     rtMotePts.userData.wantVisible = can && qp.motes > 0 && atm.nightW < .8; rtMotePts.visible = rtMotePts.userData.wantVisible;
     rtFlyPts.userData.wantVisible = can && atm.nightW > .3; rtFlyPts.visible = rtFlyPts.userData.wantVisible;
