@@ -1075,6 +1075,7 @@ function tower(x,z,w,d,h,color,hollow=false){
  grid(x+s*(w/2+.06),h*.49,z,d*.55,h*.94,4,14,s*pi/2)
  }}
 // Teaching blocks share the traced plan grid. World anchors come from the original campus.
+const lobbyDoors=[]
 const teachingBlocks = [
  {name:'介子楼',z:-43},{name:'林宗楼',z:-92},{name:'彦博楼',z:-141}
 ]
@@ -1085,7 +1086,7 @@ const teachingWalkingSurfaces=[]
 
 const teachingGlass=new T.MeshPhysicalMaterial({transparent:true,opacity:.32,roughness:.12,metalness:.12,depthWrite:false,side:T.FrontSide})
 const teachingAisleX=-38
-const teachingEntranceX=-32.86
+const teachingEntranceX=-34.26
 function teachingSurface(x1,x2,z1,z2,y){
  teachingWalkingSurfaces.push({x1,x2,z1,z2,y})
 }
@@ -1778,9 +1779,31 @@ function rebuildTeachingBlock(index){
   room(691.75,-11,716,23,'south',true)
   if(level===1){
    wall(647,front,666.25,front)
-   wall(677.5,front,683.75,front)
+   // Continuous transom above two centre-opening sliding leaves.
+   const mid=X(680.625),z0=Z(front),width=X(695)-X(666.25)
+   const door={x:mid,z:z0+.21,open:0,leaves:[]}
+   lobbyDoors.push(door)
+   B(mid,3.22,z0,width,.62,.035,0x839dad,0,teachingGlass)
+   for(const y of [2.89,3.55])B(mid,y,z0,width,.08,.17,0x52616d,0,sheetEnamel)
+   const frame=mat({color:0x485865,metalness:.62,roughness:.34})
+   const glass=teachingGlass.clone();glass.color.setHex(0x8ab7cb);glass.side=T.DoubleSide
+   const rail=new T.Group();rail.position.set(mid,.5,door.z);land.add(rail)
+   for(const side of [-1,1]){
+    B(mid+side*2.265,2.025,z0,.07,3.05,.16,0x52616d,0,sheetEnamel)
+    const leaf=new T.Group();leaf.userData.side=side;leaf.position.x=side*1.11
+    rail.add(leaf);door.leaves.push(leaf)
+    const piece=(x,y,z,w,h,d,m=frame)=>{
+     const o=new T.Mesh(cube,m);o.position.set(x,y,z);o.scale.set(w,h,d);leaf.add(o)
+    }
+    piece(0,1.18,0,2.16,2.28,.025,glass)
+    for(const t of [-1,1]){
+     piece(t*1.085,1.18,0,.05,2.36,.065)
+     piece(0,1.18+t*1.155,0,2.12,.05,.065)
+     piece(-side*.94,1.13,t*.078,.032,.73,.032)
+     for(const y of [.81,1.45])piece(-side*.94,y,t*.045,.032,.032,.08)
+    }
+   }
    for(const u of [671.875,689.375]){
-    glassPair(X(u),front,1.8,.5,1,3.57)
     box(u,3.42,front-2,2.3,.09,2.3,0xf7ebc9,lit)
    }
    wall(696,74,696,front+.5625,{faces:[-1]})

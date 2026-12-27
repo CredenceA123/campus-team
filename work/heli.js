@@ -621,7 +621,7 @@ function spawnExplosion(cx0,cy0,cz0){
  for(const tr of ex.trailPool){tr.active=false;tr.sp.visible=false;tr.tm.opacity=0}
 
  if(!activeExplosions.includes(ex))activeExplosions.push(ex)
- shakeTime=.68;shakeAmp=.82
+ shakeTime=.26;shakeAmp=.068
  playExplosionSound()
 }
 function emitTrail(ex,x,y,z,hot,scale){

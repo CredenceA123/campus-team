@@ -44,7 +44,8 @@ const campusFX=(()=>{
   if(!shown)return
   const lower=(1-equip)**2,kick=Math.exp(-max(0,clock-last)*14)
   launcher.position.set(.235,.435-.25*lower,-.22+.09*kick)
-  launcher.rotation.x=-pitch-.76*lower+.09*kick
+  launcher.quaternion.copy(studentChest.getWorldQuaternion(new T.Quaternion()).invert()).multiply(cam.quaternion)
+  launcher.rotateX(-.76*lower+.09*kick)
   for(const {arm,fore,t} of legs){
    arm.rotation.set(.89-.48*lower-t*.26,0,-.29*t)
    fore.rotation.set(1.04+t*.3,0,0)
@@ -176,23 +177,40 @@ const campusFX=(()=>{
   }
  }
  const ray=new T.Raycaster()
+ let nextTrace=0,aimRange=30
+ function trace(shoot){
+  const gun=view.visible?view:launcher.visible?launcher:null
+  aim.hidden=!gun||rtState.hudless
+  if(!gun)return
+  cam.updateMatrixWorld()
+  const muzzle=gun.localToWorld(V(0,0,-.665))
+  const dir=gun.getWorldDirection(V()).negate()
+  ray.set(muzzle,dir)
+  if(shoot||clock>=nextTrace){
+   nextTrace=clock+.09
+   const hits=ray.intersectObjects((inside?roomTargets:targets).filter(o=>o.visible),false)
+   ray.intersectObjects(fragments.filter(f=>f.large).map(f=>f.o),false,hits)
+   aimRange=120
+   for(const hit of hits){
+    const p=hit.point.clone().divideScalar(siteScale)
+    if(p.y<.08||(hit.object.parent!==group&&breach(p.x,p.y,p.z)))continue
+    aimRange=hit.distance/siteScale
+    if(shoot){
+     const start=muzzle.clone().divideScalar(siteScale)
+     shots.push({start,p,n:dir.clone().negate(),loose:hit.object.parent===group,glass:hit.object.material===pane,t:0,life:clamp(aimRange/66,.13,1.15),o:sprite(start,0xffb433)})
+    }
+    break
+   }
+  }
+  const point=muzzle.clone().addScaledVector(dir,aimRange*siteScale).project(cam)
+  aim.style.left=(50+50*point.x)+'%'
+  aim.style.top=(50-50*point.y)+'%'
+ }
  function fire(){
   if(!enabled||!mode||!ready()||vault||flying||riding||basketball.busy||clock-last<.49||used>=limit)return
+  if(!view.visible&&!launcher.visible)return
   last=clock
-  cam.updateMatrixWorld()
-  ray.setFromCamera({x:0,y:0},cam)
-  const start=cam.localToWorld(V(.24,-.22,-1.1).multiplyScalar(siteScale)).divideScalar(siteScale)
-  if(view.visible)start.copy(view.localToWorld(V(0,0,-.665))).divideScalar(siteScale)
-  else if(launcher.visible)start.copy(launcher.localToWorld(V(0,0,-.665))).divideScalar(siteScale)
-  const hits=ray.intersectObjects((inside?roomTargets:targets).filter(o=>o.visible),false)
-  ray.intersectObjects(fragments.filter(f=>f.large).map(f=>f.o),false,hits)
-  for(const hit of hits){
-   const p=hit.point.clone().divideScalar(siteScale)
-   if(p.y<.08||(hit.object.parent!==group&&breach(p.x,p.y,p.z)))continue
-   const n=ray.ray.direction.clone().negate()
-   shots.push({start,p,n,loose:hit.object.parent===group,glass:hit.object.material===pane,t:0,life:clamp(start.distanceTo(p)/66,.13,1.15),o:sprite(start,0xffb433)})
-   return
-  }
+  trace(true)
  }
  function breach(x,y,z){
   if(!enabled||inside!==indoor)return false
@@ -215,11 +233,12 @@ const campusFX=(()=>{
   label.hidden=aim.hidden=!ready()||rtState.hudless
   if(!ready()){hold=false;return}
   clock+=dt
+  trace(false)
   if(hold)fire()
   light.intensity*=Math.exp(-dt*7)
   for(let j=shots.length-1;j>=0;j--){
    const f=shots[j],u=min(1,(f.t+=dt)/f.life)
-   f.o.position.lerpVectors(f.start,f.p,u);f.o.position.y+=sin(pi*u)*f.life*2
+   f.o.position.lerpVectors(f.start,f.p,u)
    f.o.scale.setScalar(.46)
    puff(f.o.position,V(0,.5,0),0xff7615,.18,.16,true)
    if(u===1){

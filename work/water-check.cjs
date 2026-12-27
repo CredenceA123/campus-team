@@ -19,13 +19,22 @@ const {chromium}=require('playwright'),{startTestGate}=require('./gate-test-help
     }
     yaw=0
     actor.position.set(teachingEntranceX,walkY(teachingEntranceX,b.z+14.75,0),b.z+14.75)
-    move(0,-7)
-    if(actor.position.z>b.z+9.6)throw Error('entry '+b.name+' '+actor.position.z)
+    const door=lobbyDoors.find(d=>Math.abs(d.z-b.z)<10)
+    if(!door||!hit(door.x,door.z))throw Error('closed door '+b.name)
+    move(0,-5.5)
+    for(let n=0;n<50;n++)updateLobbyDoors(1/60)
+    if(door.open!==1||hit(door.x,door.z))throw Error('door jam '+[b.name,door.open,actor.position.z,door.z])
+    move(0,-4)
+    if(actor.position.z>door.z-.4)throw Error('entry '+[b.name,actor.position.z,door.z])
    }
    actor.position.set(-85,.06,-14);jump()
    if(vy!==4.55)throw Error('normal jump')
    air=vy=0
-   $('studentGirl').click()
+   $('quickAvatar').click()
+   const zoom=followZoom
+   screen3.dispatchEvent(new WheelEvent('wheel',{deltaY:100}))
+   if(mode!==1||followZoom<=zoom)throw Error('zoom')
+   followZoom=zoom
    if(!ponytail.visible)throw Error('ponytail')
    for(let a=0;a<tau;a+=.2){
     if(!heliBlockedAt(26*sin(a),tz+26*cos(a),10)||heliFloorY(0,tz,18)<15.45)throw Error('heli hall')
@@ -74,6 +83,16 @@ const {chromium}=require('playwright'),{startTestGate}=require('./gate-test-help
   await page.keyboard.press('F6')
   await page.waitForFunction(()=>campusFX.active,null,{timeout:8000})
   await page.waitForFunction(()=>scene.children.some(o=>o.name==='校园沙盒 · 火箭筒'&&o.visible))
+  await page.evaluate(()=>{
+   const button=$('quickAvatar'),rect=button.getBoundingClientRect()
+   if(!button.contains(document.elementFromPoint(rect.x+rect.width/2,rect.y+rect.height/2)))throw Error('avatar covered '+JSON.stringify(rect))
+   const gun=scene.children.find(o=>o.name==='校园沙盒 · 火箭筒'&&o.visible)
+   const point=z=>gun.localToWorld(V(0,0,z)).project(cam)
+   const a=point(-.665),b=point(-5)
+   const mark=[...document.querySelectorAll('div')].find(o=>o.style.width==='10px'&&o.style.zIndex==='44')
+   const x=parseFloat(mark.style.left)/50-1,y=1-parseFloat(mark.style.top)/50
+   if(Math.abs((x-a.x)*(b.y-a.y)-(y-a.y)*(b.x-a.x))>.0001)throw Error('sight alignment')
+  })
   const shoot=()=>page.evaluate(()=>{window.campusLockedPress({target:screen3,button:0});window.dispatchEvent(new Event('pointerup'))})
   await shoot()
   await page.waitForFunction(()=>campusFX.damage>0,null,{timeout:30000})

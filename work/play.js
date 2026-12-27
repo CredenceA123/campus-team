@@ -301,12 +301,14 @@ function sqStudent(a){return a*a}
  }
  function chooseStudent(girl){
   ponytail.visible=girl
+  $('quickAvatar').textContent=girl?'切换男生':'切换女生'
   studentChest.scale.x=girl?.92:1
   h.scale.x=girl?1.04:1
   $('studentBoy').classList.toggle('on',!girl)
   $('studentGirl').classList.toggle('on',girl)
   dirty=true
  }
+ $('quickAvatar').onclick=e=>{chooseStudent(!ponytail.visible);e.currentTarget.blur()}
  $('studentBoy').onclick=()=>chooseStudent(false)
  $('studentGirl').onclick=()=>chooseStudent(true)
  chooseStudent(false)
@@ -862,6 +864,9 @@ function hit(x,z,camera=false,eyeY=null,skip=null,floorY=null){
  if(!camera&&bikeHit(x,z,skip))return true
  if(x< -280||x>(abs(z+277)<6?146:abs(z+269)<16?140.5:136.4)||z< -433||z>27)return true
  if(window.campusDamageAt?.(x,eyeY??walkY(x,z)+1,z))return false
+ for(const door of lobbyDoors){
+  if(abs(z-door.z)<.29&&abs(x-door.x)<2.32&&abs(x-door.x)+.2>2.25*door.open&&(eyeY??floorY??actor.position.y)<2.9)return true
+ }
  const list=buckets.get(cellKey(x,z));if(!list)return false
  const rad=(camera?.19:.36)*(riding?1:humanScale)
  for(let o of list){
@@ -970,7 +975,15 @@ screen3.onpointermove=e=>{
  dirty=true}
 screen3.oncontextmenu=e=>e.preventDefault()
 screen3.onlostpointercapture=e=>pointers.delete(e.pointerId)
-screen3.onwheel=e=>{if(!mode)dist=clamp(dist*Math.exp(e.deltaY*.0012),10,1100);else if(!inside&&e.deltaY!==0)switchMode(e.deltaY>0?1:2);dirty=true}
+let followZoom=1
+screen3.onwheel=e=>{
+ e.preventDefault()
+ const factor=Math.exp(clamp(e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?600:1)*.0012,-.4,.4))
+ if(!mode)dist=clamp(dist*factor,10,1100)
+ else if(mode===1)followZoom=clamp(followZoom*factor,inside?.84:.6,2.6)
+ else if(e.deltaY>0)switchMode(1,false)
+ dirty=true
+}
 let joy=$('joy')
 joy.onpointerdown=e=>{if(capture(joy,e))joy.onpointermove(e)}
 joy.onpointermove=e=>{if(!joy.hasPointerCapture(e.pointerId))return;let r=joy.getBoundingClientRect(),x=e.clientX-r.x-56,y=e.clientY-r.y-56,d=max(41,Math.hypot(x,y));joyX=x/d;joyY=y/d;$('stick').style.transform='translate('+41*joyX+'px,'+41*joyY+'px)'}
@@ -1452,6 +1465,16 @@ for(const [slider,label] of [[leafAmount,'amountText'],[leafSpeed,'speedText']])
  slider.oninput()
 }
 let bobStrength=0
+ function updateLobbyDoors(dt){
+ if(!inside)for(const door of lobbyDoors){
+  const p=actor.position
+  const target=mode&&!flying&&abs(p.x-door.x)<3.2&&abs(p.z-door.z)<3.8?1:0
+  if(door.open===target)continue
+  door.open+=clamp(target-door.open,-dt*1.65,dt*1.65)
+  for(const leaf of door.leaves)leaf.position.x=leaf.userData.side*(1.11+2.25*door.open)
+  dirty=true
+ }
+ }
 function frame(now){
  if(failed)return
  if(document.hidden||$('dlg').open){last=now;fpsFrames=0;fpsLast=now;requestAnimationFrame(frame);return}
@@ -1482,6 +1505,7 @@ function frame(now){
  const gait=paces[walking&&!run?pace:0]
  let spd=gait[1]*(mode?humanScale*(inside?(run?3.65:2.5):run?8:3.5):max(14,dist*.48)*(run?2:1))*dt/max(1,len)
  if(window.heliTick)heliTick(dt)
+ updateLobbyDoors(dt)
  if(window.campusDamageAt&&campusFX.active)dirty=true
  if(!flying&&(vy||air)){
   air+=vy*dt-6.5*dt*dt;vy=max(-38,vy-13*dt)
@@ -1531,7 +1555,7 @@ function frame(now){
  if(mode===1&&!inside&&!flying&&Math.hypot(p.x-cx,p.z-cz)<13&&pitch<-.45){
    // Keep steep views of the dial clear of the student and the low hedge.
    p.y+=.27;actor.visible=false
- }else if(mode===1){let lim=flying?8.6:riding?5.05:humanScale*(inside?2.35:5.45);for(let r=.2;r<lim;r+=.19){let v=p.clone().addScaledVector(back,r);if(flying&&v.y<hallFlightFloor(v.x,v.z))break;if(!flying&&!vault&&(hit(v.x,v.z,true,v.y)||(!inside&&abs(v.x-cx)<2.98&&abs(v.z-cz)<2.98)))break;d=r}
+ }else if(mode===1){let lim=(flying?8.6:riding?5.05:humanScale*(inside?2.35:5.45))*max(inside?.84:.6,followZoom);for(let r=.2;r<lim;r+=.19){let v=p.clone().addScaledVector(back,r);if(flying&&v.y<hallFlightFloor(v.x,v.z))break;if(!flying&&!vault&&(hit(v.x,v.z,true,v.y)||(!inside&&abs(v.x-cx)<2.98&&abs(v.z-cz)<2.98)))break;d=r}
  actor.visible=flying||d>humanScale*(inside?1.65:2.85);if(!actor.visible)d=0}
  cam.position.copy(p).addScaledVector(back,d);cam.position.y=clamp(cam.position.y,inside?.56:walkY(cam.position.x,cam.position.z)+.63,inside?(p.x<-10?8:3.36):flying?240:200)
  if(mode===2&&walking&&!basketball.busy&&!air&&!vy){
