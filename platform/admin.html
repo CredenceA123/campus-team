@@ -136,6 +136,22 @@ td.msgcell{max-width:380px;word-break:break-word;color:#1e3a5f}
         <div id="announcementMsg" class="msg"></div>
       </div>
       <div class="bar">
+        <h2>绿色ui旧版 · 准入名单</h2>
+        <label class="switch" style="margin-right:8px"><input id="oldAllowToggle" type="checkbox" checked><i></i><em id="oldAllowText">允许所有人进入</em></label>
+        <button id="oldAllowAllBtn" class="ghost">全部个人允许</button>
+        <button id="oldDenyAllBtn" class="ghost danger">全部个人拒绝</button>
+        <button id="oldClearBtn" class="ghost danger">清空登记</button>
+      </div>
+      <p class="small" style="margin-top:0">只影响绿色ui旧版的入校登记门，不影响新版白色ui。绿色版约 5 秒内响应。</p>
+      <div class="tablewrap">
+        <table>
+          <thead><tr><th>姓名</th><th>班级</th><th>首次登记</th><th>最近在线</th><th>个人许可</th><th>当前结果</th></tr></thead>
+          <tbody id="oldRows"></tbody>
+        </table>
+        <div id="oldEmpty" class="empty hidden">还没有旧版入校登记记录。</div>
+      </div>
+      <div id="oldMsg" class="msg"></div>
+      <div class="bar">
         <h2>全部打卡记录</h2>
         <button id="refreshBtn" class="ghost">刷新</button>
         <button id="clearBtn" class="ghost danger">清空打卡</button>
@@ -176,6 +192,20 @@ td.msgcell{max-width:380px;word-break:break-word;color:#1e3a5f}
     $('aerialToggle').checked=aerial;$('aerialText').textContent=aerial?'允许航拍视角':'禁用航拍视角';
     $('aerialCard').classList.toggle('on',aerial);$('aerialCard').classList.toggle('off',!aerial);
     $('aerialTitle').textContent=aerial?'航拍视角已开启':'航拍视角已禁用';
+    const entries=Array.isArray(s.entries)?s.entries:[];
+    const oldAllowAll=!(s.settings&&s.settings.allowAll===false);
+    $('oldAllowToggle').checked=oldAllowAll;$('oldAllowText').textContent=oldAllowAll?'允许所有人进入':'暂停所有人进入';
+    const otb=$('oldRows');otb.textContent='';$('oldEmpty').classList.toggle('hidden',entries.length>0);
+    for(const e of entries){
+      const tr=document.createElement('tr');
+      const td=cls=>{const x=document.createElement('td');if(cls)x.className=cls;tr.appendChild(x);return x;};
+      td('name').textContent=e.name;
+      td().textContent=e.className||'—';
+      td().textContent=fmt(e.createdAt);td().textContent=fmt(e.lastSeenAt);
+      const per=td();const b=document.createElement('button');b.className='mini '+(e.allowed?'yes':'del');b.textContent=e.allowed?'个人允许':'个人拒绝';b.title='点击切换个人准入';b.onclick=()=>toggleOldEntry(e.id,!e.allowed);per.appendChild(b);
+      td(e.allowedNow?'pub':'pend').textContent=e.allowedNow?'可进入':(!oldAllowAll?'全员暂停':'个人拒绝');
+      otb.appendChild(tr);
+    }
     const list=Array.isArray(s.checkins)?s.checkins:[];
     const tb=$('rows');tb.textContent='';$('empty').classList.toggle('hidden',list.length>0);
     for(const c of list){
@@ -217,6 +247,11 @@ td.msgcell{max-width:380px;word-break:break-word;color:#1e3a5f}
   }
   async function toggleApprove(id,approved){try{render(await api('/api/admin/checkin/approve',{method:'POST',body:{id,approved}}));err('dashMsg',approved?'已公开该留言':'已隐藏该留言',true);}catch(ex){err('dashMsg',ex.message);}}
   async function deleteCheckin(id){if(!confirm('确定删除这条打卡记录吗？'))return;try{render(await api('/api/admin/checkin/delete',{method:'POST',body:{id}}));err('dashMsg','已删除打卡记录',true);}catch(ex){err('dashMsg',ex.message);}}
+  async function toggleOldEntry(id,allowed){try{render(await api('/api/admin/entry',{method:'POST',body:{id,allowed}}));err('oldMsg',allowed?'已允许该登记':'已拒绝该登记',true);}catch(ex){err('oldMsg',ex.message);}}
+  $('oldAllowToggle').onchange=async e=>{try{render(await api('/api/admin/global',{method:'POST',body:{allowAll:e.target.checked}}));err('oldMsg',e.target.checked?'已允许所有人进入绿色ui旧版':'已暂停全部人进入绿色ui旧版',true);}catch(ex){err('oldMsg',ex.message);loadState();}};
+  $('oldAllowAllBtn').onclick=async()=>{try{render(await api('/api/admin/bulk',{method:'POST',body:{allowed:true}}));err('oldMsg','已把所有人的个人许可设为允许',true);}catch(ex){err('oldMsg',ex.message);}};
+  $('oldDenyAllBtn').onclick=async()=>{if(!confirm('把绿色ui旧版每个人的个人许可都设为拒绝？'))return;try{render(await api('/api/admin/bulk',{method:'POST',body:{allowed:false}}));err('oldMsg','已把所有人的个人许可设为拒绝',true);}catch(ex){err('oldMsg',ex.message);}};
+  $('oldClearBtn').onclick=async()=>{if(!confirm('清空全部绿色ui旧版入校登记记录？所有学生需要重新登记。'))return;try{render(await api('/api/admin/clear',{method:'POST'}));err('oldMsg','已清空旧版登记记录',true);}catch(ex){err('oldMsg',ex.message);}};
   $('setupForm').addEventListener('submit',async e=>{
     e.preventDefault();const name=$('setupName').value.trim(),pass=$('setupPass').value,p2=$('setupPass2').value;
     if(pass.length<6){err('setupMsg','密码至少 6 位');return;}

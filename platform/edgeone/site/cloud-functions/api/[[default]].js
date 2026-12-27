@@ -64,11 +64,13 @@ async function bodyJson(req) {
 async function getSettings() {
   const s = await getJson('settings.json');
   const announcement = s && s.announcement && typeof s.announcement === 'object' ? s.announcement : { text: '', updatedAt: null, updatedBy: null };
-  return { allowAll: true, aerialEnabled: !s || s.aerialEnabled !== false, announcement };
+  return { allowAll: !s || s.allowAll !== false, aerialEnabled: !s || s.aerialEnabled !== false, announcement };
 }
 async function saveSettings(s) { await setJson('settings.json', s); }
 function accessFor(settings, e) {
-  return { allowed: true, allowAll: true, reason: null, aerialEnabled: settings.aerialEnabled !== false };
+  const allowAll = settings.allowAll !== false;
+  const allowed = allowAll && e.allowed !== false;
+  return { allowed, allowAll, reason: allowed ? null : (!allowAll ? 'global' : 'personal'), aerialEnabled: settings.aerialEnabled !== false };
 }
 async function getAdmin() { return await getJson('admin.json'); }
 async function allEntries() {
@@ -99,7 +101,8 @@ function cleanCheckinMessage(v, max = 120) {
   return v.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, '').trim().slice(0, max);
 }
 function publicEntry(e, settings) {
-  return { id: e.id, name: e.name, className: e.className, allowed: e.allowed !== false, allowedNow: true, createdAt: e.createdAt, lastSeenAt: e.lastSeenAt, lastIp: e.lastIp || '' };
+  const allowed = e.allowed !== false;
+  return { id: e.id, name: e.name, className: e.className, allowed, allowedNow: settings.allowAll !== false && allowed, createdAt: e.createdAt, lastSeenAt: e.lastSeenAt, lastIp: e.lastIp || '' };
 }
 async function publicState() {
   const settings = await getSettings();
@@ -113,7 +116,7 @@ async function publicState() {
     settings,
     announcement: settings.announcement,
     entries,
-    counts: { total: entries.length, allowedNow: entries.length },
+    counts: { total: entries.length, allowedNow: entries.filter(e => e.allowedNow).length },
     checkins: checkins.map(c => ({
       id: c.id, name: c.name, className: c.className || '', message: c.message || '',
       messageApproved: c.messageApproved === true, createdAt: c.createdAt, ip: c.ip || ''
@@ -144,7 +147,7 @@ async function handle(req) {
   }
   if (m === 'GET' && p === '/api/admin/status') {
     const settings = await getSettings(), a = await getAdmin(), checkins = await allCheckins();
-    return json({ initialized: !!a, adminName: a ? a.name : null, allowAll: true, aerialEnabled: settings.aerialEnabled !== false, checkinCount: checkins.length });
+    return json({ initialized: !!a, adminName: a ? a.name : null, allowAll: settings.allowAll !== false, aerialEnabled: settings.aerialEnabled !== false, checkinCount: checkins.length });
   }
   if (m === 'GET' && p === '/api/announcement') {
     const settings = await getSettings();

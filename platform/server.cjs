@@ -34,7 +34,7 @@ function loadState() {
     s.entries = Array.isArray(s.entries) ? s.entries : [];
     s.checkins = Array.isArray(s.checkins) ? s.checkins : [];
     s.settings = s.settings && typeof s.settings === 'object' ? s.settings : { allowAll: true, aerialEnabled: true };
-    s.settings.allowAll = true;
+    if (typeof s.settings.allowAll !== 'boolean') s.settings.allowAll = true;
     if (typeof s.settings.aerialEnabled !== 'boolean') s.settings.aerialEnabled = true;
     if (!s.announcement || typeof s.announcement !== 'object') s.announcement = { text: '', updatedAt: null, updatedBy: null };
     if (typeof s.announcement.text !== 'string') s.announcement.text = '';
@@ -122,10 +122,13 @@ function publicCheckin(c) {
   };
 }
 function accessFor(e) {
-  return { allowed: true, allowAll: true, reason: null, aerialEnabled: state.settings.aerialEnabled !== false };
+  const allowAll = state.settings.allowAll !== false;
+  const allowed = allowAll && e.allowed !== false;
+  return { allowed, allowAll, reason: allowed ? null : (!allowAll ? 'global' : 'personal'), aerialEnabled: state.settings.aerialEnabled !== false };
 }
 function publicEntry(e) {
-  return { id: e.id, name: e.name, className: e.className, allowed: e.allowed !== false, allowedNow: true, createdAt: e.createdAt, lastSeenAt: e.lastSeenAt, lastIp: e.lastIp || '' };
+  const allowed = e.allowed !== false;
+  return { id: e.id, name: e.name, className: e.className, allowed, allowedNow: state.settings.allowAll !== false && allowed, createdAt: e.createdAt, lastSeenAt: e.lastSeenAt, lastIp: e.lastIp || '' };
 }
 function publicState() {
   const entries = state.entries.map(publicEntry).sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
@@ -134,10 +137,10 @@ function publicState() {
   const approvedMessages = checkins.filter(c => c.message && c.messageApproved === true).length;
   return {
     admin: state.admin ? { name: state.admin.name } : null,
-    settings: { allowAll: true, aerialEnabled: state.settings.aerialEnabled !== false },
+    settings: { allowAll: state.settings.allowAll !== false, aerialEnabled: state.settings.aerialEnabled !== false },
     announcement: { text: state.announcement.text || '', updatedAt: state.announcement.updatedAt || null, updatedBy: state.announcement.updatedBy || null },
     entries,
-    counts: { total: entries.length, allowedNow: entries.length },
+    counts: { total: entries.length, allowedNow: entries.filter(e => e.allowedNow).length },
     checkins: checkins.map(c => ({
       id: c.id, name: c.name, className: c.className || '', message: c.message || '',
       messageApproved: c.messageApproved === true, createdAt: c.createdAt, ip: c.ip || ''
@@ -199,7 +202,7 @@ async function route(req, res) {
   if (m === 'GET' && p === '/__rt_log') { res.writeHead(204, { 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'Content-Type, Authorization' }); return res.end(); }
 
   if (p === '/api/health' && m === 'GET') return json(res, 200, { ok: true, service: 'campus-gate', time: new Date().toISOString(), checkinCount: state.checkins.length, initialized: !!state.admin });
-  if (p === '/api/admin/status' && m === 'GET') return json(res, 200, { initialized: !!state.admin, adminName: state.admin ? state.admin.name : null, allowAll: true, aerialEnabled: state.settings.aerialEnabled !== false, checkinCount: state.checkins.length });
+  if (p === '/api/admin/status' && m === 'GET') return json(res, 200, { initialized: !!state.admin, adminName: state.admin ? state.admin.name : null, allowAll: state.settings.allowAll !== false, aerialEnabled: state.settings.aerialEnabled !== false, checkinCount: state.checkins.length });
 
   if (p === '/api/announcement' && m === 'GET') return json(res, 200, { text: state.announcement.text || '', updatedAt: state.announcement.updatedAt || null });
 
