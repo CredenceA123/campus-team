@@ -2394,48 +2394,24 @@ for(let s of [-1,1]){
  }
  if(s<0){
   const tile=0xc3c4c0,frame=0x71838b
-  // Thin sign wall at porch level. The return above is supported by the canopy.
-  B(-25.65,1.9,z+11.65,2.86,3.8,.2,0xb2b7ba)
-  B(-25.65,(h+4.12)/2,z+10.33,2.86,h-4.12,2.84,0xb2b7ba)
-  B(-25.65,2.04,z+11.79,1.86,1.38,.065,0x802129)
-  B(-25.65,1.94,z+11.83,1.74,1.08,.025,0xeee7d8)
-  for(let i=0;i<8;i++)for(let j=0;j<3;j++){
-   B(-26.39+i*.21,1.65+j*.32,z+11.85,.145,.19,.018,0xbda69d)
-   B(-26.39+i*.21,1.63+j*.32,z+11.865,.098,.12,.018,0x804443)
-  }
-  B(-24.24,h/2,z+11.76,.09,h,.09,0x8d999f)
-  for(let i=1;i<6;i++)B(-25.65,i*3.2,z+11.76,2.84,.027,.025,0x889499)
-  // Four stacked curtain wall bays and inset opening lights.
-  if(j!==0)B(-30.91,(h+4)/2,z+10.1,7.66,h-4,2.55,frame)
-  for(let i=0;i<4;i++){
-   if(j===0){curtainBay(i,z);continue}
-   const y=4.18+3.54*i
-   grid(-30.91,y+1.77,z+11.46,7.66,3.54,4,4,0,0x326287)
-   B(-30.91,y,z+11.57,7.8,.17,.4,0xc7cac8)
-   grid(-28.04,y+1.33,z+11.59,.95,.84,1,1,0,0x1b3a53)
-  }
-  if(j===0)B(-30.91,h-.54,z+10.12,7.66,1.08,2.4,tile)
-  B(-30.91,h-.54,z+11.49,7.66,1.08,.32,0xb2b7ba)
-  B(-34.89,(h+4)/2,z+10.1,.3,h-4,2.95,tile)
-  B(-35.55,(h+3.8)/2,z+10.25,1.02,h-3.8,2.7,0xe4ded1)
-  B(-35.55,1.9,z+10.95,1.02,3.8,1.3,0xe4ded1)
-  grid(-35.55,h*.5,z+11.67,.68,h-.16,1,12,0,0x314f61)
-  for(let v of [-8.3,-2.6,7.35,11.03])B(-35.55,h+1.92,z+v,1.02,3.84,1.06,0xe4ded1)
-  B(-35.55,h+4.14,z+1.37,1.02,.6,20.42,0xe4ded1)
-  // Full-height projecting stair glazing, clear of the lateral entrance.
-  const top=h+2.75
-  B(-23.59,top/2,z+3.56,3.74,top,5.24,tile)
-  block(-23.59,z+3.56,3.74,5.24)
-  grid(-23.59,top/2,z+6.25,3.78,top,3,18,0,0x214867)
-  grid(-21.65,top/2,z+3.56,5.32,top,4,18,pi/2,0x306184)
-  grid(-22.61,top/2,z+.87,1.83,top,2,18,pi,0x294e68)
-  B(-23.59,top+.14,z+3.56,4.08,.28,5.68,0xc5cacf)
-  for(let i=0;i<5;i++)grid(-23.42,2.34+i*3.75,z-1.2,1.08,1.69,1,2,pi/2,0x25445e)
+  B(-25.56,h/2,z+10.34,3.01,h,2.85,tile)
+  grid(-30.89,(h+4)/2,z+11.47,7.66,h-4.12,5,12,0,0x47728d)
+  for(let k=1;k<5;k++)B(-30.92,k*3.8+.17,z+11.62,7.74,.2,.48,0x919796)
+  for(let x of [-35.17,-26.93])B(x,(h+4)/2,z+10.1,.36,h-4,2.67,tile)
+  B(-30.91,h-.1,z+10.1,8,.3,2.93,con)
+  B(-35.4,(h+5.38)/2,z+10.04,1.07,h-2.22,3.15,0xe4ded1)
+
+  if(j>0)B(-36.4,3.86,z+10.94,2.8,.18,1.35,0xe4ded1)
+  grid(-35.41,(h+4)/2,z+11.67,.68,h-4.12,1,7,0,0x314f61)
+
+  // The east stair glazing is built in the actual stair wall below.
+  // Fill only the recess between the stair glazing and the side entrance.
+  B(-25.06,1.875,z+5.59,4.10,3.75,1.50,tile)
   B(-24.36,.245,z+7.62,5.52,.49,2.56,0x706c66)
   B(-24.36,3.74,z+7.62,5.52,.12,2.56,frame)
   for(let i=0;i<2;i++)B(-21.37+i*.46,.165-i*.08,z+7.62,.46,.33-i*.16,2.56,0x777774)
   Y(-24,3.66,z+7.62,.15,.055,0xffedb9,cylinder,lit)
-
+  B(-25.56,h*.5+1.25,z+11.8,.07,h-2.6,.05,0x9b9d9e)
   sign(name,-25.61,h-5.05,z+11.863,1.35,8.87,'#ffda78',0,true)
   B(-30.07,3.95,z+10.68,12.4,.34,3.95,0xd8d4ca)
   B(-30.07,3.76,z+10.68,12.33,.065,3.87,frame)
@@ -2595,7 +2571,6 @@ for(let z of [-67.5,-116.5]){
   }
  }
 }
-
 for(let blockIndex=0;blockIndex<teachingBlocks.length;blockIndex++)rebuildTeachingBlock(blockIndex)
 function campusCorridor(x,z,length,westWallZ=null){
  const glazedAbove=westWallZ!==null
