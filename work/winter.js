@@ -408,6 +408,7 @@ const pavedFootprint=(()=>{
  return (x,z)=>mask[Math.floor((z+452)*scale)*size+Math.floor((x+320)*scale)]!==1
 })()
 function supportsGrass(x,z){
+ if(teachingPavement(x,z))return false
  if(isFieldGround(x,z))return false
  if(onCourtDeck(x,z,1.15))return false
  if(abs(x-pondX)<7.4&&abs(z-pondZ)<7.4)return false

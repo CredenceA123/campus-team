@@ -2,7 +2,7 @@ const $=s=>document.getElementById(s),ico=(path)=>'<svg viewBox="0 0 24 24"><pat
 const paths=['M3 9l9-5 9 5-9 5-9-5M3 13l9 5 9-5M3 17l9 5 9-5','M12 7a2.5 2.5 0 1 0-.01 0M6 13l3-4 4-.2 3 4 3 1M13 9l-2 6-4 6M11 15l4 1 2 5','M2 12Q12 -3 22 12Q12 27 2 12ZM15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0','M2 5l7-2 6 3 7-2v15l-7 2-6-3-7 2ZM9 3v15M15 6v15','M3 11l9-8 9 8M5 9v12h5v-7h4v7h5V9','M16 12a4 4 0 1 1-8 0 4 4 0 1 1 8 0M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5','M20 15A9 9 0 0 1 9 3a9 9 0 1 0 11 12Z']
 $('mapOpen').innerHTML=ico(paths[3])+'地图';$('home').innerHTML=ico(paths[4]);$('time').innerHTML=ico(paths[5])+'<span>晴日</span>'
 const outdoor=[
- ['校门',0,14,0,-.08],['心声广场',11,-45,.51,-.16],['介子楼',-18,-18,.63,-.35],['林宗楼',-30,-66,-.05,-.35],['彦博楼',-30,-116,-.05,-.35],['行政楼',17,-18,-.77,-.21],['实验楼',17,-115,-.53,-.21],['礼堂正门',-5,-163,-.11,-.19],['综合楼①',30,-165,-.65,-.21],['钟楼',-107,-187,1.02,-.25],
+ ['校门',0,14,0,-.08],['心声广场',11,-45,.51,-.16],['介子楼',teachingEntranceX,-28.25,0,.03],['林宗楼',teachingEntranceX,-77.25,0,.03],['彦博楼',teachingEntranceX,-126.25,0,.03],['行政楼',17,-18,-.77,-.21],['实验楼',17,-115,-.53,-.21],['礼堂正门',-5,-163,-.11,-.19],['综合楼①',30,-165,-.65,-.21],['钟楼',-107,-187,1.02,-.25],
  ['篮球场',-204,-102,0,.07],['田径场',-184,-304,1.14,.08],['时光路',-132,-227,0,.04],['小绵山 · 1区亭子',px+10,pz+.2,pi/2,-.176],['女生公寓1号',-125,-378.5,-pi/2,-.16],['银杏树下',-17,-43,.13,.25],['教学楼庭院',-57,-61,1.06,-.08],['女生公寓2号',-125,-378.5,-pi/2,-.16],['男生公寓1号',51,-378.5,pi/2,-.16],['男生公寓2号',51,-378.5,pi/2,-.16],
  ['知辛阁 · 旧食堂',60,-318,-pi/2,-.174],['允升堂',66,-227,-1.76,-.12],['澡堂',65,-378.5,-pi/2,-.14],['开水房',100,-378.5,-pi/2,-.14],['综合楼②',15,-68,-.58,-.19],['东校门',128,-277,-pi/2,-.135],
  ...fieldExits.slice(0,3).map(r=>[r.name,r.x,r.z0+r.t*6,r.t<0?pi:0,.09]),['南侧水池',-222,-197,1.02,.22],['主席台',fx-36,fz,pi/2,-.13],['升旗台',fx+37,fz,-pi/2,-.26],['地下车库',garageX,-14,0,.06],['电动车棚',shedX,shedZ+shedD/2+4,0,.01],['孔子像',0,statueFront+3.45,0,-.155],['球场群雕',-154,-98,-pi/2,-.21],['校训石',stoneX,stoneZ+5.4,0,.038],['光荣榜',64.15,-207,pi/2,0],['东看台',fx+38,fz+21,-pi/2,-.04],['庭院长椅',-77,-116.55,.2,.24],['西北看台',fx-41.38,fz+sprintStart-3,pi,.09],['综合楼北门',38,-260,pi-.59,-.18],['操场东路',-139.3,-310,0,-.05],['彦博楼门廊',-31,-126,0,-.06]
@@ -21,22 +21,29 @@ const body=new T.Group(),legs=[],studentChest=new T.Group(),studentHead=new T.Gr
 actor.name='学生 · 春秋校服';body.name='骨盆';studentChest.name='躯干';studentHead.name='头'
 body.scale.setScalar(humanScale);actor.add(body);body.add(studentChest);studentChest.add(studentHead)
 studentHead.position.set(0,.546,-.013)
+const ponytail=new T.Group()
 function animateStudent(dt,run){
+ if(ponytail.visible){
+  ponytail.rotation.x+=(-.22-.18*moving*sin(steps*2)-.05*clamp(vy,-5,5)-(vault?.t? .28*sin(vault.t*19):0)-ponytail.rotation.x)*min(1,dt*10)
+  ponytail.rotation.z=.17*moving*sin(steps)
+ }
  for(const {foot,wrist,fingers} of legs){
   foot.rotation.set(0,0,0);wrist.rotation.set(0,0,0);fingers.rotation.set(0,0,0)
  }
  if(vault){
-  const u=vault.t,reach=vaultEase(0,.16,u)-vaultEase(.43,.65,u)
-  const tuck=vaultEase(.38,.59,u)-vaultEase(.71,.86,u)
-  const land=sin(pi*clamp((u-.90)/.10,0,1))
+  const u=vault.t,reach=vaultEase(.025,.18,u)-vaultEase(.54,.72,u)
+  const tuck=vaultEase(.51,.66,u)-vaultEase(.74,.89,u)
+  const land=sin(pi*clamp((u-.93)/.07,0,1))+.65*sin(pi*clamp(u/.095,0,1))
+  const stride=sin((u-.2)*pi/.11)*reach
+  body.rotation.set(0,.53*tuck,.1*stride)
   body.position.set(0,.91-.18*land,0).multiplyScalar(humanScale)
   studentChest.rotation.set(-.48*tuck-.32*land,.4*tuck,0)
   studentHead.rotation.set(.2*tuck,0,0)
   for(const {t,arm,fore,thigh,shin,foot} of legs){
-   const step=reach*(.58+t*.48*sin(u*29))
-   arm.rotation.set(2.74*reach+.68*tuck+.7*land,0,t*(.16+.6*tuck))
-   fore.rotation.set(.35*reach+.45*tuck,0,0)
-   thigh.rotation.set(step+(1.73+t*.32)*tuck+.7*land,0,t*.44*tuck)
+   const step=reach*(1.03+t*.65*stride)
+   arm.rotation.set((2.48-.57*t*stride)*reach+.42*tuck+.7*land,0,t*(.16+.6*tuck))
+   fore.rotation.set((.69+.48*t*stride)*reach+.35*tuck,0,0)
+   thigh.rotation.set(step+(1.79+t*.55)*tuck+.7*land,0,t*.44*tuck)
    shin.rotation.x=-step*1.3-1.85*tuck-1.4*land
    foot.rotation.x=.2*reach
   }
@@ -285,6 +292,24 @@ function sqStudent(a){return a*a}
    }
    legs.push({t,thigh,shin,foot,arm,fore,wrist,fingers})
  }
+ ponytail.position.set(0,.204,.124);h.add(ponytail)
+ oval(ponytail,hair,0,.008,.022,.055,.052,.058)
+ oval(ponytail,0xb62236,0,-.022,.054,.043,.024,.043)
+ for(let i=-3;i<=3;i++){
+  oval(ponytail,i%2?hair:hair2,.009*i,-.122,.073,.022,.122-.003*i*i,.03,-.14,0,.045*i)
+  oval(ponytail,hair,.014*i,-.257+.004*i*i,.076,.013,.082,.019,.22,0,-.04*i)
+ }
+ function chooseStudent(girl){
+  ponytail.visible=girl
+  studentChest.scale.x=girl?.92:1
+  h.scale.x=girl?1.04:1
+  $('studentBoy').classList.toggle('on',!girl)
+  $('studentGirl').classList.toggle('on',girl)
+  dirty=true
+ }
+ $('studentBoy').onclick=()=>chooseStudent(false)
+ $('studentGirl').onclick=()=>chooseStudent(true)
+ chooseStudent(false)
  for(const [joint,data] of parts){
     const g=new T.BufferGeometry();g.setIndex(data.index)
     for(const name of ['position','color','normal'])g.setAttribute(name,new T.Float32BufferAttribute(data[name==='position'?'xyz':name],3))
@@ -598,11 +623,12 @@ function vaultEase(a,b,t){
 }
 function advanceVault(dt){
  const {edge,dir,end,from}=vault
- const p=actor.position,t=vault.t=min(1,vault.t+dt/2.25)
- const lift=vaultEase(0,.23,t),pull=vaultEase(.23,.54,t),over=vaultEase(.49,.77,t)
+ const p=actor.position,t=vault.t=min(1,vault.t+dt/3.4)
+ const lift=vaultEase(.05,.21,t),over=vaultEase(.59,.81,t)
+ const pull=[.2,.31,.42,.53].reduce((v,a)=>v+.25*vaultEase(a,a+.095,t),0)
  p.copy(from).lerp(edge, lift).addScaledVector(dir,-.39*lift+(.39+vault.reach)*over)
- const drop=clamp((t-.68)/.26,0,1)
- p.y=from.y+(1.46-from.y)*lift+1.27*pull+1.57*vaultEase(.45,.65,t)-(4.30-end.y)*drop*drop
+ const drop=clamp((t-.74)/.215,0,1)
+ p.y=from.y+(1.05-from.y)*lift+2.27*pull+.94*vaultEase(.56,.705,t)-(4.26-end.y)*drop*drop
  dirty=true
  if(t>=1){p.copy(end);vault=null;stepSound(0,true)}
 }
@@ -611,7 +637,9 @@ function jump(){
  unlockCampusAudio()
  if(flying||basketball.busy)return
  if(!mode)switchMode(1)
- if(!riding&&!air&&!vy){if(startVault())return;vy=inside?4.55:7.6;dirty=true}
+ if(!riding&&!air&&!vy){if(startVault())return;const {x,z}=actor.position
+ const pool=!inside&&((abs(x)<6.85&&plazaPools.some(c=>abs(z-c)<13))||max(abs(x-pondX),abs(z-pondZ))<7.9)
+ vy=pool?7.6:4.55;dirty=true}
 }
 $('jump').onclick=e=>{e.currentTarget.blur();jump()}
 $('ride').onclick=e=>{e.currentTarget.blur();mount()}
@@ -733,25 +761,31 @@ for(let {area,base,g,m,inst} of batches.values()){
  if(area==="棚内车辆"||base!==land||g===plane||area.startsWith('田径场')||m===ao||m===leafMat||g===roofPanel)continue
  if(g!==cube&&g!==cylinder&&g!==ball&&g!==trunk)continue
  for(let [mat] of inst){
+ if(teachingFloorMeshes.has(mat))continue
  let e=mat.elements,x=e[12],y=e[13],z=e[14],sphere=g===ball
  let half=sphere?1:.5,hh=(abs(e[1])+abs(e[5])+abs(e[9]))*half
- let level=walkY(x,z)
- if(y+hh<level+.23||y-hh>level+1.79*humanScale)continue
+ const teaching=area.startsWith(teachingPrefix)||area.startsWith(teachingExterior)
+ if(area.startsWith(teachingExterior)&&y+hh<.54)continue
+ const level=teaching?0:walkY(x,z)
+ if(!teaching&&(y+hh<level+.23||y-hh>level+1.79*humanScale))continue
+ if(teaching&&y+hh<.02)continue
  if(area==='篮球场 · 西侧台阶')continue
  if(area.endsWith('公寓门厅')&&y+hh<.5)continue
   if(area==='知辛阁 · 旧食堂'&&abs(z+318)<dining.half&&x>dining.foot&&x<92.85&&y+hh<=dining.height+.04)continue
  if(area==='小绵山 · 石径'||(area==='小绵山 · 亭子'&&y+hh<=level+.34))continue
  let w=Math.hypot(e[0],e[2]),d=Math.hypot(e[8],e[10])
- if(w<.025||d<.025)continue
+ if((w<.025||d<.025)&&m!==teachingGlass)continue
  const f=g===cube?.5:1
  if(g!==cube&&abs(e[5])<Math.hypot(e[4],e[6]))continue
- let o={x,z,w:w*f,d:d*f,c:e[0]/w,s:-e[2]/w,top:y+hh,bottom:y-hh,round:g!==cube}
+ let o={x,z,w:w*f,d:d*f,c:e[0]/w,s:-e[2]/w,top:y+hh,bottom:y-hh,round:g!==cube,teaching}
  if(half===1&&o.w>2.5)continue
  registerObstacle(o)
  }
 }
-function walkY(x,z){
+function walkY(x,z,reference=actor.position.y){
  if(inside)return classroomFloor(x,z)
+ const teachingY=teachingWalkHeight(x,z,reference)
+ if(teachingY!==null)return teachingY
  // Feet rest on the submerged floor, keeping the coping jumpable in both directions.
  if(abs(x)<=5.65)for(const centre of plazaPools){
   const dz=abs(z-centre)
@@ -779,16 +813,10 @@ function walkY(x,z){
  if(abs(z+378.5)<2.7){const d=x<0?-116-x:x-42;if(d>=0&&d<2.24)return d<1.48?.36:d<1.86?.24:.12}
  if(x>=-38.32&&x<=-20.68)for(let center of [-43,-92,-141]){
   const v=z-center
-  if(x< -34.76&&v>=7.16&&v<=10.08){
-   if(x>=-36.5)return .499
-   if(v>8.9)return .096+.403*(x+38.32)/1.82
-   if(x>=-37.42)return x< -36.96?.174:.334
-   return .096
-  }
   if(x< -36.25)continue
-  if(v>=8.88&&v<=8.94&&x<=-24.25)return .499
   if(v>=6.34&&v<=8.91&&x>=-27.12)return x< -21.6?.494:x< -21.14?.334:.174
-  if(x<=-24.25&&v>=8.93-(x>=-34.76&&x<=-27.12?doorInset:0)&&v<=13.42)return v<12.51?.499:v<12.965?.344:.189
+  if(v>=8.88&&v<=8.94&&x<=-24.25)return .499
+  if(x<=-24.25&&v>=8.9-(x<=-27.12?doorInset:0)&&v<=13.42)return v<12.51?.499:v<12.965?.344:.189
  }
  if(isFieldGround(x,z)){
  for(const surface of sportsFloors){
@@ -829,7 +857,7 @@ function walkY(x,z){
  if(x>-268&&x<-140&&z>=-179&&z<-17)return .061
  return .036
 }
-function hit(x,z,camera=false,eyeY=null,skip=null){
+function hit(x,z,camera=false,eyeY=null,skip=null,floorY=null){
  if(inside)return interiorHit(x,z,camera,eyeY)
  if(!camera&&bikeHit(x,z,skip))return true
  if(x< -280||x>(abs(z+277)<6?146:abs(z+269)<16?140.5:136.4)||z< -433||z>27)return true
@@ -837,6 +865,11 @@ function hit(x,z,camera=false,eyeY=null,skip=null){
  const list=buckets.get(cellKey(x,z));if(!list)return false
  const rad=(camera?.19:.36)*(riding?1:humanScale)
  for(let o of list){
+
+ if(o.teaching&&!camera){
+  const foot=floorY??walkY(x,z)
+  if(o.top<=foot+.105||o.bottom>=foot+1.24*humanScale)continue
+ }
  if(camera&&eyeY!=null&&o.top!=null&&(eyeY>o.top+.16||eyeY<o.bottom-.16))continue
  let dx=x-o.x,dz=z-o.z,u=abs(dx*o.c-dz*o.s),v=abs(dx*o.s+dz*o.c)
  if(u>o.w+rad||v>o.d+rad)continue
@@ -860,8 +893,10 @@ function move(dx,dz){
  else{
  let p=actor.position,ox=p.x,oz=p.z,n=max(1,Math.ceil(Math.hypot(x,z)/.105))
  function tryAdvance(a,b){
- if(hit(a,b))return
- const y=walkY(a,b),rise=y-p.y
+ const y=walkY(a,b,p.y),rise=y-p.y
+ // Keep feet on the active flight at the open side of a stairwell.
+ if(rise<-.33&&p.y>1.5&&underTeachingRoof(p.x,p.z)&&underTeachingRoof(a,b))return
+ if(hit(a,b,false,null,null,y))return
  if(riding?abs(rise)>.28:rise>max(.325,air*humanScale+.018))return
  // Preserve absolute foot height when jumping onto a ledge or leaving it.
  if(!riding&&(air>0||rise<-.325)){
@@ -1170,10 +1205,10 @@ if(!safeMode){
    const rand=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296)
    for(let a=0;a<8;a++)for(let b=0;b<8;b++){
     const x=i*4+a*.5+.25,z=j*4+b*.5+.25
-    if(x< -284||x>154||z< -437||z>-.5||isFieldGround(x,z)||!supportsGrass(x,z)||surfaceAt(x,z)!=='grass')continue
+    if(x< -284||x>154||z< -437||z>-.5||isFieldGround(x,z)||underTeachingRoof(x,z,.22)||!supportsGrass(x,z)||surfaceAt(x,z)!=='grass')continue
     for(let k=0;k<4;k++){
      const X=x+.45*(rand()-.5),Z=z+.45*(rand()-.5)
-     if(pavedFootprint(X,Z)||onNewPath(X,Z)||hill(X,Z)>.01&&surfaceAt(X,Z)!=='grass')continue
+     if(teachingPavement(X,Z)||pavedFootprint(X,Z)||onNewPath(X,Z)||hill(X,Z)>.01&&surfaceAt(X,Z)!=='grass')continue
      blade.position.set(X,hill(X,Z)-.012,Z)
      blade.rotation.y=rand()*tau
      blade.scale.setScalar(.43+.49*rand()+.1*sin(X*1.2+Z))
@@ -1209,10 +1244,10 @@ if(!safeMode){
    const rand=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296)
    for(let k=0;k<100;k++){
     const x=i*10+k%10+.5,z=j*10+Math.floor(k/10)+.5
-    if(x< -284||x>154||z< -437||z>-.5||isFieldGround(x,z)||!supportsGrass(x,z)||surfaceAt(x,z)!=='grass')continue
+    if(x< -284||x>154||z< -437||z>-.5||isFieldGround(x,z)||underTeachingRoof(x,z,.22)||!supportsGrass(x,z)||surfaceAt(x,z)!=='grass')continue
     for(let b=0;b<4;b++){
      const X=x+.55*(rand()-.5),Z=z+.55*(rand()-.5)
-     if(pavedFootprint(X,Z)||onNewPath(X,Z)||hill(X,Z)>.01&&surfaceAt(X,Z)!=='grass')continue
+     if(teachingPavement(X,Z)||pavedFootprint(X,Z)||onNewPath(X,Z)||hill(X,Z)>.01&&surfaceAt(X,Z)!=='grass')continue
      blade.position.set(X,hill(X,Z)-.015,Z)
      blade.rotation.y=rand()*tau
      blade.scale.set(1.48,.62+.55*rand(),1.48)
@@ -1268,7 +1303,7 @@ function looseLitter(shape){
   mesh.setColorAt(i,new T.Color([0xc47a21,0xe9a821,0xf5c543,0xa95c18,0xf3d866][i%5]))
  }
  return (p,dt)=>{
-  mesh.visible=foliageEnabled.value&&!snowy&&!inside&&p.y<19
+  mesh.visible=foliageEnabled.value&&!snowy&&!inside&&p.y<19&&!underTeachingRoof(p.x,p.z)
   if(!mesh.visible)return
   if(Math.hypot(p.x-cx,p.z-cz)>3){
    cx=p.x;cz=p.z
@@ -1371,7 +1406,7 @@ const drift=(()=>{
  mesh.frustumCulled=false;mesh.visible=false;land.add(mesh)
  let px=Infinity,pz=Infinity,capacity=0
  return p=>{
-  mesh.visible=foliageEnabled.value&&!snowy&&!inside&&p.y<24
+  mesh.visible=foliageEnabled.value&&!snowy&&!inside&&p.y<24&&!(p.y<18.75&&underTeachingRoof(p.x,p.z))
   if(!mesh.visible)return
   if(Math.hypot(p.x-px,p.z-pz)>4){
    px=p.x;pz=p.z
@@ -1447,6 +1482,7 @@ function frame(now){
  const gait=paces[walking&&!run?pace:0]
  let spd=gait[1]*(mode?humanScale*(inside?(run?3.65:2.5):run?8:3.5):max(14,dist*.48)*(run?2:1))*dt/max(1,len)
  if(window.heliTick)heliTick(dt)
+ if(window.campusDamageAt&&campusFX.active)dirty=true
  if(!flying&&(vy||air)){
   air+=vy*dt-6.5*dt*dt;vy=max(-38,vy-13*dt)
   if(air>0&&hit(actor.position.x,actor.position.z)){
@@ -1495,7 +1531,7 @@ function frame(now){
  if(mode===1&&!inside&&!flying&&Math.hypot(p.x-cx,p.z-cz)<13&&pitch<-.45){
    // Keep steep views of the dial clear of the student and the low hedge.
    p.y+=.27;actor.visible=false
- }else if(mode===1){let lim=flying?8.6:riding?5.05:humanScale*(inside?2.35:5.45);for(let r=.2;r<lim;r+=.19){let v=p.clone().addScaledVector(back,r);if(!flying&&!vault&&(hit(v.x,v.z,true,v.y)||(!inside&&abs(v.x-cx)<2.98&&abs(v.z-cz)<2.98)))break;d=r}
+ }else if(mode===1){let lim=flying?8.6:riding?5.05:humanScale*(inside?2.35:5.45);for(let r=.2;r<lim;r+=.19){let v=p.clone().addScaledVector(back,r);if(flying&&v.y<hallFlightFloor(v.x,v.z))break;if(!flying&&!vault&&(hit(v.x,v.z,true,v.y)||(!inside&&abs(v.x-cx)<2.98&&abs(v.z-cz)<2.98)))break;d=r}
  actor.visible=flying||d>humanScale*(inside?1.65:2.85);if(!actor.visible)d=0}
  cam.position.copy(p).addScaledVector(back,d);cam.position.y=clamp(cam.position.y,inside?.56:walkY(cam.position.x,cam.position.z)+.63,inside?(p.x<-10?8:3.36):flying?240:200)
  if(mode===2&&walking&&!basketball.busy&&!air&&!vy){

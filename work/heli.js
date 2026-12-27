@@ -179,9 +179,14 @@ function heliGroundY(x,z){
  if(x>=-118&&x<=55&&z>=-330&&z<=-270)y=max(y,hill(x,z)+.04)
  return y
 }
+// Allow clearance for the rotor disk around the drum and roof lip.
+function hallFlightFloor(x,z){
+ const r=Math.hypot(x,z-tz)-4.2
+ return r<blueRoof?15.55:r<hallRadius+.39?12.98:0
+}
 function heliFloorY(x,z,curY){
  initHeliBuckets()
- let f=heliGroundY(x,z)
+ let f=max(heliGroundY(x,z),hallFlightFloor(x,z))
  const list=heliBuckets.get(cellKey(x,z))
  if(list)for(const o of list){
   const dx=x-o.x,dz=z-o.z,u=abs(dx*o.c-dz*o.s),v=abs(dx*o.s+dz*o.c)
@@ -190,6 +195,7 @@ function heliFloorY(x,z,curY){
  return f
 }
 function heliBlockedAt(x,z,y){
+ if(y<hallFlightFloor(x,z)&&hallFlightFloor(x,z)>0)return true
  initHeliBuckets()
  const list=heliBuckets.get(cellKey(x,z))
  if(!list)return false
@@ -365,7 +371,7 @@ function flyHeli(dt,dx,dz){
  const ny=clamp(p.y+heliVy*dt,floorHere,110)
  const hitX=heliBlockedAt(nx,p.z,ny),hitZ=heliBlockedAt(p.x,nz,ny)
  if(!hitX)p.x=nx
- if(!hitZ)p.z=nz
+ if(!hitZ&&!heliBlockedAt(p.x,nz,ny))p.z=nz
  if(hitX&&hitZ)heliSpeed*=.85
  const finalFloor=heliFloorY(p.x,p.z,ny)
  p.y=max(finalFloor,ny)

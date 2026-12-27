@@ -12,6 +12,24 @@ const {chromium}=require('playwright'),{startTestGate}=require('./gate-test-help
   const errors=await page.evaluate(()=>{
    rtEnterGame('walk')
    const results=[]
+   for(const b of teachingBlocks){
+    for(let i=1;i<=5;i++){
+     const name=teachingPrefix+i+'/'+b.name
+     if(!land.children.some(o=>o.name.startsWith(name)))throw Error('floor '+name)
+    }
+    yaw=0
+    actor.position.set(teachingEntranceX,walkY(teachingEntranceX,b.z+14.75,0),b.z+14.75)
+    move(0,-7)
+    if(actor.position.z>b.z+9.6)throw Error('entry '+b.name+' '+actor.position.z)
+   }
+   actor.position.set(-85,.06,-14);jump()
+   if(vy!==4.55)throw Error('normal jump')
+   air=vy=0
+   $('studentGirl').click()
+   if(!ponytail.visible)throw Error('ponytail')
+   for(let a=0;a<tau;a+=.2){
+    if(!heliBlockedAt(26*sin(a),tz+26*cos(a),10)||heliFloorY(0,tz,18)<15.45)throw Error('heli hall')
+   }
    const check=(name,x,z,expected=false)=>{
     if(hit(x,z)!==expected)results.push([name,x,z,walkY(x,z),buckets.get(cellKey(x,z)).filter(o=>Math.abs(o.x-x)<=o.w+.4&&Math.abs(o.z-z)<=o.d+.4).map(o=>[o.x,o.z,o.w,o.d,o.top])])
    }
@@ -35,7 +53,7 @@ const {chromium}=require('playwright'),{startTestGate}=require('./gate-test-help
     yaw=side*pi/2
     jump()
     if(!vault)throw Error('vault start '+side)
-    for(let i=0;i<150&&vault;i++){advanceVault(1/60);animateStudent(1/60,false)}
+    for(let i=0;i<225&&vault;i++){advanceVault(1/60);animateStudent(1/60,false)}
     if(vault||(actor.position.x+141)*side>=0)throw Error('landing')
    }
    return results
@@ -52,6 +70,20 @@ const {chromium}=require('playwright'),{startTestGate}=require('./gate-test-help
   await page.evaluate(()=>{keys.KeyD=1;jump()})
   await page.waitForFunction(()=>actor.position.x>5.66,null,{timeout:18000})
   await page.evaluate(()=>{keys.KeyD=0})
-  console.log('PASS vault both sides, pools, live jump, rock, auditorium and both garage ramps')
+  await page.evaluate(()=>{actor.position.set(0,.1,tz+37);yaw=0;pitch=.04;switchMode(2,false)})
+  await page.keyboard.press('F6')
+  await page.waitForFunction(()=>campusFX.active,null,{timeout:8000})
+  await page.waitForFunction(()=>scene.children.some(o=>o.name==='校园沙盒 · 火箭筒'&&o.visible))
+  const shoot=()=>page.evaluate(()=>{window.campusLockedPress({target:screen3,button:0});window.dispatchEvent(new Event('pointerup'))})
+  await shoot()
+  await page.waitForFunction(()=>campusFX.damage>0,null,{timeout:30000})
+  await page.evaluate(()=>go(outdoor.length))
+  await page.waitForFunction(()=>inside&&campusFX.damage===0,null,{timeout:10000})
+  await page.waitForTimeout(1200)
+  await shoot()
+  await page.waitForFunction(()=>campusFX.damage>0,null,{timeout:22000})
+  await page.keyboard.press('F7')
+  await page.keyboard.press('F6')
+  console.log('PASS teaching entries, avatars, launcher, indoor/outdoor impacts, vault both sides, pools, live jump, rock, auditorium and both garage ramps')
  }finally{await browser?.close();await gate.stop()}
 })().catch(e=>{console.error(e);process.exitCode=1})

@@ -8,7 +8,52 @@ const campusFX=(()=>{
  group.add(light)
  let enabled=false,used=0,clock=0,last=-1,hold=false,armed=false
  const rand=(a,b)=>a+Math.random()*(b-a)
- const ready=()=>window.ready&&!window.__campusGateLocked&&rtState.started&&!rtState.panel&&!rtState.intro&&!$('dlg').open&&!inside
+ const launcher=new T.Group()
+ launcher.name='校园沙盒 · 火箭筒'
+ const steel=new T.MeshStandardMaterial({color:0x303740,metalness:.68,roughness:.36})
+ const casing=new T.MeshStandardMaterial({color:0x536144,roughness:.67})
+ const trim=new T.MeshStandardMaterial({color:0xeaa136,roughness:.52})
+ function part(geo,m,x,y,z){
+  const o=new T.Mesh(geo,m);o.position.set(x,y,z);launcher.add(o);return o
+ }
+ for(const [z,r,len,m] of [[0,.085,1.21,casing],[-.62,.103,.09,steel],[.59,.115,.14,steel],[-.51,.088,.032,trim],[.26,.094,.12,steel],[-.19,.093,.08,steel]]){
+  part(new T.CylinderGeometry(r,r,len,24),m,0,0,z).rotation.x=pi/2
+ }
+ for(const z of [-.26,.05])part(new T.BoxGeometry(.057,.17,.07),steel,0,-.136,z)
+ part(new T.BoxGeometry(.042,.109,.055),steel,0,.11,-.26)
+ part(new T.CylinderGeometry(.035,.035,.22,16),steel,0,.169,-.25).rotation.x=pi/2
+ const view=launcher.clone()
+ for(const [x,z] of [[-.095,-.26],[.04,.05]]){
+  partHand(x,z)
+ }
+ function partHand(x,z){
+  const palm=new T.Mesh(new T.SphereGeometry(.072,12,8),new T.MeshStandardMaterial({color:0xefbd9d}))
+  palm.position.set(x,-.116,z);view.add(palm)
+  const sleeve=new T.Mesh(new T.CylinderGeometry(.075,.09,.36,12),new T.MeshStandardMaterial({color:0xb2092c}))
+  sleeve.position.set(x-.045,-.24,z+.11);sleeve.rotation.x=-.78;view.add(sleeve)
+ }
+ studentChest.add(launcher);scene.add(view);view.scale.setScalar(siteScale*.78)
+ launcher.visible=view.visible=false
+ let equip=0,indoor=false
+ const saved=[[],[]],roomTargets=[]
+ function pose(dt){
+  const shown=enabled&&ready()&&mode&&!riding&&!flying&&!vault&&!basketball.busy
+  equip=shown?min(1,equip+dt*3.5):0
+  launcher.visible=!!shown&&mode===1&&actor.visible
+  view.visible=!!shown&&!launcher.visible
+  if(!shown)return
+  const lower=(1-equip)**2,kick=Math.exp(-max(0,clock-last)*14)
+  launcher.position.set(.235,.435-.25*lower,-.22+.09*kick)
+  launcher.rotation.x=-pitch-.76*lower+.09*kick
+  for(const {arm,fore,t} of legs){
+   arm.rotation.set(.89-.48*lower-t*.26,0,-.29*t)
+   fore.rotation.set(1.04+t*.3,0,0)
+  }
+  view.quaternion.copy(cam.quaternion)
+  view.position.set(.211,-.172-.38*lower,-.72+.095*kick).multiplyScalar(siteScale).applyQuaternion(cam.quaternion).add(cam.position)
+  view.rotateX(.09-.84*lower+.14*kick);view.rotateY(.107)
+ }
+ const ready=()=>window.ready&&!window.__campusGateLocked&&rtState.started&&!rtState.panel&&!rtState.intro&&!$('dlg').open
  // Clip the visible and shadow passes against the same rough boundary, across batch seams.
  function patch(mat,depth=false){
   if(patched.has(mat))return
@@ -59,10 +104,12 @@ const campusFX=(()=>{
   if(armed)return
   armed=true
   patch(depth,true)
-  land.traverse(o=>{
-   if(!o.isInstancedMesh||o.geometry===plane||o.material===ao||o.material===leafMat||o.name==='地面')return
+  for(const root of [land,room])root.traverse(o=>{
+   if(o.isSprite||!o.isMesh||o.isSkinnedMesh||o.geometry===plane||o.material===ao||o.material===leafMat||o.name==='地面')return
    if(!o.material.isMaterial||o.material.isShaderMaterial)return
-   targets.push(o)
+   if(o.parent===explosionPool.group||!o.material.isMeshStandardMaterial&&!o.material.isMeshPhongMaterial&&!o.material.isMeshLambertMaterial&&!o.material.isMeshBasicMaterial)return
+   if(o.material.isMeshBasicMaterial&&o.material.transparent)return
+   if(root===room)roomTargets.push(o);else targets.push(o)
    patch(o.material)
    if(!o.customDepthMaterial)o.customDepthMaterial=depth
   })
@@ -102,7 +149,11 @@ const campusFX=(()=>{
  }
  function impact(p,n,chain=false,glass=false){
   if(used>=limit)return
-  const radius=chain?2.15:3.15
+  if(!chain){
+   if(!inside)spawnExplosion(p.x,p.y,p.z)
+   else playExplosionSound()
+  }
+  const radius=inside?1.24:chain?2.15:3.15
   cuts.value[used++].set(p.x,p.y,p.z,radius)
   count.value=used;render.shadowMap.needsUpdate=true
   light.position.copy(p).addScaledVector(n,1.8);light.intensity=chain?45:520
@@ -126,23 +177,25 @@ const campusFX=(()=>{
  }
  const ray=new T.Raycaster()
  function fire(){
-  if(!enabled||!ready()||clock-last<.49||used>=limit)return
+  if(!enabled||!mode||!ready()||vault||flying||riding||basketball.busy||clock-last<.49||used>=limit)return
   last=clock
   cam.updateMatrixWorld()
   ray.setFromCamera({x:0,y:0},cam)
   const start=cam.localToWorld(V(.24,-.22,-1.1).multiplyScalar(siteScale)).divideScalar(siteScale)
-  const hits=ray.intersectObjects(targets.filter(o=>o.visible),false)
+  if(view.visible)start.copy(view.localToWorld(V(0,0,-.665))).divideScalar(siteScale)
+  else if(launcher.visible)start.copy(launcher.localToWorld(V(0,0,-.665))).divideScalar(siteScale)
+  const hits=ray.intersectObjects((inside?roomTargets:targets).filter(o=>o.visible),false)
   ray.intersectObjects(fragments.filter(f=>f.large).map(f=>f.o),false,hits)
   for(const hit of hits){
    const p=hit.point.clone().divideScalar(siteScale)
-   if(p.y<.08||(hit.object.isInstancedMesh&&breach(p.x,p.y,p.z)))continue
+   if(p.y<.08||(hit.object.parent!==group&&breach(p.x,p.y,p.z)))continue
    const n=ray.ray.direction.clone().negate()
-   shots.push({start,p,n,loose:!hit.object.isInstancedMesh,glass:hit.object.material===pane,t:0,life:clamp(start.distanceTo(p)/66,.13,1.15),o:sprite(start,0xffb433)})
+   shots.push({start,p,n,loose:hit.object.parent===group,glass:hit.object.material===pane,t:0,life:clamp(start.distanceTo(p)/66,.13,1.15),o:sprite(start,0xffb433)})
    return
   }
  }
  function breach(x,y,z){
-  if(!enabled||inside)return false
+  if(!enabled||inside!==indoor)return false
   for(let i=0;i<used;i++){
    const c=cuts.value[i]
    if((c.x-x)**2+(c.y-y)**2+(c.z-z)**2<(c.w*.84)**2)return true
@@ -151,7 +204,14 @@ const campusFX=(()=>{
  }
  function update(dt){
   if(!enabled)return
-  group.visible=!inside
+  if(indoor!==inside){
+   saved[+indoor]=cuts.value.slice(0,used).map(c=>c.clone())
+   clearLive();indoor=inside
+   for(const c of saved[+indoor])cuts.value[used++].copy(c)
+   count.value=used
+  }
+  group.visible=true
+  pose(dt)
   label.hidden=aim.hidden=!ready()||rtState.hudless
   if(!ready()){hold=false;return}
   clock+=dt
@@ -198,9 +258,10 @@ const campusFX=(()=>{
     if(f.v.y<.65){o.rotation.set(pi/2,0,o.rotation.z);f.sleep=true}
    }
   }
-  label.textContent=used===limit?'现场已满 · F7 重置':'破坏模式 · 长按左键发射 · F7 重置 · F6 返回'
+  label.textContent=!mode?'请切换到步行视角':used===limit?'现场已满 · F7 重置':'破坏模式 · 长按左键发射 · F7 重置 · F6 返回'
  }
- function reset(){
+ function reset(){saved[0]=[];saved[1]=[];clearLive()}
+ function clearLive(){
   for(const f of fragments)remove(f)
   for(const f of [...particles,...shots])destroy(f.o)
   fragments.length=particles.length=shots.length=queue.length=used=count.value=0
@@ -213,6 +274,9 @@ const campusFX=(()=>{
  document.body.append(label,aim)
  function toggle(){
   if(!enabled)arm()
+  if(!enabled&&!mode)switchMode(1)
+  if(!enabled)basketball.stop()
+  launcher.visible=view.visible=false;equip=0;dirty=true
   enabled=!enabled;hold=false;count.value=enabled?used:0
   $('fxStatus').textContent=enabled?'破坏':'漫游'
   $('fxToggle').textContent=enabled?'切回漫游 · F6':'开启破坏 · F6'
@@ -225,7 +289,7 @@ const campusFX=(()=>{
   if(e.code==='F6')toggle();else reset()
  },true)
  $('fxToggle').onclick=()=>{
-  if(inside&&!enabled){rtToast('请先回到室外');return}
+
   if(!rtState.started||window.__campusGateLocked)return
   toggle();rtOpenPanel(false)
  }
