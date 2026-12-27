@@ -2,7 +2,7 @@ const priorScale=1.5625, enlargement=1.25, siteScale=priorScale*enlargement, hum
 const lectureRadius=7.6
 const doorInset=.48
 // The east stair landing and scooter run share the same levels as the porch.
-const porchRamp={x:-21.59,width:1.48,top:12,toe:16.2,high:.49,low:.084}
+const porchRamp={offset:10.08,width:1.24,top:-24.25,toe:-20.85,step:.39,high:.49,low:.084}
 function porchRampHeight(v){
  const r=porchRamp
  return r.high+(r.low-r.high)*clamp((v-r.top)/(r.toe-r.top),0,1)
@@ -2267,14 +2267,14 @@ for(let s of [-1,1]){
   }))
   sign('禁止吸烟',-30.95,1.88,wall+.11,.44,.231,'#922013',0,false,'#fff1ca')
   B(-30.25,.245,z+10.45,12,.49,3.1,0x827f79)
-  B(-22.55,.245,z+10.73,3.4,.49,2.54,0x827f79)
+
   B(-24.15,.245,z+9.18,.2,.49,.56,0x827f79)
   for(let i=0;i<8;i++)B(-35.49+i*1.55,3.926,z+12.67,1.537,.292,.065,0x95a1a8)
   for(let i=0;i<5;i++)ground(-30.94,wall+.34+.71*i,7.61,.009,0x4e4945,.496)
   for(let i=0;i<7;i++)ground(-34.75+i*1.09,wall+1.79,.008,3.56,0x534e48,.497)
   ground(-28.75,z+14.33,15.8,4.66,0xb79077,.078,paving)
   ground(-21.65,z+17.81,3.3,2.3,0xb79077,.078,paving)
-  ground(-22.26,z+10.87,3.08,2.26,0x777a79,.494,paving)
+
   const r=porchRamp,run=r.toe-r.top,angle=atan2(r.high-r.low,run)
   // Solid wedge with a level underside, capped curbs and inset transverse grooves.
   const wedge=new T.BoxGeometry(1,1,1)
@@ -2284,23 +2284,32 @@ for(let s of [-1,1]){
    verts.setY(i,verts.getY(i)<0?0:porchRampHeight(r.top+run*v))
   }
   wedge.computeVertexNormals()
-  const slope=(x,w,y,color)=>put(wedge,sheetEnamel,color,x,y,z+(r.top+r.toe)/2,w,1,run)
-  slope(r.x,r.width,0,0x858681)
+  // Local +Z points east. The lane hugs the curtain wall, stairs face east beside it.
+  const mid=(r.top+r.toe)/2,lane=z+r.offset,split=r.offset+r.width/2
+  const slope=(v,w,y,color)=>put(wedge,sheetEnamel,color,mid,y,v,w,1,run,pi/2)
+  slope(lane,r.width,0,0x858681)
   for(const side of [-1,1]){
-   const x=r.x+side*(r.width/2-.055)
-   slope(x,.11,.065,0x646664)
-   put(cube,sheetEnamel,0xbab9af,x,(r.high+r.low)/2+.079,z+r.top+run/2,.122,.032,run/cos(angle),0,angle)
+   const v=lane+side*(r.width/2-.055)
+   slope(v,.11,.065,0x646664)
+   put(cube,sheetEnamel,0xbab9af,mid,(r.high+r.low)/2+.079,v,.122,.032,run/cos(angle),pi/2,angle)
   }
-  for(let k=1;k<35;k++){
-   const v=r.top+k*run/35
-   put(cube,sheetEnamel,0x555957,r.x,porchRampHeight(v)+.002,z+v,r.width-.26,.006,.018,0,angle)
+  for(let k=1;k<28;k++){
+   const x=r.top+k*run/28
+   put(cube,sheetEnamel,0x626260,x,porchRampHeight(x)+.002,lane,r.width-.26,.006,.018,pi/2,angle)
   }
+  const depth=12-split
+  for(let i=0;i<3;i++){
+   const y=.185+i*.155,len=(3-i)*r.step
+   B(r.top+len/2,y/2,z+split+depth/2,len,y,depth,0x747778)
+   B(r.top+len,y-.024,z+split+depth/2,.052,.048,depth,0xafafaa)
+  }
+  ground(mid,z+split+depth/2,run,depth,0xb79077,.078,paving)
   B(-25.56,.244,z+11.89,3.01,.488,.22,tile)
   B(-25.56,.24,z+12.01,3.01,.48,.027,0xa8a6a0)
 
   for(let i=0;i<3;i++){
    const y=.185+i*.155,front=13.42-i*.455
-   for(const [x,w,start,end] of [[-31.655,9.19,12,front],[-23.29,1.92,12,front]]){
+   for(const [x,w,start,end] of [[-31.655,9.19,12,front]]){
     B(x,y/2,z+(start+end)/2,w,y,end-start,0x747778)
     B(x,y-.024,z+end,w,.048,.052,0xafafaa)
     for(let seam=-w/2+1.2;seam<w/2;seam+=1.2)ground(x+seam,z+end-.21,.009,.39,0x514f4c,y+.004)
@@ -4969,14 +4978,14 @@ for(let s of [-1,1]){
    hedge(s*21.24,(start+end)/2,1.28,end-start,.8)
    ground(-20.1,opening,1.5,2.65,0xbfa58c,.078,paving)
   }else if(s<0){
-   const start=Math.max(z-5.5,teachingBlocks[Math.floor(i/3)].z+porchRamp.toe+2.8)
+   const start=Math.max(z-5.5,teachingBlocks[Math.floor(i/3)].z+12+2.8)
    hedge(s*21.24,(start+z+5.5)/2,1.28,z+5.5-start,.8)
   }else hedge(s*21.24,z,1.28,11,.8)
  }
  for(let k=0;k<6;k++){
   let v=z+k*1.75-4.38,r=R(.47,.92),c=pick([0x435927,0x808635,0x54332f])
   if(s>0)plant(s*20.92,v,r,c)
-  else if(i!==2&&i!==5&&(opening?v<opening-3.6:v>teachingBlocks[Math.floor(i/3)].z+porchRamp.toe+3.1))plant(-21.34,v,Math.min(r,.46),c)
+  else if(i!==2&&i!==5&&(opening?v<opening-3.6:v>teachingBlocks[Math.floor(i/3)].z+12+3.1))plant(-21.34,v,Math.min(r,.46),c)
  }
  }
  for(let i=0;i<33;i++){

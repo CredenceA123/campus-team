@@ -21,12 +21,12 @@ const {chromium}=require('playwright'),{startTestGate}=require('./gate-test-help
     const r=porchRamp
     if(!hit(-22.9,b.z+9.42))throw Error('glass return '+b.name)
     for(const direction of [1,-1]){
-     const start=b.z+(direction===1?r.toe+1.35:r.top-.68)
-     actor.position.set(r.x,walkY(r.x,start),start)
-     riding=true;rideType=0;speed=0;yaw=direction===1?0:pi
-     const finish=b.z+(direction===1?r.top-.55:r.toe+1.1)
-     for(let n=0;n<210&&(actor.position.z-finish)*direction>0;n++)drive(1/60,0,-.29)
-     if((actor.position.z-finish)*direction>0)throw Error('ramp '+[b.name,direction,actor.position.z-b.z,actor.position.y])
+     const start=direction===1?r.toe+1.35:r.top-.68,z=b.z+r.offset
+     actor.position.set(start,walkY(start,z),z)
+     riding=true;rideType=0;speed=0;yaw=direction*pi/2
+     const finish=direction===1?r.top-.55:r.toe+1.1
+     for(let n=0;n<210&&(actor.position.x-finish)*direction>0;n++)drive(1/60,0,-.29)
+     if((actor.position.x-finish)*direction>0)throw Error('ramp '+[b.name,direction,actor.position.x,actor.position.y])
      riding=false;speed=0;actor.rotation.set(0,0,0)
     }
     yaw=0
