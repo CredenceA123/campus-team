@@ -1,0 +1,23 @@
+lockfileVersion: '9.0'
+
+settings:
+  autoInstallPeers: true
+  excludeLinksFromLockfile: false
+
+importers:
+
+  .:
+    dependencies:
+      '@edgeone/pages-blob':
+        specifier: ^0.0.21
+        version: 0.0.21
+
+packages:
+
+  '@edgeone/pages-blob@0.0.21':
+    resolution: {integrity: sha512-ZmeIMr0C7xk6I2WoVEEJp3UVsk+8ZBsP8AnhxEsdrGGTrBnuZVM0A4xFVE+o1Z1uIsx8gO98u9zyw8FH/lcYEw==}
+    engines: {node: '>=18.0.0'}
+
+snapshots:
+
+  '@edgeone/pages-blob@0.0.21': {}

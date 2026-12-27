@@ -24,7 +24,7 @@ const __gate = await startTestGate();
  await p.setViewportSize({width:390,height:844})
  await p.click('#ride');assert(await ev(()=>!riding&&nearby()&&personal===fleet[0]))
  await p.click('#ride');assert(await ev(()=>riding&&currentBike===fleet[0]))
- await ev(()=>{home();go(9)})
+  await ev(()=>{home(true);go(9)})
  await p.keyboard.press('Space');await p.waitForFunction(()=>air>.25);await p.waitForFunction(()=>!air)
  console.log(await ev(()=>{
   go(11);actor.position.set(fx,walkY(fx,fz+32),fz+32);yaw=0;mount();mount()

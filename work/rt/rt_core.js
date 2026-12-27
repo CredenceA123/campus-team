@@ -117,10 +117,18 @@ void main(){
  float moon=smoothstep(.99976,.99988,md);
  float crater=.72+.28*rtn(r.xz*180.+r.y*50.);
  col+=vec3(.82,.89,1.)*(moon*crater*1.45+pow(md,180.)*.15+pow(md,20.)*.035)*uMoonAmount*step(0.,uMoonDir.y);
- // Clear sky: cumulus removed. The saved GPU budget goes to PBR materials, shadows and reflections.
- float cov=0.;
+ // Soft layered daylight cumulus clouds inspired by architectural flythrough sky
+ float clPlane=0.;
+ vec2 clUv=r.xz/(max(y,.045)+.12)*1.65+vec2(uTime*.0045,uTime*.0018);
+ float cBase=rtf(clUv+.35*rtf(clUv*1.9-uTime*.002));
+ float cDetail=rtf(clUv*3.8+vec2(uTime*.002,-uTime*.003));
+ float cov=smoothstep(.47,.79,cBase*.82+cDetail*.24)*smoothstep(.02,.24,y)*(1.-below);
+ float cLit=smoothstep(.35,.85,cBase*.6+dot(normalize(r.xz+1e-4),normalize(uSunDir.xz+1e-4))*.28+.2);
+ vec3 cCol=mix(uCloudShadow,uCloudLight,clamp(cLit,0.,1.));
+ cCol+=uSunColor*pow(sd,10.)*.22*sunVis;
+ col=mix(col,cCol,cov*(.78-.38*uNight));
  // sun disc on top of thin clouds
- col+=uSunColor*smoothstep(.99986,.99995,sd)*24.*sunVis*(1.-cov*.7)*(1.-below);
+ col+=uSunColor*smoothstep(.99986,.99995,sd)*24.*sunVis*(1.-cov*.75)*(1.-below);
  col=mix(col,uHorizon,exp(-abs(y)*18.)*.24);
  col+=(rth(gl_FragCoord.xy)-.5)/255.;
  col=mix(col,mix(vec3(.74,.79,.83),vec3(.34,.46,.57),smoothstep(0.,.85,r.y)),winter*(1.-uNight)*(.82-.54*dusk));
@@ -327,7 +335,9 @@ void main(){
  vec2 wx=w4.xz/uScale;
  float p1=rsf(wx*vec2(.047,.063)+vec2(7.2,1.8));
  float p2=rsf(wx*vec2(.131,.107)+vec2(1.3,5.4));
- float wet=clamp(smoothstep(.47,.67,p1)*.86+smoothstep(.57,.74,p2)*.32,0.,1.);
+ // Restrict the road pass to the two wet-stone groups. Water has its own pass.
+ float splash=min(length(vec2(abs(wx.x)-9.5,wx.y+21.5)),length(vec2(abs(wx.x+235.)-5.,wx.y+197.85)));
+ float wet=(1.-smoothstep(.35,1.55,splash))*(.12+.13*p1+.06*p2);
  if(wet<.025){gl_FragColor=vec4(0.);return;}
  vec3 baseC=texture2D(tScene,vUv).rgb;float bmx=max(baseC.r,max(baseC.g,baseC.b)),bmn=min(baseC.r,min(baseC.g,baseC.b));float bsat=(bmx-bmn)/max(bmx,.001);
  wet*=1.-smoothstep(.30,.56,bsat);if(wet<.025){gl_FragColor=vec4(0.);return;}

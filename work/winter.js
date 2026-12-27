@@ -190,7 +190,7 @@ function samplePCM(encoded){
 }
 let sneakers,lastSole=-1,boots,contacts,grassIndex=0,ballIndex=0
 // v55-MAX: 环境白噪/风噪的独立音量（只缩放 canopy/wind 两个环境总线，不影响脚步、球声、master）。
-let ambientVolume=.60
+let ambientVolume=.30
 try{const av=parseFloat(localStorage.getItem('campusAmbientVolume'));if(Number.isFinite(av))ambientVolume=Math.min(1,Math.max(0,av))}catch(e){}
 // Switch the mix on scene changes, independently of render speed.
 function syncCampusAudio(){
@@ -254,7 +254,7 @@ function impactSound(kind,side=0,heavy=false){
  if(!aud||muted)return
  const t=aud.currentTime,pan=aud.createStereoPanner()
  pan.pan.value=side*.14;pan.connect(['ball','rim','palm','swish','squeak'].includes(kind)?master:footBus)
- function hit(hz,amp,duration,delay=0,end=0){
+ function hit(hz,amp,duration,delay=0,end=0,q=1.2){
   const start=t+delay,g=aud.createGain()
   const src=end?aud.createOscillator():aud.createBufferSource()
   if(end){
@@ -262,11 +262,11 @@ function impactSound(kind,side=0,heavy=false){
    src.connect(g);src.start(start);src.stop(start+duration)
   }else{
    const f=aud.createBiquadFilter()
-   f.type='bandpass';f.frequency.value=hz*(.94+.12*Math.random())
+   f.type='bandpass';f.frequency.value=hz*(.94+.12*Math.random());f.Q.value=q
    src.buffer=buffer;src.connect(f).connect(g);src.start(start,Math.random()*5,duration)
   }
   g.connect(pan);g.gain.setValueAtTime(0,start)
-  g.gain.linearRampToValueAtTime(amp*(heavy?1.4:1)*(['grass','asphalt','cement','brick'].includes(kind)?1.72:1),start+.005)
+  g.gain.linearRampToValueAtTime(amp*(heavy?1.28:1),start+.008)
   g.gain.exponentialRampToValueAtTime(.0001,start+duration)
  }
  function recorded(index,amp){
@@ -276,17 +276,16 @@ function impactSound(kind,side=0,heavy=false){
   source.connect(level).connect(pan)
   source.start(t,index*.4,.4)
  }
+ const r=.88+.24*Math.random()
  if(kind==='snow'){
   const src=aud.createBufferSource(),g=aud.createGain()
   src.buffer=boots;src.connect(g).connect(pan)
   lastClip=heavy?[1,4,5,7][Math.floor(Math.random()*4)]:(lastClip+1+Math.floor(Math.random()*8))%9
-  g.gain.value=heavy?.76:.49
-  src.playbackRate.value=heavy?.91:1
+  g.gain.value=heavy?.46:.28
+  src.playbackRate.value=(heavy?.91:1)*(.96+.08*Math.random())
   if(heavy){
-   // One compressed snow impact and a short spray of loose grains.
-   hit(490,.28,.19,.006)
-   hit(2400,.12,.32,.032)
-   hit(4800,.054,.31,.061)
+   hit(380,.14,.16,.006,0,.9)
+   hit(1450,.05,.22,.028,0,.8)
   }
   src.start(t,lastClip*.5,.5)
  }else if(kind==='swish'){
@@ -300,6 +299,7 @@ function impactSound(kind,side=0,heavy=false){
   hit(2700,.34,.13);hit(4400,.12,.36,.038)
  }else if(kind==='palm')hit(1250,.12,.085)
  else if(kind==='grass'){
+  // 草地：柔和草叶摩擦 + 低沉松软泥土闷响
   grassIndex=(grassIndex+1+Math.floor(Math.random()*4))%5
   recorded(grassIndex,heavy?.76:.54)
   hit(155,.065,.17,0,78)
@@ -323,11 +323,9 @@ function impactSound(kind,side=0,heavy=false){
   return
  }
  if(heavy){
-  hit(151,kind==='snow'?.135:.14,.31,0,65)
+  hit(118,kind==='snow'?.085:.11,.22,0,54)
   if(kind!=='snow'){
-   // Keep some weight in the midrange on small laptop speakers.
-   hit(406,.092,.24,.041,183)
-   hit(kind==='grass'?2100:880,.17,.27,.053)
+   hit(320,.055,.16,.025,140)
   }
  }
 }
@@ -423,18 +421,22 @@ const pavedFootprint=(()=>{
 })()
 function supportsGrass(x,z){
  if(teachingPavement(x,z))return false
- if(pavedFootprint(x,z))return false
- if(onCourtDeck(x,z,.95))return false
- if(onNewPath(x,z)||onRoad(x,z,2.7)||abs(x)<22.4&&z>-182.4||Math.hypot(x,z-tz)<hallPlaza+.4)return false
+ if(isFieldGround(x,z))return false
+ if(onCourtDeck(x,z,1.15))return false
+ if(abs(x-pondX)<7.4&&abs(z-pondZ)<7.4)return false
+ if(onNewPath(x,z)||onRoad(x,z,2.7)||nearGardenWay(x,z,.55)||abs(x)<23&&z>-183&&z<6||Math.hypot(x,z-tz)<hallPlaza+.5)return false
+ if(pavedFootprint(x,z)||pavedFootprint(x-.45,z)||pavedFootprint(x+.45,z)||pavedFootprint(x,z-.45)||pavedFootprint(x,z+.45))return false
+ if(surfaceAt(x,z)!=='grass')return false
  for(const b of blocks){
   const u=x-b.x,v=z-b.z
-  if(abs(u*b.c-v*b.s)<b.w+.36&&abs(u*b.s+v*b.c)<b.d+.36)return false
+  if(b.round){if(Math.hypot(u,v)<b.w+.55)return false;continue}
+  if(abs(u*b.c-v*b.s)<b.w+.45&&abs(u*b.s+v*b.c)<b.d+.45)return false
  }
  for(const {box,kind,inv,bounds} of flatSurfaces){
-  if(kind==='grass'||x<box.min.x-.36||x>box.max.x+.36||z<box.min.z-.36||z>box.max.z+.36)continue
+  if(kind==='grass'||x<box.min.x-.45||x>box.max.x+.45||z<box.min.z-.45||z>box.max.z+.45)continue
   if(!inv)return false
   const q=V(x,box.max.y,z).applyMatrix4(inv)
-  if(q.x>=bounds.min.x-.4*Math.hypot(inv.elements[0],inv.elements[8])&&q.x<=bounds.max.x+.4*Math.hypot(inv.elements[0],inv.elements[8])&&q.y>=bounds.min.y-.4*Math.hypot(inv.elements[1],inv.elements[9])&&q.y<=bounds.max.y+.4*Math.hypot(inv.elements[1],inv.elements[9]))return false
+  if(q.x>=bounds.min.x-.45*Math.hypot(inv.elements[0],inv.elements[8])&&q.x<=bounds.max.x+.45*Math.hypot(inv.elements[0],inv.elements[8])&&q.y>=bounds.min.y-.45*Math.hypot(inv.elements[1],inv.elements[9])&&q.y<=bounds.max.y+.45*Math.hypot(inv.elements[1],inv.elements[9]))return false
  }
  return true
 }
@@ -444,9 +446,8 @@ for(const {o} of meadowTiles){
  const matrix=new T.Matrix4()
  for(let i=0;i<o.count;i++){
   o.getMatrixAt(i,matrix)
-  const x=Math.round(matrix.elements[12]*4)/4,z=Math.round(matrix.elements[14]*4)/4,key=x*8192+z
-  if(!grassCache.has(key))grassCache.set(key,supportsGrass(x,z))
-  if(grassCache.get(key)&&!pavedFootprint(matrix.elements[12],matrix.elements[14])&&surfaceAt(matrix.elements[12],matrix.elements[14])==="grass")o.setMatrixAt(count++,matrix)
+  const x=matrix.elements[12],z=matrix.elements[14]
+  if(supportsGrass(x,z))o.setMatrixAt(count++,matrix)
  }
  o.count=count;o.instanceMatrix.needsUpdate=true
 }

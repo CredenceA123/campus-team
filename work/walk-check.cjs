@@ -168,6 +168,7 @@ try{
   test(abs(u-fx-38*r.s)<.01,[r.name,'通往跑道',u])
   test(hit(...P(50.35,straightEnd+1.28)),r.name+' 灯杆')
  }
+ test(Math.abs((fx+41.35-stoneX)*siteScale-2.5)<1e-6,'校训石左移距离')
  test(hit(stoneX,stoneZ)&&!hit(-160.75,-234.9),'校训石新旧底座')
  test(travel(stoneX,stoneZ+3,0,-.08,60)[2]>stoneZ+.6,'校训石正面')
  test(travel(stoneX,stoneZ+2,.08,0,70)[0]>stoneX+5.4,'绕开校训石')
@@ -327,6 +328,8 @@ for(let i of [4,5,6,8]){
  test(size.distanceTo(V(.9721077217658208,2.710309456689913,.5127751633797075))<.00001,"学生与接力版10同尺寸")
  test(stats.bike.every(v=>Math.abs(v-1.953125)<.0001),"骑行车与环境同步")
  for(let z of [-43,-92,-141]){
+    test(hit(-25.65,z+11.65)&&!hit(-25.65,z+10.35),['门廊薄墙',z])
+    test(hit(-114,z+12)&&!hit(-114,z),['西端低楼与凹院',z])
     let [x,y,v]=travel(-30.94,z+16,0,-.08,145)
     test(v<z+9.8-doorInset&&v>z+9.1-doorInset&&y>.48,['门廊台阶',x,y,v])
  }
@@ -355,12 +358,12 @@ for(let i of [4,5,6,8]){
  test(travel(44,-257,.125,0,244)[0]>74,'北面接路')
  test(travel(62,-218,.125,0,100)[0]>74,'南面接路')
  test(travel(70,-257,0,.125,312)[2]>-219,'食堂外墙人行道')
- home();return stats
+  home(true);return stats
  })
  console.log(JSON.stringify(report))
  fs.writeFileSync('positions.json',JSON.stringify(await p.evaluate(()=>({px,pz,sxGarden,szGarden,gardenPaths,blocks:blocks.filter(o=>o.w*o.d>2),trees,fx,fz}))))
  await p.evaluate(()=>go(13));await p.waitForFunction(()=>!dirty);await p.screenshot({path:'look.jpg'})
- await p.evaluate(()=>{north();pitch=1.38;dist=298;target.set(-5,1,-254);dirty=true});await p.waitForFunction(()=>!dirty);await p.screenshot({path:'north.jpg'})
+  await p.evaluate(()=>{window.__campusAerialAllowed=true;window.__campusApplyAerialAccess(true);north();pitch=1.38;dist=298;target.set(-5,1,-254);dirty=true});await p.waitForFunction(()=>!dirty);await p.screenshot({path:'north.jpg'})
  await p.click('#mapOpen');await p.locator('#places button').nth(26).click()
  await p.waitForFunction(()=>!dirty)
  await p.keyboard.down('w');await p.waitForTimeout(620);await p.keyboard.up('w')

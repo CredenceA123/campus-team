@@ -41,9 +41,11 @@ function rtPatchFoliage(material, isDepth) {
         {
           vec3 lv=normalize(cameraPosition-vRtLeafW);
           vec3 ln=normalize(inverseTransformDirection(normal,viewMatrix));
-          float back=pow(clamp(dot(lv,rtLeafSunDir)*.5+.5,0.,1.),1.5)*max(dot(-ln,rtLeafSunDir)*.6+.25,0.);
-          outgoingLight+=diffuseColor.rgb*vec3(1.,.72,.36)*back*rtLeafSunPower*.42;
-          outgoingLight+=diffuseColor.rgb*vec3(.50,.53,.44)*rtLeafAmbient;
+          float back=pow(clamp(dot(lv,rtLeafSunDir)*.5+.5,0.,1.),1.6)*max(dot(-ln,rtLeafSunDir)*.62+.25,0.);
+          float shade=mix(.84,1.08,clamp(ln.y*.5+.5,0.,1.));
+          outgoingLight*=shade;
+          outgoingLight+=diffuseColor.rgb*vec3(.96,.78,.46)*back*rtLeafSunPower*.38;
+          outgoingLight+=diffuseColor.rgb*vec3(.44,.49,.44)*rtLeafAmbient;
         }
         #include <opaque_fragment>`);
     }
@@ -179,15 +181,19 @@ function rtIsGrassAllowed(x, z) {
   if (teachingPavement(x,z)) return false;
   if (x < -282 || x > 138 || z < -434 || z > 28) return false;
   if (hit(x, z, true)) return false;
-  if (onRoad(x, z, .95) || nearGardenWay(x, z, .5)) return false;
-  if (Math.abs(x) < 23 && z > -180 && z < 4) return false;
+  if (onRoad(x, z, 2.7) || nearGardenWay(x, z, .65)) return false;
+  if (Math.abs(x) < 23 && z > -183 && z < 6) return false;
   if (isFieldGround(x, z)) return false;
+  if (onCourtDeck(x, z, 1.15)) return false;
+  if (Math.abs(x - pondX) < 7.4 && Math.abs(z - pondZ) < 7.4) return false;
   if (x > -270 && x < -136 && z > -181 && z < -15) return false;
   if (x > -138 && x < 70 && Math.abs(z + 205) < 11.5) return false;
   if (x > -118 && x < 55 && z > -331 && z < -269) return false;
   if (x > 82 && x < 136 && z > -61 && z < -2) return false;
   if (x > 24 && x < 68 && z > -53 && z < -33) return false;
   if (x > 32 && x < 115 && z > -145 && z < -110) return false;
+  if (typeof surfaceAt === 'function' && surfaceAt(x, z) !== 'grass') return false;
+  if (typeof supportsGrass === 'function' && !supportsGrass(x, z)) return false;
   return true;
 }
 function rtCreateGrass() {

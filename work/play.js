@@ -5,7 +5,7 @@ const outdoor=[
  ['校门',0,14,0,-.08],['心声广场',11,-45,.51,-.16],['介子楼',teachingEntranceX,-28.25,0,.03],['林宗楼',teachingEntranceX,-77.25,0,.03],['彦博楼',teachingEntranceX,-126.25,0,.03],['行政楼',17,-18,-.77,-.21],['实验楼',17,-115,-.53,-.21],['礼堂正门',-5,-163,-.11,-.19],['综合楼①',30,-165,-.65,-.21],['钟楼',-107,-187,1.02,-.25],
  ['篮球场',-204,-102,0,.07],['田径场',-184,-304,1.14,.08],['时光路',-132,-227,0,.04],['小绵山 · 1区亭子',px+10,pz+.2,pi/2,-.176],['女生公寓1号',-125,-378.5,-pi/2,-.16],['银杏树下',-17,-43,.13,.25],['教学楼庭院',-57,-61,1.06,-.08],['女生公寓2号',-125,-378.5,-pi/2,-.16],['男生公寓1号',51,-378.5,pi/2,-.16],['男生公寓2号',51,-378.5,pi/2,-.16],
  ['知辛阁 · 旧食堂',60,-318,-pi/2,-.174],['允升堂',66,-227,-1.76,-.12],['澡堂',65,-378.5,-pi/2,-.14],['开水房',100,-378.5,-pi/2,-.14],['综合楼②',15,-68,-.58,-.19],['东校门',128,-277,-pi/2,-.135],
- ...fieldExits.slice(0,3).map(r=>[r.name,r.x,r.z0+r.t*6,r.t<0?pi:0,.09]),['南侧水池',-222,-197,1.02,.22],['主席台',fx-36,fz,pi/2,-.13],['升旗台',fx+37,fz,-pi/2,-.26],['地下车库',garageX,-14,0,.06],['电动车棚',shedX,shedZ+shedD/2+4,0,.01],['孔子像',0,statueFront+3.45,0,-.155],['球场群雕',-154,-98,-pi/2,-.21],['校训石',stoneX,stoneZ+5.4,0,.038],['光荣榜',64.15,-207,pi/2,0],['东看台',fx+38,fz+21,-pi/2,-.04],['庭院长椅',-77,-116.55,.2,.24],['西北口',-242,-430,pi,.09],['综合楼北门',38,-260,pi-.59,-.18],['操场东路',-139.3,-310,0,-.05],['彦博楼门廊',-31,-126,0,-.06]
+ ...fieldExits.slice(0,3).map(r=>[r.name,r.x,r.z0+r.t*6,r.t<0?pi:0,.09]),['南侧水池',-222,-197,1.02,.22],['主席台',fx-36,fz,pi/2,-.13],['升旗台',fx+37,fz,-pi/2,-.26],['地下车库',garageX,-14,0,.06],['电动车棚',shedX,shedZ+shedD/2+4,0,.01],['孔子像',0,statueFront+3.45,0,-.155],['球场群雕',-154,-98,-pi/2,-.21],['校训石',stoneX,stoneZ+5.4,0,.038],['光荣榜',64.15,-207,pi/2,0],['东看台',fx+38,fz+21,-pi/2,-.04],['庭院长椅',-77,-116.55,.2,.24],['西北看台',fx-41.38,fz+sprintStart-3,pi,.09],['综合楼北门',38,-260,pi-.59,-.18],['操场东路',-139.3,-310,0,-.05],['彦博楼门廊',-31,-126,0,-.06]
 ]
 const spots=[...outdoor,['教室',1.36,6.85,.185,-.12],['教学走廊',5.97,5.32,.08,.04],['宿舍内景',28,3.3,0,.05],['礼堂内景',-40,23.65,-.21,-.12]]
 let roomName=''
@@ -34,6 +34,27 @@ function animateStudent(dt,run){
   }
   return
  }
+ // 直升机引爆跳机坠落动作：头朝下倒栽葱坠落，四肢惊慌乱晃，接近地面时自动翻正缓冲落地
+ if(typeof heliFall!=='undefined'&&heliFall&&air>.05){
+  const tt=uTime.value,inv=clamp((air-.35)/1.35,0,1)
+  body.position.set(.055*sin(tt*11)*inv,(.901+.22*inv)+air,.045*cos(tt*9.5)*inv).multiplyScalar(humanScale)
+  body.rotation.set((pi-.2*sin(tt*9.3))*inv,sin(tt*3.4)*.42*inv,.28*sin(tt*7.7)*inv)
+  studentChest.rotation.set(.24*sin(tt*13)*inv,.28*cos(tt*10.5)*inv,.22*sin(tt*11.5)*inv)
+  studentHead.rotation.set((-.36+.26*sin(tt*15))*inv,.35*sin(tt*12.3)*inv,.18*cos(tt*14)*inv)
+  for(const {t,thigh,shin,foot,arm,fore,wrist} of legs){
+   const ph=t<0?0:2.35
+   const legWave=sin(tt*18.5+ph),legCross=cos(tt*14.8+ph*1.4)
+   const armWave=sin(tt*21.5+ph*1.15),armSide=cos(tt*17.2+ph*.85)
+   thigh.rotation.set((.32+.88*legWave)*inv,.24*legCross*inv,t*(.34+.3*abs(legCross))*inv)
+   shin.rotation.x=(-.58-.78*max(0,sin(tt*19.5+ph+.8)))*inv
+   foot.rotation.set(.42*sin(tt*23+ph)*inv,0,t*.18*legWave*inv)
+   arm.rotation.set((2.15+.82*armWave)*inv,.36*armSide*inv,t*(.82+.58*armSide)*inv)
+   fore.rotation.set((.48+.68*abs(cos(tt*22.5+ph)))*inv,0,-t*.28*inv)
+   wrist.rotation.set(.42*sin(tt*26+ph)*inv,0,t*.26*cos(tt*23+ph)*inv)
+  }
+  return
+ }
+ body.rotation.x=body.rotation.z=0
  if(riding){
   body.position.set(0,.889,.049)
   body.rotation.set(0,0,0);studentChest.rotation.set(-.14,0,0);studentHead.rotation.set(.12,0,0)
@@ -498,16 +519,21 @@ function park(step){
  currentBike=null;vehicleModels[rideType].visible=riding=false;speed=0;actor.rotation.x=0
 }
 function resetMotion(){basketball.stop();park(false);if(window.heliReset)heliReset();air=vy=speed=0}
+function nearClassPc(){
+ return inside&&roomName==='教室'&&Math.hypot(actor.position.x,actor.position.z+3.6)<4.2
+}
 function actions(){
  $('bell').hidden=!(riding&&rideType===1)
  $('vehicle').hidden=inside||!mode||flying||riding
  $('actions').hidden=!mode;$('ride').hidden=inside||!mode||flying;$('jump').hidden=riding||flying
  $('ride').textContent=riding?'下车 · E':nearby()?'上车 · E':'召车 · E'
- const hb=$('heliBtn'),bb=$('boomBtn')
+ const hb=$('heliBtn'),bb=$('boomBtn'),pb=$('pcBtn')
  if(hb){hb.hidden=inside||!mode;hb.textContent=flying?'降落 · F':(typeof heliNear==='function'&&heliNear())?'登机 · F':'直升机 · F'}
  if(bb){bb.hidden=inside||!mode||!(flying||(typeof heliOut!=='undefined'&&heliOut))}
- if(mode)$('help').textContent=flying?'W/S 前后飞行　·　A/D 转向　·　空格上升 / Shift 下降　·　F 降落　·　G 引爆跳机':riding?(rideType===1?'Q 响铃　·　':'')+'W 前进　·　S 刹车 / 倒车　·　A D 转向　·　E 下车　·　F 直升机':'WASD 移动　·　P 切换步速　·　空格跳跃'+(inside?(abs(actor.position.x)<10?'　·　O 开关门':''):'　·　V 切换车型　·　E 上下车　·　F 直升机')+'　·　M 地图'
+ if(pb){pb.hidden=!mode||!nearClassPc()}
+ if(mode)$('help').textContent=flying?'W/S 前后飞行　·　A/D 转向　·　空格上升 / Shift 下降　·　F 降落　·　G 引爆跳机':riding?(rideType===1?'Q 响铃　·　':'')+'W 前进　·　S 刹车 / 倒车　·　A D 转向　·　E 下车　·　F 直升机':'WASD 移动　·　P 切换步速　·　空格跳跃'+(inside?(nearClassPc()?'　·　R 使用多媒体':'')+(abs(actor.position.x)<10?'　·　O 开关门':''):'　·　V 切换车型　·　E 上下车　·　F 直升机')+'　·　M 地图'
 }
+if($('pcBtn'))$('pcBtn').onclick=e=>{e.currentTarget.blur();if(nearClassPc()&&window.__openClassPc)window.__openClassPc()}
 function mount(){
  if(inside||flying||air||vy||basketball.busy)return
  if(!mode)switchMode(1)
@@ -553,6 +579,17 @@ function drive(dt,dx,dz){
  if(n||steer)dirty=true
 }
 const buttons=['航拍','第三人称','第一人称'].map((v,i)=>{let b=document.createElement('button');b.innerHTML=ico(paths[i])+' '+v;b.onclick=()=>{b.blur();switchMode(i)};$('modes').append(b);return b})
+function aerialAllowed(){return window.__campusAerialAllowed !== false}
+const aerialNavButtons=[['rtAerial','先看校园全景'],['overview','全校鸟瞰（F）'],['north','北区鸟瞰（N）'],['home','回到校门（H）']];
+window.__campusApplyAerialAccess=function(flag){
+ let ok=flag===undefined?aerialAllowed():flag===true;
+ for(const [id,orig] of aerialNavButtons){const el=$(id);if(!el)continue;el.disabled=!ok;if(id==='rtAerial')el.textContent=ok?'先看校园全景':'先看校园全景 · 未开启';if(ok){if(orig==='先看校园全景')el.removeAttribute('title');else el.title=orig;}else el.title='航拍视角暂未开放 · 管理员后台可开启';}
+ if(buttons[0]){buttons[0].disabled=!ok;buttons[0].title=ok?'航拍视角 · 自由环绕校园':'航拍视角暂未开放 · 管理员后台可开启';}
+ if(!ok&&mode===0&&!touring&&typeof rtState!=='undefined'&&rtState.started){
+  switchMode(1);
+  if(typeof rtToast==='function')rtToast('管理员已关闭航拍视角，已切回第三人称');
+ }
+};
 let timePhase=1 // 0:清晨 1:晴午 2:晚霞 3:夜景
 const timeLabels=['清晨','晴午','晚霞','夜景']
 function light(){
@@ -596,7 +633,11 @@ function easeLook(dt){
  if(Math.abs(lookX)<.00001)lookX=0
  if(Math.abs(lookY)<.00001||pitch===1.22||pitch===-1.14)lookY=0
 }
-function switchMode(i,reset=true){
+function switchMode(i,reset=true,force=false){
+ if(i===0&&!force&&!aerialAllowed()){
+  if(typeof rtToast==='function')rtToast('航拍视角暂未开放 · 管理员后台可开启');
+  return false;
+ }
  if(i&&teachingLevel)showTeachingLevel(0)
  lookX=lookY=0
  if(!i)resetMotion()
@@ -650,8 +691,8 @@ function enterSpot(i){
 }
 
 
-function home(){resetMotion();dormReturn=null;inside=room.visible=false;land.visible=world.visible=true;target.set(0,5.4,-54);actor.position.set(0,.1,14);yaw=0;pitch=.214;dist=innerWidth<innerHeight?123:107;switchMode(0,false)}
-$('home').onclick=home
+function home(force){if(window.__closeClassPc&&window.__isClassPcOpen&&window.__isClassPcOpen())window.__closeClassPc();if(!force&&!aerialAllowed()){if(typeof rtToast==='function')rtToast('航拍视角暂未开放 · 管理员后台可开启');return false}resetMotion();dormReturn=null;inside=room.visible=false;land.visible=world.visible=true;target.set(0,5.4,-54);actor.position.set(0,.1,14);yaw=0;pitch=.214;dist=innerWidth<innerHeight?123:107;switchMode(0,false,true);return true}
+$('home').onclick=()=>home()
 // 分块碰撞，水平面用圆与朝向盒相交。显式墙、自动道具和室内各自判定。
 const buckets=new Map()
 function cellKey(x,z){return Math.floor(x/8)*1024+Math.floor(z/8)}
@@ -691,6 +732,17 @@ function walkY(x,z,reference=actor.position.y){
  if(inside)return classroomFloor(x,z)
  const teachingY=teachingWalkHeight(x,z,reference)
  if(teachingY!==null)return teachingY
+ // Feet rest on the submerged floor, keeping the coping jumpable in both directions.
+ if(abs(x)<=5.65)for(const centre of plazaPools){
+  const dz=abs(z-centre)
+  if(dz>12.5)continue
+  if(abs(x)<2.75&&dz<8.55)return .512
+  if(abs(x)<=3.03&&dz<=8.84)return .728
+  if(dz<1.14&&abs(x)>3.03)return .444
+  return abs(x)<=5.4&&dz<=12.3?.412:.342
+ }
+ const pondEdge=max(abs(x-pondX),abs(z-pondZ))
+ if(pondEdge<=6.58)return pondEdge>=6.08?.398:.04
  const west=westSteps.edge-x
  if(west>=0&&west<westSteps.tread*westSteps.count){
   const tier=Math.floor(west/westSteps.tread)
@@ -719,6 +771,7 @@ function walkY(x,z,reference=actor.position.y){
  const dx=fx-46.62-x,side=abs(z-fz)
  if(side<=9.2&&dx>=0&&dx<4.79)return fieldBed+.044+stageRise
  if(abs(side-8.27)<.79&&dx<0&&dx>=-1.1)return fieldBed+.044+stageRise*(stageSteps-Math.ceil(-dx/stageTread))/stageSteps
+ if(x<=fx-36.06&&x>=fx-46.7&&z>=fz+sprintStart-4&&z<=fz-42.18)return fieldBed+.072
  let r=Math.hypot(x-fx,max(0,abs(z-fz)-42.18))
  return fieldLevel(x,z)+(r<=36.5?.073:r<46.7?.065:.044)
  }
@@ -753,6 +806,7 @@ function hit(x,z,camera=false,eyeY=null,skip=null,floorY=null){
  if(inside)return interiorHit(x,z,camera,eyeY)
  if(!camera&&bikeHit(x,z,skip))return true
  if(x< -280||x>(abs(z+277)<6?146:abs(z+269)<16?140.5:136.4)||z< -433||z>27)return true
+ if(window.campusDamageAt?.(x,eyeY??walkY(x,z)+1,z))return false
  const list=buckets.get(cellKey(x,z));if(!list)return false
  const rad=(camera?.19:.36)*(riding?1:humanScale)
  for(let o of list){
@@ -812,7 +866,7 @@ function move(dx,dz){
    }
   }
  }else if(dormReturn&&p.x>15&&abs(p.x-28)<1.18&&p.z>3.77&&z>0){
-  let [xx,zz,a]=dormReturn;dormReturn=null;home();p.set(xx,walkY(xx,zz),zz);yaw=a;pitch=0;switchMode(2,false);return true
+  let [xx,zz,a]=dormReturn;dormReturn=null;home(true);p.set(xx,walkY(xx,zz),zz);yaw=a;pitch=0;switchMode(2,false);return true
  }
  if(!inside&&p.distanceTo(sun.target.position)>34)light()
  let a=atan2(-x,-z)-actor.rotation.y;actor.rotation.y+=atan2(sin(a),cos(a))*.34
@@ -892,6 +946,7 @@ function advanceClassDoors(dt){
 }
 onkeydown=e=>{if(window.__rtKeyFilter&&window.__rtKeyFilter(e))return;if(window.__rtBlockGameplay)return;if(e.code==='KeyM'&&!e.repeat){if(document.pointerLockElement)document.exitPointerLock?.();showMap();return}if($('dlg').open)return;
  if(e.code==='KeyO'&&inside&&mode){if(!e.repeat)cycleClassDoor();return}
+ if(e.code==='KeyR'&&nearClassPc()&&window.__openClassPc){if(!e.repeat){e.preventDefault();window.__openClassPc();}return}
  if(e.code==='KeyP'&&mode&&!riding&&!flying){if(!e.repeat)setPace(pace+1);return}
  if(e.code==='KeyQ'&&riding&&rideType===1){if(!e.repeat)ringBell();return}
  if(e.code==='KeyV'){if(!e.repeat)chooseVehicle();return}
@@ -946,6 +1001,7 @@ for(const [x,z] of westVolleyball){
 draw(-193,-11,27,10,'#7592a4');draw(garageX,-150.5,2*garageHalf,35,'#778184')
 draw(fx,fz,122,188,'#cec5ab')
 ctx.beginPath();ctx.roundRect(fx-47,fz-89,94,178,46);ctx.fillStyle='#c77961';ctx.fill();draw(fx,fz,68,105,'#95ba76')
+draw(fx-41.38,fz+sprintStart/2,10.64,-sprintStart,'#c77961')
 for(const r of fieldExits)draw(r.x,r.z0+(r.t<0?7.25:-.5),r.width,r.t<0?14.5:28,'#fff9e9')
 for(let o of blocks){
  if(o.w*o.d<3)continue
@@ -981,8 +1037,8 @@ function chart(){
  for(let c of [mc,rc]){c.save();c.translate(c===mc?x:128,c===mc?y:128);c.rotate(-yaw);c.fillStyle='#d64b27';c.lineWidth=3;c.strokeStyle='white';c.beginPath();c.moveTo(0,-19);c.lineTo(12,12);c.lineTo(0,7);c.lineTo(-12,12);c.closePath();c.fill();c.stroke();c.restore()}}
 spots.forEach(([name],i)=>{let b=document.createElement('button');b.innerHTML='<b>'+(i+1)+'</b>'+name;b.onclick=()=>go(i);$('places').append(b)})
 $('map').onclick=e=>{let r=$('map').getBoundingClientRect(),x=e.offsetX*920/r.width,y=e.offsetY*960/r.height;let k=marks.find(m=>Math.hypot(x-m.x,y-m.y)<22);if(k)go(k.i)}
-function overview(){home();dist=max(cam.aspect<.8?443:578, (cam.aspect<.8?397:530)/cam.aspect);pitch=1.49;target.set(-65,0,-207);yaw=0;dirty=true}
-function north(){home();dist=max(308,(cam.aspect<.8?295:388)/cam.aspect);pitch=1.12;target.set(-24,0,-310);yaw=0;dirty=true}
+function overview(){if(!home())return;dist=max(cam.aspect<.8?443:578, (cam.aspect<.8?397:530)/cam.aspect);pitch=1.49;target.set(-65,0,-207);yaw=0;dirty=true}
+function north(){if(!home())return;dist=max(308,(cam.aspect<.8?295:388)/cam.aspect);pitch=1.12;target.set(-24,0,-310);yaw=0;dirty=true}
 $('north').onclick=north
 $('overview').onclick=overview
 function showMap(){stop();if($('dlg').open)$('dlg').close();else{chart();$('dlg').showModal()}}
@@ -1013,8 +1069,8 @@ $('fps').onclick=()=>{location.hash=safeMode?'normal':'safe';location.reload()}
 let touring=0
 function tourBtn(){ $('tour').innerHTML=ico(touring?'M6 5h4v14H6zM14 5h4v14h-4z':'M6 4l14 8-14 8Z')+'<span>'+(touring?'停止':'导览')+'</span>' }
 tourBtn()
-function cancelTour(){if(!touring)return;touring=0;tourBtn();dirty=true}
-$('tour').onclick=()=>{if(touring){cancelTour();return}home();touring=performance.now();tourBtn()}
+function cancelTour(){if(!touring)return;touring=0;tourBtn();dirty=true;if(!aerialAllowed()&&mode===0)switchMode(1)}
+$('tour').onclick=()=>{if(touring){cancelTour();return}home(true);touring=performance.now();tourBtn()}
 for(let event of ['pointerdown','keydown','wheel'])window.addEventListener(event,e=>{if(!e.target.closest?.('#tour'))cancelTour()},{capture:true})
 const route=[
  [0,6,-54,0,.212,107],[0,6,-68,0,.31,110],[0,5,-108,-.23,.38,101],[-15,4,-182,-.56,.49,146],[-92,5,-211,-.52,.68,212],[-183,4,-293,-.9,.63,180],[-198,3,-330,-1.62,.38,124],[-137,8,-216,-2.34,.33,142],[-68,0,-213,-2.98,.95,413],[-64,0,-205,-4.62,1.25,476],[-31,3,-302,-5.83,.61,53],[28,6,-330,-6.78,.64,134],[54,6,-265,-6.98,.61,123],[-24,0,-127,-5.83,.74,289],[0,6,-54,-tau,.212,107]]
@@ -1385,7 +1441,7 @@ function frame(now){
    actor.position.x+=(sx-actor.position.x)*min(1,dt*8)
    actor.position.z+=(sz-actor.position.z)*min(1,dt*8)
   }
-  if(air<=0){if(vy< -2.4&&!riding)stepSound(0,true);air=vy=0;if(!inside)actor.position.y=walkY(actor.position.x,actor.position.z);actions()}
+  if(air<=0){if(vy< -2.4&&!riding)stepSound(0,true);air=vy=0;if(typeof heliFall!=='undefined')heliFall=false;if(!inside)actor.position.y=walkY(actor.position.x,actor.position.z);actions()}
   dirty=true
  }
  if(flying)flyHeli(dt,dx,dz)
@@ -1398,6 +1454,7 @@ function frame(now){
  if(!inside&&meadowTiles.some(t=>(t.center.x-cam.position.x/siteScale)**2+(t.center.z-cam.position.z/siteScale)**2+(cam.position.y/siteScale)**2<625))dirty=true
  if(foliageEnabled.value&&!inside&&cam.position.y/siteScale<24&&leafSources.some(([x,z])=>Math.hypot(x-cam.position.x/siteScale,z-cam.position.z/siteScale)<34))dirty=true
  if(dirty){
+ if(mode&&inside&&$('pcBtn')){const showPc=nearClassPc();if($('pcBtn').hidden===showPc){$('pcBtn').hidden=!showPc;actions()}}
  if(mode&&!inside&&!riding&&!flying){let label=nearby()?'上车 · E':'召车 · E';if($('ride').textContent!==label)$('ride').textContent=label;if($('heliBtn')&&typeof heliNear==='function'){let hl=heliNear()?'登机 · F':'直升机 · F';if($('heliBtn').textContent!==hl)$('heliBtn').textContent=hl}}
  basketball.advance(dt,run)
  animateStudent(dt,basketball.busy||run)
@@ -1447,6 +1504,6 @@ function frame(now){
  scene.fog.density=inside?.013:mode?.0023:clamp(.245/dist,.00034,.00212)
  scene.fog.density/=siteScale;if(!inside)for(const part of staticParts)part.o.visible=!mode||flying||part.center.distanceToSquared(cam.position)<part.limit*part.limit
  for(const tile of meadowTiles)tile.o.visible=!inside&&!snowy&&tile.center.distanceToSquared(cam.position)<max(tile.limit,grassRadius.value+16)**2
- fillGrass(cam.position);fillDistantGrass(cam.position);drift(cam.position);blowLeaves(cam.position,dt);cam.position.multiplyScalar(siteScale);winterFrame(dt);updateDriveAudio();captureClassroom();render.render(scene,cam);renderedWinterFrames++;dirty=false}
+ fillGrass(cam.position);fillDistantGrass(cam.position);drift(cam.position);blowLeaves(cam.position,dt);cam.position.multiplyScalar(siteScale);winterFrame(dt);updateDriveAudio();captureClassroom();window.updateCampusFX?.(dt);render.render(scene,cam);renderedWinterFrames++;dirty=false}
  requestAnimationFrame(frame)}
-window.__startCampus=()=>Promise.all(jxMaps).then(()=>{home();actor.position.set(0,walkY(0,14),14);yaw=0;pitch=.08;switchMode(1,false);last=fpsLast=performance.now();frame(last);$('load').style.display='none';window.ready=true})
+window.__startCampus=()=>Promise.all(jxMaps).then(()=>{home(true);actor.position.set(0,walkY(0,14),14);yaw=0;pitch=.08;switchMode(1,false);last=fpsLast=performance.now();frame(last);$('load').style.display='none';window.ready=true})

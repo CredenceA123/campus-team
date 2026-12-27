@@ -123,7 +123,7 @@ const __gate = await startTestGate();
   await p.click('#dunk')
   assert(await p.evaluate(()=>basketball.busy))
   assert(await p.evaluate(()=>{
-   home();tick()
+   home(true);tick()
    return !basketball.busy&&!actor.getObjectByName('篮球').visible
   }))
   assert.deepEqual(errors,[])
