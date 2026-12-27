@@ -794,9 +794,9 @@ for(let {area,base,g,m,inst} of batches.values()){
  if(area==='小绵山 · 石径'||(area==='小绵山 · 亭子'&&y+hh<=level+.34))continue
  let w=Math.hypot(e[0],e[2]),d=Math.hypot(e[8],e[10])
  if((w<.025||d<.025)&&m!==teachingGlass)continue
- const f=g===cube?.5:1
+ const f=(g===cube||g.userData.holly) ? .5 : 1
  if(g!==cube&&abs(e[5])<Math.hypot(e[4],e[6]))continue
- let o={x,z,w:w*f,d:d*f,c:e[0]/w,s:-e[2]/w,top:y+hh,bottom:y-hh,round:g!==cube,teaching}
+ let o={x,z,w:w*f,d:d*f,c:e[0]/w,s:-e[2]/w,top:y+hh,bottom:y-hh,round:g!==cube&&!g.userData.holly,teaching}
  if(half===1&&o.w>2.5)continue
  registerObstacle(o)
  }
@@ -833,9 +833,14 @@ function walkY(x,z,reference=actor.position.y){
  if(x>=-38.32&&x<=-20.68)for(let center of [-43,-92,-141]){
   const v=z-center
   if(x< -36.25)continue
-  if(v>=6.34&&v<=8.91&&x>=-27.12)return x< -21.6?.494:x< -21.14?.334:.174
-  if(x> -24.25&&x<=-21.6&&v>=8.9&&v<=12.48)return v<11.57?.499:v<12.025?.344:.189
-  if(x> -27.06&&v>12)continue
+  const r=porchRamp
+  if(v>16.66&&v<=18.96&&x>=-23.3&&x<=-20.68)return .083
+  if(x> -24.25&&x<=r.x+r.width/2&&v>=9.42&&v<=r.toe){
+   if(v<=r.top)return .499
+   if(x>=r.x-r.width/2)return porchRampHeight(v)+.005
+   return v<12.51?.499:v<12.965?.344:v<13.42?.189:.083
+  }
+  if(x>=-36.65&&x<=-20.85&&v>=12&&v<=16.66&&(x> -27.06||v>13.42))return .083
   if(v>=8.88&&v<=8.94&&x<=-24.25)return .499
   if(x<=-24.25&&v>=8.9-(x<=-27.12?doorInset:0)&&v<=13.42)return v<12.51?.499:v<12.965?.344:.189
  }

@@ -18,6 +18,17 @@ const {chromium}=require('playwright'),{startTestGate}=require('./gate-test-help
      if(!land.children.some(o=>o.name.startsWith(name)))throw Error('floor '+name)
     }
     if(hit(-25.56,b.z+10.34)||!hit(-25.56,b.z+11.69))throw Error('wall '+b.name)
+    const r=porchRamp
+    if(!hit(-22.9,b.z+9.42))throw Error('glass return '+b.name)
+    for(const direction of [1,-1]){
+     const start=b.z+(direction===1?r.toe+1.35:r.top-.68)
+     actor.position.set(r.x,walkY(r.x,start),start)
+     riding=true;rideType=0;speed=0;yaw=direction===1?0:pi
+     const finish=b.z+(direction===1?r.top-.55:r.toe+1.1)
+     for(let n=0;n<210&&(actor.position.z-finish)*direction>0;n++)drive(1/60,0,-.29)
+     if((actor.position.z-finish)*direction>0)throw Error('ramp '+[b.name,direction,actor.position.z-b.z,actor.position.y])
+     riding=false;speed=0;actor.rotation.set(0,0,0)
+    }
     yaw=0
     actor.position.set(teachingEntranceX,walkY(teachingEntranceX,b.z+14.75,0),b.z+14.75)
     const door=lobbyDoors.find(d=>Math.abs(d.z-b.z)<10)
@@ -109,6 +120,6 @@ const {chromium}=require('playwright'),{startTestGate}=require('./gate-test-help
   await page.waitForFunction(()=>campusFX.damage>0,null,{timeout:22000})
   await page.keyboard.press('F7')
   await page.keyboard.press('F6')
-  console.log('PASS teaching entries, avatars, launcher, indoor/outdoor impacts, vault both sides, pools, live jump, rock, auditorium and both garage ramps')
+  console.log('PASS scooter ramps both ways, teaching entries, avatars, launcher, indoor/outdoor impacts, vault both sides, pools, live jump, rock, auditorium and both garage ramps')
  }finally{await browser?.close();await gate.stop()}
 })().catch(e=>{console.error(e);process.exitCode=1})

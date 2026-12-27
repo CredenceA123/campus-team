@@ -1,6 +1,12 @@
 const priorScale=1.5625, enlargement=1.25, siteScale=priorScale*enlargement, humanScale=1/enlargement
 const lectureRadius=7.6
-const doorInset=5/siteScale
+const doorInset=.48
+// The east stair landing and scooter run share the same levels as the porch.
+const porchRamp={x:-21.59,width:1.48,top:12,toe:16.2,high:.49,low:.084}
+function porchRampHeight(v){
+ const r=porchRamp
+ return r.high+(r.low-r.high)*clamp((v-r.top)/(r.toe-r.top),0,1)
+}
 const T=THREE, V=(...a)=>new T.Vector3(...a), C=c=>new T.Color(c), pi=Math.PI, tau=pi*2,{sin,cos,sqrt,abs,min,max,atan2}=Math, clamp=T.MathUtils.clamp
 let seed=56293;const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296),R=(a,b)=>a+rand()*(b-a),pick=a=>a[Math.floor(rand()*a.length)]
 const scene=new T.Scene(),land=new T.Group(),room=new T.Group(),world=new T.Group(),cam=new T.PerspectiveCamera(54,1,.09,2050)
@@ -1215,7 +1221,8 @@ function teachingPavement(x,z){
 function underTeachingRoof(x,z,pad=0){
  return teachingBlocks.some(b=>{
   const v=z-b.z
-  return (x>=-108.3-pad&&x<=-39.64+pad&&v>=-7-pad&&v<=4.84+pad)||
+  return (x>=-24.05-pad&&x<=-20.91+pad&&v>=4.84-pad&&v<=9.42+pad)||
+   (x>=-108.3-pad&&x<=-39.64+pad&&v>=-7-pad&&v<=4.84+pad)||
    (x>=-118-pad&&x<=-98.29+pad&&v>=-20.76-pad&&v<=18.6+pad)||
    (x>=-39.64-pad&&x<=-23+pad&&v>=-8.76-pad&&v<=9.64+pad)
  })||(x>=-39.64-pad&&x<=-36.36+pad&&z>=-141&&z<=-43)
@@ -2173,7 +2180,7 @@ for(let s of [-1,1]){
   ground(-41.74,z+8.81,4.12,3.11,0x978f82,.096,paving)
   B(-31.685,.245,z+back+doorInset/2,9.13,.49,doorInset,0x706c66)
   B(-30.94,3.762,z+back+doorInset/2,7.65,.074,doorInset,0x71838b)
-  for(let dx of [-33.8,-31,-28.2])Y(dx,3.7,z+back+1.38,.14,.055,0xffedb9,cylinder,lit)
+  for(let dx of [-33.8,-31,-28.2])Y(dx,3.7,z+back+doorInset/2,.14,.055,0xffedb9,cylinder,lit)
  }
  if(s<0){
   const tile=0xc3c4c0,frame=0x71838b
@@ -2204,14 +2211,30 @@ for(let s of [-1,1]){
   if(j>0)B(-36.4,3.86,z+10.94,2.8,.18,1.35,0xe4ded1)
   grid(-35.41,(h+4)/2,z+11.67,.68,h-4.12,1,7,0,0x314f61)
 
-  // The east stair glazing is built in the actual stair wall below.
-  // Fill only the recess between the stair glazing and the side entrance.
-  B(-25.06,1.875,z+5.59,4.10,3.75,1.50,tile)
-  B(-24.36,.245,z+7.62,5.52,.49,2.56,0x706c66)
-  B(-24.36,3.74,z+7.62,5.52,.12,2.56,frame)
-  for(let i=0;i<2;i++)B(-21.37+i*.46,.165-i*.08,z+7.62,.46,.33-i*.16,2.56,0x777774)
-  Y(-24,3.66,z+7.62,.15,.055,0xffedb9,cylinder,lit)
-  B(-25.56,h*.5+1.95,z+11.8,.07,h-4,.05,0x9b9d9e)
+  // The glazed corner returns to the existing stairwell, behind the thin sign wall.
+  const glassFront=9.42,glassEast=-20.91,glassWest=-24.05,glassBack=4.84
+  const bayW=glassEast-glassWest,bayD=glassFront-glassBack
+  const bayX=(glassEast+glassWest)/2,bayZ=z+(glassFront+glassBack)/2
+  const crown=h+.56, glassBase=.54
+  const curtain=(x,offset,w,n,a)=>{
+   const y=(crown+glassBase)/2,H=crown-glassBase,glassZ=z+offset
+   B(x,y,glassZ,w,H,.075,0x32638c,a,pane)
+   const rib=(u,v,tall,wide)=>{
+    B(x+u*cos(a)+.065*sin(a),v,glassZ-u*sin(a)+.065*cos(a),wide,tall,.09,0x7d909e,a,sheetEnamel)
+   }
+   for(let k=0;k<=n;k++)rib(w*(k/n-.5),y,H,.048)
+   for(let k=0;k<=18;k++)rib(0,glassBase+H*k/18,k%3?.04:.067,w)
+  }
+  curtain(bayX,glassFront,bayW,4,0)
+  curtain(glassEast,bayZ-z,bayD,5,pi/2)
+  curtain(glassWest,bayZ-z,bayD,5,-pi/2)
+  curtain((-23+glassEast)/2,glassBack,glassEast+23,3,pi)
+  B(bayX,crown+.09,bayZ,bayW+.19,.18,bayD+.19,frame)
+  B(bayX,.27,bayZ,bayW+.12,.54,bayD+.12,0x797a76)
+  B(-25.585,1.875,z+(4.84+8.9-doorInset)/2,3.07,3.75,4.06-doorInset,tile)
+  B(-25.55,3.765,z+9.04,2.98,.12,1.2,frame)
+  Y(-25.5,3.68,z+9.22,.14,.055,0xffedb9,cylinder,lit)
+  B(-24.1,h*.5+1.95,z+11.79,.065,h-4,.05,0x9b9d9e)
   sign(name,-25.61,h-5.05,z+11.863,1.35,8.87,'#ffda78',0,true)
   B(-30.07,3.95,z+10.68,12.4,.34,3.95,0xd8d4ca)
   B(-30.07,3.76,z+10.68,12.33,.065,3.87,frame)
@@ -2244,15 +2267,40 @@ for(let s of [-1,1]){
   }))
   sign('禁止吸烟',-30.95,1.88,wall+.11,.44,.231,'#922013',0,false,'#fff1ca')
   B(-30.25,.245,z+10.45,12,.49,3.1,0x827f79)
-  B(-22.925,.245,z+9.98,2.65,.49,2.16,0x827f79)
+  B(-22.55,.245,z+10.73,3.4,.49,2.54,0x827f79)
+  B(-24.15,.245,z+9.18,.2,.49,.56,0x827f79)
   for(let i=0;i<8;i++)B(-35.49+i*1.55,3.926,z+12.67,1.537,.292,.065,0x95a1a8)
-  for(let i=0;i<8;i++)ground(-30.94,wall+.38+.762*i,7.61,.009,0x4e4945,.496)
-  for(let i=0;i<7;i++)ground(-34.75+i*1.09,wall+2.86,.008,5.68,0x534e48,.497)
-  ground(-30.25,z+14.96,12.5,3.1,0xad8266,.08,paving)
+  for(let i=0;i<5;i++)ground(-30.94,wall+.34+.71*i,7.61,.009,0x4e4945,.496)
+  for(let i=0;i<7;i++)ground(-34.75+i*1.09,wall+1.79,.008,3.56,0x534e48,.497)
+  ground(-28.75,z+14.33,15.8,4.66,0xb79077,.078,paving)
+  ground(-21.65,z+17.81,3.3,2.3,0xb79077,.078,paving)
+  ground(-22.26,z+10.87,3.08,2.26,0x777a79,.494,paving)
+  const r=porchRamp,run=r.toe-r.top,angle=atan2(r.high-r.low,run)
+  // Solid wedge with a level underside, capped curbs and inset transverse grooves.
+  const wedge=new T.BoxGeometry(1,1,1)
+  const verts=wedge.attributes.position
+  for(let i=0;i<verts.count;i++){
+   const v=verts.getZ(i)+.5
+   verts.setY(i,verts.getY(i)<0?0:porchRampHeight(r.top+run*v))
+  }
+  wedge.computeVertexNormals()
+  const slope=(x,w,y,color)=>put(wedge,sheetEnamel,color,x,y,z+(r.top+r.toe)/2,w,1,run)
+  slope(r.x,r.width,0,0x858681)
+  for(const side of [-1,1]){
+   const x=r.x+side*(r.width/2-.055)
+   slope(x,.11,.065,0x646664)
+   put(cube,sheetEnamel,0xbab9af,x,(r.high+r.low)/2+.079,z+r.top+run/2,.122,.032,run/cos(angle),0,angle)
+  }
+  for(let k=1;k<35;k++){
+   const v=r.top+k*run/35
+   put(cube,sheetEnamel,0x555957,r.x,porchRampHeight(v)+.002,z+v,r.width-.26,.006,.018,0,angle)
+  }
+  B(-25.56,.244,z+11.89,3.01,.488,.22,tile)
+  B(-25.56,.24,z+12.01,3.01,.48,.027,0xa8a6a0)
 
   for(let i=0;i<3;i++){
    const y=.185+i*.155,front=13.42-i*.455
-   for(const [x,w,start,end] of [[-31.655,9.19,12,front],[-22.925,2.65,11.06,front-.94]]){
+   for(const [x,w,start,end] of [[-31.655,9.19,12,front],[-23.29,1.92,12,front]]){
     B(x,y/2,z+(start+end)/2,w,y,end-start,0x747778)
     B(x,y-.024,z+end,w,.048,.052,0xafafaa)
     for(let seam=-w/2+1.2;seam<w/2;seam+=1.2)ground(x+seam,z+end-.21,.009,.39,0x514f4c,y+.004)
@@ -4919,13 +4967,16 @@ for(let s of [-1,1]){
   if(opening){
    const start=z-5.5,end=opening-1.8
    hedge(s*21.24,(start+end)/2,1.28,end-start,.8)
-   ground(-20.58,opening,3.72,2.65,0xbfa58c,.078,paving)
+   ground(-20.1,opening,1.5,2.65,0xbfa58c,.078,paving)
+  }else if(s<0){
+   const start=Math.max(z-5.5,teachingBlocks[Math.floor(i/3)].z+porchRamp.toe+2.8)
+   hedge(s*21.24,(start+z+5.5)/2,1.28,z+5.5-start,.8)
   }else hedge(s*21.24,z,1.28,11,.8)
  }
  for(let k=0;k<6;k++){
   let v=z+k*1.75-4.38,r=R(.47,.92),c=pick([0x435927,0x808635,0x54332f])
   if(s>0)plant(s*20.92,v,r,c)
-  else if(i!==2&&i!==5&&(!opening||v<opening-2.26))plant(-21.34,v,Math.min(r,.46),c)
+  else if(i!==2&&i!==5&&(opening?v<opening-3.6:v>teachingBlocks[Math.floor(i/3)].z+porchRamp.toe+3.1))plant(-21.34,v,Math.min(r,.46),c)
  }
  }
  for(let i=0;i<33;i++){
