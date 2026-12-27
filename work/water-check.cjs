@@ -19,6 +19,11 @@ const {chromium}=require('playwright'),{startTestGate}=require('./gate-test-help
     }
     if(hit(-25.56,b.z+10.34)||!hit(-25.56,b.z+11.69))throw Error('wall '+b.name)
     const r=porchRamp
+    const wallEast=-25.56+3.01/2
+    for(const [dx,h] of [[.02,.083],[-.02,.189],[-.42,.344],[-.8,.499]]){
+     if(Math.abs(walkY(wallEast+dx,b.z+11.12)-h)>.001)throw Error('east stair edge '+b.name)
+    }
+    if(walkY(-25.56,b.z+11.92)>.1)throw Error('wall ledge '+b.name)
     if(!hit(-22.9,b.z+9.42))throw Error('glass return '+b.name)
     for(const direction of [1,-1]){
      const start=direction===1?r.toe+1.35:r.top-.68,z=b.z+r.offset

@@ -3,6 +3,8 @@ const lectureRadius=7.6
 const doorInset=.48
 // The east stair landing and scooter run share the same levels as the porch.
 const porchRamp={offset:10.08,width:1.24,top:-24.25,toe:-20.85,step:.39,high:.49,low:.084}
+const sideStairs={east:-25.56+3.01/2,front:11.69-.15/2,split:porchRamp.offset+porchRamp.width/2}
+sideStairs.start=sideStairs.east-3*porchRamp.step
 function porchRampHeight(v){
  const r=porchRamp
  return r.high+(r.low-r.high)*clamp((v-r.top)/(r.toe-r.top),0,1)
@@ -2266,7 +2268,12 @@ for(let s of [-1,1]){
    }
   }))
   sign('禁止吸烟',-30.95,1.88,wall+.11,.44,.231,'#922013',0,false,'#fff1ca')
-  B(-30.25,.245,z+10.45,12,.49,3.1,0x827f79)
+  // Stop the landing behind the notice wall and cut back the east stair bay.
+  const {front:backOfWall,split,start:stairStart}=sideStairs
+  const landing=(left,right,back,front)=>B((left+right)/2,.245,z+(back+front)/2,right-left,.49,front-back,0x827f79)
+  landing(-36.25,-27.065,8.9,12)
+  landing(-27.065,stairStart,8.9,backOfWall)
+  landing(stairStart,porchRamp.top,8.9,split)
 
   B(-24.15,.245,z+9.18,.2,.49,.56,0x827f79)
   for(let i=0;i<8;i++)B(-35.49+i*1.55,3.926,z+12.67,1.537,.292,.065,0x95a1a8)
@@ -2285,7 +2292,7 @@ for(let s of [-1,1]){
   }
   wedge.computeVertexNormals()
   // Local +Z points east. The lane hugs the curtain wall, stairs face east beside it.
-  const mid=(r.top+r.toe)/2,lane=z+r.offset,split=r.offset+r.width/2
+  const mid=(r.top+r.toe)/2,lane=z+r.offset
   const slope=(v,w,y,color)=>put(wedge,sheetEnamel,color,mid,y,v,w,1,run,pi/2)
   slope(lane,r.width,0,0x858681)
   for(const side of [-1,1]){
@@ -2297,15 +2304,14 @@ for(let s of [-1,1]){
    const x=r.top+k*run/28
    put(cube,sheetEnamel,0x626260,x,porchRampHeight(x)+.002,lane,r.width-.26,.006,.018,pi/2,angle)
   }
-  const depth=12-split
+  const depth=backOfWall-split
   for(let i=0;i<3;i++){
    const y=.185+i*.155,len=(3-i)*r.step
-   B(r.top+len/2,y/2,z+split+depth/2,len,y,depth,0x747778)
-   B(r.top+len,y-.024,z+split+depth/2,.052,.048,depth,0xafafaa)
+   B(stairStart+(len-.008)/2,y/2,z+split+depth/2,len-.008,y,depth,0x747778)
+   B(stairStart+len-.026,y-.022,z+split+depth/2,.052,.048,depth,0xafafaa)
   }
-  ground(mid,z+split+depth/2,run,depth,0xb79077,.078,paving)
-  B(-25.56,.244,z+11.89,3.01,.488,.22,tile)
-  B(-25.56,.24,z+12.01,3.01,.48,.027,0xa8a6a0)
+  ground((stairStart+r.toe)/2,z+(split+12)/2,r.toe-stairStart,12-split,0xb79077,.078,paving)
+  ground((-27.065+stairStart)/2,z+(backOfWall+12)/2,stairStart+27.065,12-backOfWall,0xb79077,.078,paving)
 
   for(let i=0;i<3;i++){
    const y=.185+i*.155,front=13.42-i*.455

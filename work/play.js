@@ -835,10 +835,11 @@ function walkY(x,z,reference=actor.position.y){
   if(x< -36.25)continue
   const r=porchRamp
   if(v>16.66&&v<=18.96&&x>=-23.3&&x<=-20.68)return .083
-  if(x>r.top&&x<=r.toe&&v>=9.42&&v<=12){
-   if(v<=r.offset+r.width/2)return porchRampHeight(x)+.005
-   const t=(x-r.top)/r.step
-   return t<1?.499:t<2?.344:t<3?.189:.083
+  if(x>r.top&&x<=r.toe&&v>=9.42&&v<=sideStairs.split)return porchRampHeight(x)+.005
+  if(x>=-27.065&&v>sideStairs.split&&v<=12){
+   if(v>=sideStairs.front||x>=sideStairs.east)return .083
+   const t=(x-sideStairs.start)/r.step
+   return t<1?.499:t<2?.344:.189
   }
   if(x>=-36.65&&x<=-20.85&&v>=12&&v<=16.66&&(x> -27.06||v>13.42))return .083
   if(v>=8.88&&v<=8.94&&x<=-24.25)return .499
