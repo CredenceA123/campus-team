@@ -764,7 +764,49 @@ function lamp(x,z,flag=false){
  }
  if(flag){for(let s of [-1,1]){B(x+s*.69,5.17,z,1.38,.04,.043,white);clothFlag(x+s*.14,5.14,z,1.22,s>0?0:pi)}}
 }
-function hedge(x,z,w,d,h=.75){B(x,h/2,z,w,h,d,green,0,grass);shade(x,z,w*1.42,d*1.66)}
+// Separate random stream keeps campus trees and furniture stable.
+let hollySeed=147
+function hollyRand(){hollySeed=(Math.imul(1664525,hollySeed)+1013904223)>>>0;return hollySeed/4294967296}
+const hollyMat=mat({roughness:.56,map:texture(512,512,g=>{
+ g.fillStyle='#183721';g.fillRect(0,0,512,512)
+ for(let i=0;i<4400;i++){
+  const x=hollyRand()*512,y=hollyRand()*512,a=hollyRand()*tau,l=7+hollyRand()*11
+  const tint=hollyRand()
+  for(const u of [x,x+(x<256?512:-512)])for(const v of [y,y+(y<256?512:-512)]){
+   if(u< -20||v< -20||u>532||v>532)continue
+   g.save();g.translate(u,v);g.rotate(a)
+   g.fillStyle='hsl('+(125-tint*42)+',42%,'+(13+tint*28)+'%)'
+   g.beginPath();g.moveTo(-l,0);g.quadraticCurveTo(0,-l*.96,l,0);g.quadraticCurveTo(0,l*.96,-l,0);g.fill()
+   g.fillStyle='#d2f6a738';g.fillRect(-l*.86,0,l*1.71,1.1);g.restore()
+  }
+ }
+})})
+const hollyForms=new Map(),leafTuft=new T.IcosahedronGeometry(1,0),hollyLeaf=mat({roughness:.39})
+function hedge(x,z,w,d,h=.75){
+ const key=[w,d,h].join('/')
+ if(!hollyForms.has(key)){
+  const geo=new T.BoxGeometry(1,1,1,Math.ceil(w*6),5,Math.ceil(d*6))
+  const {position:p,normal:n,uv}=geo.attributes
+  for(let i=0;i<p.count;i++){
+   const a=p.getX(i)*w,b=p.getY(i)*h,c=p.getZ(i)*d
+   const q=V(clamp(a,-w/2+.12,w/2-.12),clamp(b,-h/2+.12,h/2-.12),clamp(c,-d/2+.12,d/2-.12))
+   const delta=V(a,b,c).sub(q).normalize()
+   q.addScaledVector(delta,.12+.025*sin(63*a+51*b+27*c)*cos(43*c-22*b))
+   uv.setXY(i,uv.getX(i)*(abs(n.getX(i))>.5?d:w)*.69,uv.getY(i)*(abs(n.getY(i))>.5?d:h)*.69)
+   p.setXYZ(i,q.x/w,q.y/h,q.z/d)
+  }
+  geo.computeVertexNormals();geo.userData.holly=true;hollyForms.set(key,geo)
+ }
+ put(hollyForms.get(key),hollyMat,0xffffff,x,h/2,z,w,h,d)
+ const surface=w*d+2*h*(w+d)
+ for(let i=0;i<surface*(safeMode?3:10);i++){
+  const side=hollyRand()*surface,s=hollyRand()<.5?-1:1
+  let a=(hollyRand()-.5)*w,b=h,c=(hollyRand()-.5)*d
+  if(side>w*d){b=.08+hollyRand()*(h-.12);if(side<w*d+2*h*w)c=s*d/2;else a=s*w/2}
+  put(leafTuft,hollyLeaf,b>h*.8?0x567934:0x30532a,x+a,b,z+c,.055,.027,.093,hollyRand()*tau,hollyRand()-.5)
+ }
+ shade(x,z,w*1.42,d*1.66)
+}
 // Branched shrub sprays, tinted per plant. A local seed preserves campus placement.
 const shrubMat=mat({side:T.DoubleSide,alphaTest:.38,map:texture(512,512,g=>{
  let seed=71
@@ -2136,7 +2178,23 @@ for(let s of [-1,1]){
  if(s<0){
   const tile=0xc3c4c0,frame=0x71838b
   B(-25.56,(h+3.8)/2,z+10.34,3.01,h-3.8,2.85,tile)
-  B(-27,1.88,z+10.34,.16,3.76,2.85,tile)
+  B(-25.56,1.88,z+11.69,3.01,3.76,.15,tile)
+  B(-25.56,1.99,z+11.79,2.27,1.67,.04,0x802521)
+  const honors=texture(512,384,g=>{
+   g.fillStyle='#faf3e1';g.fillRect(0,0,512,384)
+   g.fillStyle='#a32126';g.fillRect(0,0,512,61)
+   g.fillStyle='#fff4ce';g.font='bold 32px serif';g.textAlign='center';g.fillText('优 秀 学 生 光 荣 榜',256,43)
+   for(let i=0;i<40;i++){
+    const x=31+i%10*50,y=76+Math.floor(i/10)*76
+    g.fillStyle='#d8e2e4';g.fillRect(x-20,y,40,52)
+    g.fillStyle=i%3?'#94353a':'#30394e';g.beginPath();g.ellipse(x,y+43,17,9,0,0,tau);g.fill()
+    for(const [dy,r,col] of [[20,12,'#252330'],[24,10,'#ecbd98']]){
+     g.fillStyle=col;g.beginPath();g.arc(x,y+dy,r,0,tau);g.fill()
+    }
+    g.fillStyle='#74645f';g.fillRect(x-11,y+58,22,3)
+   }
+  })
+  panel(-25.56,1.99,z+11.817,2.2,1.6,0xffffff,0,mat({map:honors}))
   grid(-30.89,(h+4)/2,z+11.47,7.66,h-4.12,5,12,0,0x47728d)
   for(let k=1;k<5;k++)B(-30.92,k*3.8+.17,z+11.62,7.74,.2,.48,0x919796)
   for(let x of [-35.17,-26.93])B(x,(h+4)/2,z+10.1,.36,h-4,2.67,tile)
@@ -2185,16 +2243,20 @@ for(let s of [-1,1]){
    }
   }))
   sign('禁止吸烟',-30.95,1.88,wall+.11,.44,.231,'#922013',0,false,'#fff1ca')
-  B(-30.25,.245,z+10.45,12,.49,3.1,0x706c66)
+  B(-30.25,.245,z+10.45,12,.49,3.1,0x827f79)
+  B(-22.925,.245,z+9.98,2.65,.49,2.16,0x827f79)
   for(let i=0;i<8;i++)B(-35.49+i*1.55,3.926,z+12.67,1.537,.292,.065,0x95a1a8)
   for(let i=0;i<8;i++)ground(-30.94,wall+.38+.762*i,7.61,.009,0x4e4945,.496)
   for(let i=0;i<7;i++)ground(-34.75+i*1.09,wall+2.86,.008,5.68,0x534e48,.497)
   ground(-30.25,z+14.96,12.5,3.1,0xad8266,.08,paving)
 
   for(let i=0;i<3;i++){
-   let y=.185+i*.155,d=1.42-i*.455
-   B(-30.25,y/2,z+12+d/2,12,y,d,0x575b5f)
-   B(-30.25,y-.024,z+12+d,12.04,.048,.055,0x959a98)
+   const y=.185+i*.155,front=13.42-i*.455
+   for(const [x,w,start,end] of [[-31.655,9.19,12,front],[-22.925,2.65,11.06,front-.94]]){
+    B(x,y/2,z+(start+end)/2,w,y,end-start,0x747778)
+    B(x,y-.024,z+end,w,.048,.052,0xafafaa)
+    for(let seam=-w/2+1.2;seam<w/2;seam+=1.2)ground(x+seam,z+end-.21,.009,.39,0x514f4c,y+.004)
+   }
   }
  }else{
  grid(u+s*1.88,h*.51,z+9,7.38,h-.94,5,f*3)

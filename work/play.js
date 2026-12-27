@@ -284,7 +284,7 @@ function sqStudent(a){return a*a}
    const pant=[[-.461,.056,.06],[-.431,.08,.084],[-.379,.079,.091,-.002],[-.311,.084,.092],[-.18,.088,.102],[-.041,.095,.109],[.035,.087,.096],[.07,.06,.08]]
    shell(thigh,navy,pant);stripes(thigh,pant,t,.105)
    const leg=[[-.361,.055,.057],[-.335,.076,.076],[-.319,.073,.077],[-.283,.068,.072],[-.26,.073,.078,.004],[-.131,.078,.08,.005],[-.06,.079,.081],[-.012,.082,.084],[.022,.066,.075]]
-   shell(shin,navy,leg);stripes(shin,leg,t,.115)
+   oval(shin,navy,0,0,0,.081,.091,.089);shell(shin,navy,leg);stripes(shin,leg,t,.115)
    shell(shin,wrinkle,[[-.379,.054,.061],[-.341,.063,.062]])
    // 标高由鞋底的平面确定，脚踝枢轴距地面 8 cm。
    shell(foot,sole,[[-.08,.01,.01,-.04],[-.08,.057,.124,-.061],[-.071,.061,.133,-.06],[-.054,.061,.134,-.06]])
@@ -778,7 +778,7 @@ function registerObstacle(o){
 blocks.forEach(registerObstacle)
 for(let {area,base,g,m,inst} of batches.values()){
  if(area==="棚内车辆"||base!==land||g===plane||area.startsWith('田径场')||m===ao||m===leafMat||g===roofPanel)continue
- if(g!==cube&&g!==cylinder&&g!==ball&&g!==trunk)continue
+ if(g!==cube&&g!==cylinder&&g!==ball&&g!==trunk&&!g.userData.holly)continue
  for(let [mat] of inst){
  if(teachingFloorMeshes.has(mat))continue
  let e=mat.elements,x=e[12],y=e[13],z=e[14],sphere=g===ball
@@ -834,6 +834,8 @@ function walkY(x,z,reference=actor.position.y){
   const v=z-center
   if(x< -36.25)continue
   if(v>=6.34&&v<=8.91&&x>=-27.12)return x< -21.6?.494:x< -21.14?.334:.174
+  if(x> -24.25&&x<=-21.6&&v>=8.9&&v<=12.48)return v<11.57?.499:v<12.025?.344:.189
+  if(x> -27.06&&v>12)continue
   if(v>=8.88&&v<=8.94&&x<=-24.25)return .499
   if(x<=-24.25&&v>=8.9-(x<=-27.12?doorInset:0)&&v<=13.42)return v<12.51?.499:v<12.965?.344:.189
  }

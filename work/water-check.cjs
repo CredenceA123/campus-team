@@ -17,7 +17,7 @@ const {chromium}=require('playwright'),{startTestGate}=require('./gate-test-help
      const name=teachingPrefix+i+'/'+b.name
      if(!land.children.some(o=>o.name.startsWith(name)))throw Error('floor '+name)
     }
-    if(hit(-25.56,b.z+10.34)||!hit(-27,b.z+10.34))throw Error('wall '+b.name)
+    if(hit(-25.56,b.z+10.34)||!hit(-25.56,b.z+11.69))throw Error('wall '+b.name)
     yaw=0
     actor.position.set(teachingEntranceX,walkY(teachingEntranceX,b.z+14.75,0),b.z+14.75)
     const door=lobbyDoors.find(d=>Math.abs(d.z-b.z)<10)
