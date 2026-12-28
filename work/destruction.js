@@ -291,6 +291,8 @@ const campusFX=(()=>{
  const aim=document.createElement('div')
  aim.style.cssText='position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:10px;height:10px;border:2px solid #ffda77;border-radius:50%;box-shadow:0 0 3px #222;pointer-events:none;z-index:44'
  document.body.append(label,aim)
+ // Install shader hooks before the first render to avoid recompiling on F6.
+ arm()
  function toggle(){
   if(!enabled)arm()
   if(!enabled&&!mode)switchMode(1)
@@ -299,7 +301,7 @@ const campusFX=(()=>{
   enabled=!enabled;hold=false;count.value=enabled?used:0
   $('fxStatus').textContent=enabled?'破坏':'漫游'
   $('fxToggle').textContent=enabled?'切回漫游 · F6':'开启破坏 · F6'
-  group.visible=enabled;label.hidden=aim.hidden=!enabled;render.shadowMap.needsUpdate=true
+  group.visible=enabled;label.hidden=aim.hidden=!enabled;if(used)render.shadowMap.needsUpdate=true
  }
  label.hidden=aim.hidden=true;group.visible=false
  window.addEventListener('keydown',e=>{
@@ -321,6 +323,6 @@ const campusFX=(()=>{
  document.addEventListener('pointerlockchange',()=>hold=false)
  window.addEventListener('pointerup',()=>hold=false,true)
  window.addEventListener('blur',()=>hold=false)
- window.campusDamageAt=breach;window.updateCampusFX=update
+ window.hidePhotoWeapon=()=>{view.visible=false};window.campusDamageAt=breach;window.updateCampusFX=update
  return {update,breach,get active(){return enabled},get damage(){return used}}
 })()

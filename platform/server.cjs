@@ -193,6 +193,16 @@ async function route(req, res) {
   const u = new URL(req.url, 'http://localhost');
   const p = u.pathname;
   const m = req.method;
+  // Anonymous, short-lived LAN position relay. No names or persistent records.
+  if(p==='/api/visit' && m==='POST'){
+    const {room,id,pos}=await readBody(req,1024)
+    if(typeof room!=='string'||!/^[a-zA-Z0-9]{4,24}$/.test(room)||typeof id!=='string'||!/^[0-9a-f]{16}$/.test(id)||!Array.isArray(pos)||pos.length!==4||!pos.every(v=>Number.isFinite(v)&&Math.abs(v)<5000))return json(res,400,{error:'invalid'})
+    const now=Date.now()
+    for(const [key,p] of visitors)if(now-p.time>3500)visitors.delete(key)
+    if(visitors.size>=128&&!visitors.has(id))return json(res,429,{error:'busy'})
+    visitors.set(id,{room,time:now,pos})
+    return json(res,200,{peers:[...visitors].filter(([k,p])=>k!==id&&p.room===room).slice(0,1).map(([,p])=>p.pos)})
+  }
 
   if (m === 'GET' && (p === '/' || p === '/index.html')) { res.writeHead(302, { Location: '/game', 'Cache-Control': 'no-store' }); return res.end(); }
   if (m === 'GET' && (p === '/game' || p === '/game/')) return html(res, 200, getGame());
@@ -378,6 +388,7 @@ async function route(req, res) {
   return text(res, 404, 'Not found');
 }
 
+const visitors = new Map()
 const server = http.createServer((req, res) => {
   route(req, res).catch(err => {
     const code = err && err.status ? err.status : 500;

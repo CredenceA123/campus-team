@@ -110,7 +110,7 @@ function rtTick(now) {
   sc.left = -rLocal * siteScale; sc.right = rLocal * siteScale; sc.top = rLocal * siteScale; sc.bottom = -rLocal * siteScale;
   sc.near = 1; sc.far = 1400 * siteScale; sc.updateProjectionMatrix();
   sun.shadow.bias = -.00014; sun.shadow.normalBias = inside ? .03 : mode === 0 ? .11 : .043;
-  hem.color.setRGB(hemiSky[0], hemiSky[1], hemiSky[2]); hem.groundColor.setRGB(hemiGround[0], hemiGround[1], hemiGround[2]); hem.intensity = hemiPower;
+  hem.color.setRGB(hemiSky[0], hemiSky[1], hemiSky[2]); hem.groundColor.setRGB(hemiGround[0], hemiGround[1], hemiGround[2]); hem.intensity = hemiPower * (inside ? 1.09 : 1.27);
   if (scene.fog) scene.fog.color.setRGB(...(inside ? rtMix([.55, .5, .44], [.06, .07, .10], atm.nightW) : atm.fog));
 
   const focusKey = Math.round(focusLocal.x * 4) + ',' + Math.round(focusLocal.y * 4) + ',' + Math.round(focusLocal.z * 4) + '|' + Math.round(atm.sun[0] * 4000) + ',' + Math.round(atm.sun[1] * 4000) + ',' + Math.round(atm.sun[2] * 4000) + '|' + (inside ? 1 : 0);

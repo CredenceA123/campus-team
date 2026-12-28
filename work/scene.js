@@ -807,11 +807,11 @@ function hedge(x,z,w,d,h=.75){
  }
  put(hollyForms.get(key),hollyMat,0xffffff,x,h/2,z,w,h,d)
  const surface=w*d+2*h*(w+d)
- for(let i=0;i<surface*(safeMode?3:10);i++){
+ for(let i=0;i<surface*(safeMode?4:14);i++){
   const side=hollyRand()*surface,s=hollyRand()<.5?-1:1
   let a=(hollyRand()-.5)*w,b=h,c=(hollyRand()-.5)*d
   if(side>w*d){b=.08+hollyRand()*(h-.12);if(side<w*d+2*h*w)c=s*d/2;else a=s*w/2}
-  put(leafTuft,hollyLeaf,b>h*.8?0x567934:0x30532a,x+a,b,z+c,.055,.027,.093,hollyRand()*tau,hollyRand()-.5)
+  const size=.65+hollyRand()*.85;put(leafTuft,hollyLeaf,b>h*.8?(size>1?0x638440:0x87a64e):size>1?0x30532a:0x45642b,x+a,b+.024*sin(9*a+7*c),z+c,.042*size,.015*size,.084*size,hollyRand()*tau,hollyRand()*1.6-.8)
  }
  shade(x,z,w*1.42,d*1.66)
 }
@@ -2128,6 +2128,10 @@ for(let s of [-1,1]){
    for(let i=0;i<15;i++)B(hut+t*12.01,4.03+i*.027,mid,.08,.054+i*.054,15-i,0x87939b)
   }
   B(hut,4.98,mid,24.6,.13,.21,white)
+  // Extend the rear of the auditorium without moving the curved entrance.
+  B(rx+5,2.35,mid,10,4.7,14.8,0xb3b0a8);block(rx+5,mid,10,14.8)
+  B(rx+5,4.89,mid,10.3,.55,15.1,0xc2bfb7)
+  for(const side of [-1,1])grid(rx+6,2.4,mid+side*7.43,7,2.6,7,2,side>0?0:pi)
   Y(rx,2.35,mid,lectureRadius,4.7,0xb3b0a8,cyl32)
   blocks.push({x:rx,z:mid,w:lectureRadius,d:lectureRadius,c:1,s:0,round:true})
   Y(rx,4.9,mid,lectureRadius+.15,.55,0xc2bfb7,cyl32)
@@ -2864,7 +2868,7 @@ for(const side of [-1,1]){
  for(let t of [-1,1]){
   grid(wall+side*.12,1.93,z+t*4,2.19,2.18,2,2,a)
   box(t*1.27,1.5,.3,.055,.79,.074,gold)
-  box(t*10,.65,-.25,8,1.3,.32,grey)
+  box(t*11.8,.65,-.25,11.6,1.3,.32,grey);block(wall-side*.25,z+t*11.8,.32,11.6)
   for(let k=0;k<5;k++){
    box(t*(6.2+k*1.94),.94,-.25,.38,1.88,.38,white)
    E(wall-side*.25,2,z+t*(6.2+k*1.94),.17,.17,.17,0xffefc0)
@@ -3252,7 +3256,8 @@ const gateStart=zoneStart()
  fence(137,-203,68,pi/2);fence(137,-283,152,pi/2)
  // 男女生宿舍区域之间的校园外围同款围墙（位于 x=-37 中线，避开 z=-332 沥青干道与 z=-423 北环路）
  area='男女生宿舍分隔围墙'
- fence(-37,-340,77,pi/2)
+ fence(-37,-346,65,pi/2)
+ for(const z of [-355,-402])fence(-44,z,14,0)
  area='东校门'
 }
 ground(140,-263,8,16,0x73934c,.062,grass)
@@ -3819,8 +3824,12 @@ function outline(x,z,w,d,y=.086,c=white){for(let s of [-1,1]){ground(x+s*w/2,z,.
  for(let i=0;i<20;i++){
   let z=(i+.5)*5.25-52.5
   // Extend the mowing bands up to the inner lane without covering its curved edge.
-  const dz=max(0,abs(z)+2.625-arc)
-  ground(fx,fz+z,2*sqrt(36.435**2-dz**2),5.251,i%2?0x3b784e:0x568e57,run+.014,grass)
+  const points=[]
+  for(const side of [-1,1])for(let k=0;k<=12;k++){
+   const v=z+side*(k/12-.5)*5.25,dz=max(0,abs(v)-arc)
+   points.push(new T.Vector2(side*sqrt(36.46**2-dz**2),-v))
+  }
+  put(new T.ShapeGeometry(new T.Shape(points)).rotateX(-pi/2),grass,i%2?0x3b784e:0x568e57,fx,run+.014,fz,1,1,1)
  }
  // Green sector on the south apron.
  const sector=new T.BufferGeometry()
@@ -4217,7 +4226,8 @@ function outline(x,z,w,d,y=.086,c=white){for(let s of [-1,1]){ground(x+s*w/2,z,.
   put(new T.ExtrudeGeometry(rock,{depth:.72,bevelSize:.054,bevelThickness:.06,bevelSegments:4}),basic,0xafa59d,x,.435,z-.36,1,1,1)
   const face=new T.ShapeGeometry(rock),{position,uv}=face.attributes
   for(let i=0;i<position.count;i++)uv.setXY(i,(750+315*position.getX(i))/1500,(26+315*position.getY(i))/760)
-  put(face,jxPhoto('ATLAS_stone0'),0xffffff,x,.435,z+.424,1,1,1)
+  const inscription=jxPhoto('ATLAS_stone0');inscription.emissiveMap=inscription.map;inscription.emissive.setScalar(.55)
+  put(face,inscription,0xffffff,x,.435,z+.424,1,1,1)
   block(x,z,5.75,1.26)
  }
  
@@ -4289,9 +4299,9 @@ for(const [x,z] of hoops){
 for(let j=0;j<2;j++)for(let i=2;i<(j?5:9);i++){
  let x=-259+i*13.72,z=-35-j*31
  ground(x,z,11.25,21,0x346697,.07);outline(x,z,9,18);ground(x,z,9,.11,white,.09)
- for(let s of [-1,1])Y(x+s*5,1.26,z,.068,2.5,white)
- for(let t=0;t<6;t++)B(x,2.43-t*.149,z,10,.032,.027,t?ink:white)
- block(x,z,10,.11)}
+ for(let s of [-1,1])Y(x+s*5, .815,z,.055,1.55,white)
+ for(let t=0;t<6;t++)B(x,1.57-t*.135,z,10,.032,.027,t?ink:white)
+ for(let i=-40;i<=40;i++)B(x+i*.125,1.23,z,.012,.68,.014,ink);block(x,z,10,.11)}
 area='篮球场 · 菱形围网'
 // Keep fractional wire coverage in mipmaps so distant panels stay see-through.
 const meshScreen=map=>mat({side:T.DoubleSide,map,transparent:true,depthWrite:false,forceSinglePass:true})
@@ -4319,7 +4329,7 @@ function courtFence(x,z,n,dx,dz){
  block(x+n*dx/2,z+n*dz/2,n*w,.126,a)
 }
 for(let z of [-83.4,-50.5])courtFence(-267,z,9,3,0)
-courtFence(-240,-83.4,9,0,(-56+83.4)/9)
+courtFence(-240,-83.4,9,0,(-50.5+83.4)/9)
 courtFence(-240,-50.5,8,0,(-22.4+50.5)/8)
 courtFence(-240,-20.2,1,0,2.7)
 for(let h of [2.12,4.02])B(-240,h,-21.3,2.2,.073,.074,netGreen,pi/2)

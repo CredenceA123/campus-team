@@ -340,6 +340,7 @@ function sqStudent(a){return a*a}
 const contact=new T.Mesh(plane,ao);contact.rotation.x=-pi/2;contact.scale.set(1.6,1.2,1);contact.position.y=.023;actor.add(contact)
 actor.position.set(0,.09,14)
 
+let proneTime=0
 let air=0,vy=0,riding=false,flying=false,speed=0
 const scooter=new T.Group(), wheels=[]
 scooter.name='电动踏板车';actor.add(scooter);scooter.visible=false
@@ -652,6 +653,7 @@ function advanceVault(dt){
  if(t>=1){p.copy(end);vault=null;stepSound(0,true)}
 }
 function jump(){
+ if(proneTime>0)return
  if(vault)return
  unlockCampusAudio()
  if(flying||basketball.busy)return
@@ -709,7 +711,7 @@ function light(){
  sun.intensity=inside?.96:isNight?.55:isDusk?2.1:isDawn?1.85:2.35
  hem.color.set(isNight?0x2b3e6e:isDusk?0xb4b2ff:isDawn?0xffe4c8:0xe3efff)
  hem.groundColor.set(isNight?0x161d2b:isDusk?0x5c463d:0xdec6b1)
- hem.intensity=inside?2.67:isNight?.72:isDusk?1.45:isDawn?1.65:1.95
+ hem.intensity=inside?2.67:isNight?.88:isDusk?1.77:isDawn?1.94:2.38
  render.toneMappingExposure=inside?1.02:isNight?.88:isDusk?1.08:1.10
  scene.fog=new T.FogExp2(isNight?0x0d1526:isDusk?0xe5a28c:isDawn?0xf0d6be:0xdee8ec,inside?.013:isNight?.0028:.0021)
  let r=mode===0?334:flying?145:72,p=mode===0?V(-60,0,-215):actor.position
@@ -1091,6 +1093,7 @@ draw(fx-41.38,fz+sprintStart/2,10.64,-sprintStart,'#c77961')
 for(const r of fieldExits)draw(r.x,r.z0+(r.t<0?7.25:-.5),r.width,r.t<0?14.5:28,'#fff9e9')
 for(let o of blocks){
  if(o.w*o.d<3)continue
+ if(o.round){ctx.beginPath();ctx.arc(o.x,o.z,o.w,0,tau);ctx.fillStyle='#819497';ctx.fill();continue}
  ctx.save();ctx.translate(o.x,o.z);ctx.rotate(-atan2(o.s,o.c));draw(0,0,2*o.w,2*o.d,o.x===0?'#7b9f70':'#819497');ctx.restore()
 }
 ctx.beginPath();for(const [x,z] of bedRoadOutline)ctx.lineTo(x,z)
@@ -1101,6 +1104,9 @@ for(let r of fieldExits){
  for(let [u,v] of [[44,94],[44,92],[gateCentre,gateZ+2],[gateCentre,72],[stairFoot,72]])ctx.lineTo(...r.point(u,v))
  ctx.stroke()
 }
+for(let j=0;j<2;j++)for(let i=2;i<(j?5:9);i++)draw(-259+i*13.72,-35-j*31,11.25,21,'#346697')
+for(const z of [-355,-402])draw(-37,z,14,1,'#767875')
+draw(-37,-378.5,1,65,'#767875')
 draw(-139.3,-330,10.8,162,'#858b88')
 for(const z of plazaPools)draw(0,z,5.54,17.1,'#52b4c5')
 draw(pondX,pondZ,13,13,'#4d9ca9');draw(garageX,-36.5,2*garageHalf,35,'#778184');draw(shedX,shedZ,shedW,shedD,'#f8f9f4')
@@ -1116,10 +1122,10 @@ for(let i=0;i<marks.length;i++){
 
 
 function chart(){
- let p=inside?V(-61,0,-33):mode?actor.position:target,x=(p.x+295)*2,y=(p.z+448)*2,mc=$('map').getContext('2d')
+ let p=mode?actor.position:target,x=(p.x+295)*2,y=(p.z+448)*2,mc=$('map').getContext('2d')
  mc.drawImage(atlas,0,0);mc.textAlign='center';mc.textBaseline='middle';mc.font='bold 21px Arial'
  for(let m of marks){mc.beginPath();mc.arc(m.x,m.y,17,0,tau);mc.fillStyle='#22493e';mc.strokeStyle='white';mc.lineWidth=2;mc.fill();mc.stroke();mc.fillStyle='white';mc.fillText(m.i+1,m.x,m.y+1)}
- let rc=$('radar').getContext('2d');rc.fillStyle='#ebeadc';rc.fillRect(0,0,256,256);rc.drawImage(atlas,128-x,128-y)
+ let rc=$('radar').getContext('2d');rc.fillStyle='#ebeadc';rc.fillRect(0,0,256,256);rc.drawImage(atlas,128-x,128-y);rc.fillStyle='#163953';rc.font='bold 16px sans-serif';rc.fillText('北',120,24)
  for(let c of [mc,rc]){c.save();c.translate(c===mc?x:128,c===mc?y:128);c.rotate(-yaw);c.fillStyle='#d64b27';c.lineWidth=3;c.strokeStyle='white';c.beginPath();c.moveTo(0,-19);c.lineTo(12,12);c.lineTo(0,7);c.lineTo(-12,12);c.closePath();c.fill();c.stroke();c.restore()}}
 spots.forEach(([name],i)=>{let b=document.createElement('button');b.innerHTML='<b>'+(i+1)+'</b>'+name;b.onclick=()=>go(i);$('places').append(b)})
 $('map').onclick=e=>{let r=$('map').getBoundingClientRect(),x=e.offsetX*920/r.width,y=e.offsetY*960/r.height;let k=marks.find(m=>Math.hypot(x-m.x,y-m.y)<22);if(k)go(k.i)}
@@ -1540,13 +1546,13 @@ function frame(now){
    actor.position.x+=(sx-actor.position.x)*min(1,dt*8)
    actor.position.z+=(sz-actor.position.z)*min(1,dt*8)
   }
-  if(air<=0){if(vy< -2.4&&!riding)stepSound(0,true);air=vy=0;if(typeof heliFall!=='undefined')heliFall=false;if(!inside)actor.position.y=walkY(actor.position.x,actor.position.z);actions()}
+  if(air<=0){if(vy< -2.4&&!riding)stepSound(0,true);air=vy=0;if(typeof heliFall!=='undefined'&&heliFall){heliFall=false;proneTime=1.65;moving=0};if(!inside)actor.position.y=walkY(actor.position.x,actor.position.z);actions()}
   dirty=true
  }
  if(vault)advanceVault(dt)
  else if(flying)flyHeli(dt,dx,dz)
  else if(riding)drive(dt,dx,dz)
- else if(!basketball.busy&&len>.05&&move(dx*spd,dz*spd)){steps+=dt*(run?12:8*gait[2]);moving+=(gait[1]/gait[2]-moving)*(1-Math.exp(-dt*13))}
+ else if(!proneTime&&!basketball.busy&&len>.05&&move(dx*spd,dz*spd)){steps+=dt*(run?12:8*gait[2]);moving+=(gait[1]/gait[2]-moving)*(1-Math.exp(-dt*13))}
  else if(moving){moving=max(0,moving-dt*7);dirty=true}
  if(mode!==2&&!riding&&!flying&&(keys.ArrowLeft||keys.ArrowRight)){yaw+=dt*((keys.ArrowLeft||0)-(keys.ArrowRight||0))*1.9;dirty=true}
  if(!mode&&(keys.ArrowUp||keys.ArrowDown)){if(mode)move(0,spd*((keys.ArrowDown||0)-(keys.ArrowUp||0)));else dist=clamp(dist*Math.exp(dt*((keys.ArrowDown||0)-(keys.ArrowUp||0))),10,1100);dirty=true}
@@ -1560,6 +1566,8 @@ function frame(now){
  animateStudent(dt,basketball.busy||run)
  if(ponytail.visible&&!riding&&!flying)body.position.y-=.04*humanScale
  basketball.pose(dt)
+ if(riding||flying||air>0)proneTime=0
+ if(proneTime>0){proneTime=max(0,proneTime-dt);const f=min(1,proneTime/.55);body.rotation.x=-pi*.5*f;body.position.y=(.9-.72*f)*humanScale;dirty=true}
  let back=V(sin(yaw)*cos(pitch),sin(pitch),cos(yaw)*cos(pitch))
  if(!mode){cam.position.copy(target).addScaledVector(back,dist);cam.position.y=max(2.1,cam.position.y);cam.lookAt(target)}
  else{let p=actor.position.clone();if(ponytail.visible&&!riding&&!flying)p.y-=.07*humanScale;p.y+=humanScale*(air+(mode===2?1.63:1.36))+(riding?.17:flying?.28:0);let d=0
@@ -1605,6 +1613,6 @@ function frame(now){
  scene.fog.density=inside?.013:mode?.0023:clamp(.245/dist,.00034,.00212)
  scene.fog.density/=siteScale;if(!inside)for(const part of staticParts)part.o.visible=!mode||flying||part.center.distanceToSquared(cam.position)<part.limit*part.limit
  for(const tile of meadowTiles)tile.o.visible=!inside&&!snowy&&tile.center.distanceToSquared(cam.position)<max(tile.limit,grassRadius.value+16)**2
- fillGrass(cam.position);fillDistantGrass(cam.position);drift(cam.position);blowLeaves(cam.position,dt);cam.position.multiplyScalar(siteScale);winterFrame(dt);updateDriveAudio();captureClassroom();window.updateCampusFX?.(dt);render.render(scene,cam);renderedWinterFrames++;dirty=false}
+ fillGrass(cam.position);fillDistantGrass(cam.position);drift(cam.position);blowLeaves(cam.position,dt);cam.position.multiplyScalar(siteScale);winterFrame(dt);updateDriveAudio();captureClassroom();window.updateCampusFX?.(dt);window.visitFrame?.(dt);render.render(scene,cam);window.visitPhoto?.();renderedWinterFrames++;dirty=false}
  requestAnimationFrame(frame)}
 window.__startCampus=()=>Promise.all(jxMaps).then(()=>{home(true);actor.position.set(0,walkY(0,14),14);yaw=0;pitch=.08;switchMode(1,false);last=fpsLast=performance.now();frame(last);$('load').style.display='none';window.ready=true})
