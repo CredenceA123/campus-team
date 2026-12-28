@@ -82,12 +82,13 @@
   node.add(mesh);mesh.castShadow=true;mesh.receiveShadow=true
   return mesh
  }
- function surface(node,material,rows,n=40,profile=null){
+ function surface(node,material,rows,n=40,profile=null,opening=null){
   const xyz=[],uv=[],indices=[]
   for(let r=0;r<rows.length;r++){
    const [y,rx,rz,z=0,power=1]=rows[r]
+   const gap=opening?Math.asin(clamp(opening(y)/rx,0,.95)):0
    for(let i=0;i<=n;i++){
-    const a=i*tau/n,x=sin(a),v=cos(a)
+    const a=gap+i*(tau-2*gap)/n,x=sin(a),v=cos(a)
     const px=rx*Math.sign(x)*abs(x)**power,py=typeof y==='function'?y(a):y
     const depth=z-rz*Math.sign(v)*abs(v)**power
     xyz.push(px,py,profile?profile(px,py,depth,v):depth)
@@ -101,6 +102,7 @@
   const mesh=shape(node,material,xyz,indices,uv)
   const normals=mesh.geometry.attributes.normal
   for(let r=0;r<rows.length;r++){
+   if(opening&&opening(rows[r][0])>0)continue
    const first=r*(n+1),last=first+n
    const seam=V().fromBufferAttribute(normals,first).add(V().fromBufferAttribute(normals,last)).normalize()
    normals.setXYZ(first,seam.x,seam.y,seam.z)
@@ -197,15 +199,11 @@
   const highFold=Math.exp(-((y-.36+abs(x)*.25)**2)/.0019)
   return z-(.005*sin(x*72+y*30)*lowFold+.004*cos(x*32-y*15)*highFold)*front
  }
- teacherNear.push(surface(jacket,formal,tailoredRows(torso),40,drape),
+ const opening=y=>clamp((y-.113)*.315,0,.067)
+ const undershirt=torso.map(([y,x,z])=>[y,x*.955,z*.925])
+ teacherNear.push(surface(jacket,formal,tailoredRows(torso),48,drape,opening),
+  surface(jacket,shirt,tailoredRows(undershirt)),
   surface(tee,whiteShirt,tailoredRows(casualTorso),40,drape))
- shirt.side=T.DoubleSide
- teacherNear.push(shape(jacket,shirt,[
-  -.061,.470,-.067,0,.455,-.083,.061,.470,-.067,
-  -.078,.351,-.116,0,.351,-.123,.078,.351,-.116,
-  -.049,.233,-.117,0,.233,-.124,.049,.233,-.117,
-  -.013,.112,-.120,0,.112,-.121,.013,.112,-.120
- ],[0,3,1,1,3,4,1,4,2,2,4,5,3,6,4,4,6,7,4,7,5,5,7,8,6,9,7,7,9,10,7,10,8,8,10,11]))
  const lapel=mat(0x5b5a59);lapel.side=T.DoubleSide
  const tailoring=mat(0x505051),welt=mat(0x767371)
  for(const side of [-1,1]){
