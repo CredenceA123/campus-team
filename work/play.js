@@ -874,9 +874,17 @@ function walkY(x,z,reference=actor.position.y){
  if(x>=-38.32&&x<=-20.68)for(let center of [-43,-92,-141]){
   const v=z-center
   if(x< -36.25)continue
-  if(v>=6.34&&v<=8.91&&x>=-27.12)return x< -21.6?.494:x< -21.14?.334:.174
+  const r=porchRamp
+  if(v>16.66&&v<=18.96&&x>=-23.3&&x<=-20.68)return .083
+  if(x>r.top&&x<=r.toe&&v>=9.42&&v<=sideStairs.split)return porchRampHeight(x)+.005
+  if(x>=-27.065&&v>sideStairs.split&&v<=12){
+   if(v>=sideStairs.front||x>=sideStairs.east)return .083
+   const t=(x-sideStairs.start)/r.step
+   return t<1?.499:t<2?.344:.189
+  }
+  if(x>=-36.65&&x<=-20.85&&v>=12&&v<=16.66&&(x> -27.06||v>13.42))return .083
   if(v>=8.88&&v<=8.94&&x<=-24.25)return .499
-  if(x<=-24.25&&v>=8.9-(x<=-27.12?doorInset:0)&&v<=13.42)return v<12.51?.499:v<12.965?.344:.189
+  if(x<=-24.25&&v>=8.9-doorInset&&v<=13.42)return v<12.51?.499:v<12.965?.344:.189
  }
  if(isFieldGround(x,z)){
  for(const surface of sportsFloors){
@@ -922,6 +930,9 @@ function hit(x,z,camera=false,eyeY=null,skip=null,floorY=null){
  if(!camera&&bikeHit(x,z,skip))return true
  if(x< -280||x>(abs(z+277)<6?146:abs(z+269)<16?140.5:136.4)||z< -433||z>27)return true
  if(window.campusDamageAt?.(x,eyeY??walkY(x,z)+1,z))return false
+ for(const door of lobbyDoors){
+  if(abs(z-door.z)<.29&&abs(x-door.x)<.9&&abs(x-door.x)+.2>.87*(1-cos(door.open*pi/2))&&(eyeY??floorY??actor.position.y)<2.9)return true
+ }
  const list=buckets.get(cellKey(x,z));if(!list)return false
  const rad=(camera?.19:.36)*(riding?1:humanScale)
  for(let o of list){
@@ -1576,6 +1587,16 @@ function firstPersonStep(dt,run,lateral,landed,back,position){
  position.z-=sin(yaw)*sway
  return roll
 }
+ function updateLobbyDoors(dt){
+ if(!inside)for(const door of lobbyDoors){
+  const p=actor.position
+  const target=mode&&!flying&&abs(p.x-door.x)<3.2&&abs(p.z-door.z)<3.8?1:0
+  if(door.open===target)continue
+  door.open+=clamp(target-door.open,-dt*1.65,dt*1.65)
+  for(const leaf of door.leaves)leaf.rotation.y=leaf.userData.side*door.open*pi/2
+  dirty=true
+ }
+ }
 function frame(now){
  if(failed)return
  if(document.hidden||classGate.open||$('dlg').open){last=now;fpsFrames=0;fpsLast=now;requestAnimationFrame(frame);return}
@@ -1606,6 +1627,7 @@ function frame(now){
  const gait=paces[walking&&!run?pace:0]
  let spd=gait[1]*(mode?humanScale*(inside?(run?3.65:2.5):run?8:3.5):max(14,dist*.48)*(run?2:1))*dt/max(1,len)
  if(window.heliTick)heliTick(dt)
+ updateLobbyDoors(dt)
  let landed=0
  if(!flying&&(vy||air)){
   air+=vy*dt-6.5*dt*dt;vy=max(-38,vy-13*dt)

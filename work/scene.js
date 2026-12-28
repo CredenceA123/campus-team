@@ -1,6 +1,14 @@
 const priorScale=1.5625, enlargement=1.25, siteScale=priorScale*enlargement, humanScale=1/enlargement
-const lectureRadius=7.6
-const doorInset=5/siteScale
+const lectureRadius=7.6, lectureDepth=8.8, lectureX=40.2
+const doorInset=.48
+// The east stair landing and scooter run share the same levels as the porch.
+const porchRamp={offset:10.08,width:1.24,top:-24.25,toe:-20.85,step:.39,high:.49,low:.084}
+const sideStairs={east:-25.56+3.01/2,front:11.69-.15/2,split:porchRamp.offset+porchRamp.width/2}
+sideStairs.start=sideStairs.east-3*porchRamp.step
+function porchRampHeight(v){
+ const r=porchRamp
+ return r.high+(r.low-r.high)*clamp((v-r.top)/(r.toe-r.top),0,1)
+}
 const T=THREE, V=(...a)=>new T.Vector3(...a), C=c=>new T.Color(c), pi=Math.PI, tau=pi*2,{sin,cos,sqrt,abs,min,max,atan2}=Math, clamp=T.MathUtils.clamp
 let seed=56293;const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296),R=(a,b)=>a+rand()*(b-a),pick=a=>a[Math.floor(rand()*a.length)]
 const scene=new T.Scene(),land=new T.Group(),room=new T.Group(),world=new T.Group(),cam=new T.PerspectiveCamera(54,1,.09,2050)
@@ -1136,6 +1144,7 @@ function tower(x,z,w,d,h,color,hollow=false){
  grid(x+s*(w/2+.06),h*.49,z,d*.55,h*.94,4,14,s*pi/2)
  }}
 // Teaching blocks share the traced plan grid. World anchors come from the original campus.
+const lobbyDoors=[]
 const teachingBlocks = [
  {name:'介子楼',z:-43},{name:'林宗楼',z:-92},{name:'彦博楼',z:-141}
 ]
@@ -1233,7 +1242,8 @@ function teachingPavement(x,z){
 function underTeachingRoof(x,z,pad=0){
  return teachingBlocks.some(b=>{
   const v=z-b.z
-  return (x>=-108.3-pad&&x<=-39.64+pad&&v>=-7-pad&&v<=4.84+pad)||
+  return (x>=-24.05-pad&&x<=-20.91+pad&&v>=4.84-pad&&v<=9.42+pad)||
+   (x>=-108.3-pad&&x<=-39.64+pad&&v>=-7-pad&&v<=4.84+pad)||
    (x>=-118-pad&&x<=-98.29+pad&&v>=-20.76-pad&&v<=18.6+pad)||
    (x>=-39.64-pad&&x<=-23+pad&&v>=-8.76-pad&&v<=9.64+pad)
  })||(x>=-39.64-pad&&x<=-36.36+pad&&z>=-141&&z<=-43)
@@ -1841,7 +1851,29 @@ function rebuildTeachingBlock(index){
    wall(647,front,666.25,front)
    wall(677.5,front,683.75,front)
    for(const u of [671.875,689.375]){
-    glassPair(X(u),front,1.8,.5,1,3.57)
+   const mid=X(u),z0=Z(front),width=1.8
+   const door={x:mid,z:z0+.21,open:0,leaves:[]}
+   lobbyDoors.push(door)
+   B(mid,3.22,z0,width,.62,.035,0x839dad,0,teachingGlass)
+   for(const y of [2.89,3.55])B(mid,y,z0,width,.08,.17,0x52616d,0,sheetEnamel)
+   const frame=mat({color:0x485865,metalness:.62,roughness:.34})
+   const glass=teachingGlass.clone();glass.color.setHex(0x8ab7cb);glass.side=T.DoubleSide
+   const rail=new T.Group();rail.position.set(mid,.5,door.z);rail.name=teachingPrefix+'1/lobbyDoor';land.add(rail)
+   for(const side of [-1,1]){
+    B(mid+side*.87,2.025,z0,.07,3.05,.16,0x52616d,0,sheetEnamel)
+    const leaf=new T.Group();leaf.userData.side=side;leaf.position.x=side*.87
+    rail.add(leaf);door.leaves.push(leaf)
+    const piece=(x,y,z,w,h,d,m=frame)=>{
+     const o=new T.Mesh(cube,m);o.position.set(x-side*.435,y,z);o.scale.set(w,h,d);leaf.add(o)
+    }
+    piece(0,1.18,0,.86,2.28,.025,glass)
+    for(const t of [-1,1]){
+     piece(t*.425,1.18,0,.05,2.36,.065)
+     piece(0,1.18+t*1.155,0,.82,.05,.065)
+     piece(-side*.34,1.13,t*.078,.032,.73,.032)
+     for(const y of [.81,1.45])piece(-side*.34,y,t*.045,.032,.032,.08)
+    }
+   }
     box(u,3.42,front-2,2.3,.09,2.3,0xf7ebc9,lit)
    }
    wall(696,74,696,front+.5625,{faces:[-1]})
@@ -2081,7 +2113,7 @@ for(let s of [-1,1]){
  if(s>0&&j===1){
   let mid=z-24.5
   // 报告厅正门向西推进，前方保留约一半深度的红黄拼色砖空地与井盖
-  const rx=39,cyl32=new T.CylinderGeometry(1,1,1,32)
+  const rx=lectureX,cyl32=new T.CylinderGeometry(1,1,1,32)
   for(let k=-5;k<=5;k++)ground(30,mid+k*2.95,18,2.92,Math.abs(k)%2?0xc66956:0xd8b55d,.048,paving)
   // 砖地上的水泥方框与圆形井盖
   for(let [mx,mz] of [[25.5,mid-6.8],[25.5,mid-2.2],[29.8,mid-4.5],[25.5,mid+5.8],[30.2,mid+4.6],[34.2,mid-5.2],[34.2,mid+5.2]]){
@@ -2115,27 +2147,29 @@ for(let s of [-1,1]){
    for(let i=0;i<15;i++)B(hut+t*12.01,4.03+i*.027,mid,.08,.054+i*.054,15-i,0x87939b)
   }
   B(hut,4.98,mid,24.6,.13,.21,white)
-  Y(rx,2.35,mid,lectureRadius,4.7,0xb3b0a8,cyl32)
-  blocks.push({x:rx,z:mid,w:lectureRadius,d:lectureRadius,c:1,s:0,round:true})
-  Y(rx,4.9,mid,lectureRadius+.15,.55,0xc2bfb7,cyl32)
-  Y(rx,.14,mid,lectureRadius+.95,.28,con,cyl32);Y(rx,.28,mid,lectureRadius+.5,.24,0xcbc8c0,cyl32)
+  // Fixed west entrance and width, extra 2.4 m at the rounded rear.
+  const drum=(y,h,pad,color)=>put(cyl32,basic,color,rx,y,mid,lectureDepth+pad,h,lectureRadius+pad)
+  drum(2.35,4.7,0,0xb3b0a8)
+  blocks.push({x:rx,z:mid,w:lectureDepth,d:lectureRadius,c:1,s:0,round:true})
+  drum(4.9,.55,.15,0xc2bfb7)
+  drum(.14,.28,.95,con);drum(.28,.24,.5,0xcbc8c0)
   for(let k=-3;k<=3;k++){
    const a=k*.31
-   B(rx+(lectureRadius+.02)*cos(a),2.4,mid+(lectureRadius+.02)*sin(a),.1,2.52,.49,0x233b46,-a,pane)
+   B(rx+(lectureDepth+.02)*cos(a),2.4,mid+(lectureRadius+.02)*sin(a),.1,2.52,.49,0x233b46,-a,pane)
   }
   for(let k=-2;k<=2;k++){
    let a=pi+k*.26
-   B(rx+(lectureRadius+.05)*cos(a),2.35,mid+(lectureRadius+.05)*sin(a),.18,2.75,.55,0x223642,-a,pane)
+   B(rx+(lectureDepth+.05)*cos(a),2.35,mid+(lectureRadius+.05)*sin(a),.18,2.75,.55,0x223642,-a,pane)
   }
   for(let side of [-1,1]){
    B(rx-1.2,2.1,mid+side*10.4,4.2,4.2,8.4,0x8b9299);block(rx-1.2,mid+side*10.4,4.2,8.4)
    grid(rx-3.35,1.85,mid+side*10.4,7.2,3.3,6,1,-pi/2,0x243b47)
    B(rx-4.4,3.95,mid+side*10.4,2.8,.14,9.2,0x7da2ad,0,pane)
   }
-  Y(rx-1.2,4.15,mid,lectureRadius+2,.14,0x7da2ad,cyl32,pane)
-  for(let k=-4;k<=4;k++){let a=pi+k*.24;line([rx+(lectureRadius-.2)*cos(a),4.82,mid+(lectureRadius-.2)*sin(a)],[rx-1.2+(lectureRadius+1.8)*cos(a),4.2,mid+(lectureRadius+1.8)*sin(a)],.045,0x6e7880)}
+  put(cyl32,pane,0x7da2ad,rx-1.2,4.15,mid,lectureDepth+2,.14,lectureRadius+2)
+  for(let k=-4;k<=4;k++){let a=pi+k*.24;line([rx+(lectureDepth-.2)*cos(a),4.82,mid+(lectureRadius-.2)*sin(a)],[rx-1.2+(lectureDepth+1.8)*cos(a),4.2,mid+(lectureRadius+1.8)*sin(a)],.045,0x6e7880)}
   // 正门弧形檐口上方「报告厅」三个金色大字
-  sign('报 告 厅',rx-lectureRadius-.18,5.55,mid,5.2,1.25,'#ffd24c',-pi/2)
+  sign('报 告 厅',rx-lectureDepth-.18,5.55,mid,5.2,1.25,'#ffd24c',-pi/2)
   // Approximate roof association from the V3 overhead view. Keep it editable on its own.
   area='东侧银色穹顶 · 暂定位'
   const xD=70.5
@@ -2167,13 +2201,30 @@ for(let s of [-1,1]){
   const back=8.9-doorInset
   // The covered walkway ends outside the glazed lobby.
   ground(-41.74,z+8.81,4.12,3.11,0x978f82,.096,paving)
-  B(-31.685,.245,z+back+doorInset/2,9.13,.49,doorInset,0x706c66)
+  B(-30.25,.245,z+back+doorInset/2,12,.49,doorInset,0x706c66)
   B(-30.94,3.762,z+back+doorInset/2,7.65,.074,doorInset,0x71838b)
-  for(let dx of [-33.8,-31,-28.2])Y(dx,3.7,z+back+1.38,.14,.055,0xffedb9,cylinder,lit)
+  for(let dx of [-33.8,-31,-28.2])Y(dx,3.7,z+back+doorInset/2,.14,.055,0xffedb9,cylinder,lit)
  }
  if(s<0){
   const tile=0xc3c4c0,frame=0x71838b
-  B(-25.56,h/2,z+10.34,3.01,h,2.85,tile)
+  B(-25.56,(h+3.8)/2,z+10.34,3.01,h-3.8,2.85,tile)
+  B(-25.56,1.88,z+11.69,3.01,3.76,.15,tile)
+  B(-25.56,1.99,z+11.79,2.27,1.67,.04,0x802521)
+  const honors=texture(512,384,g=>{
+   g.fillStyle='#faf3e1';g.fillRect(0,0,512,384)
+   g.fillStyle='#a32126';g.fillRect(0,0,512,61)
+   g.fillStyle='#fff4ce';g.font='bold 32px serif';g.textAlign='center';g.fillText('优 秀 学 生 光 荣 榜',256,43)
+   for(let i=0;i<40;i++){
+    const x=31+i%10*50,y=76+Math.floor(i/10)*76
+    g.fillStyle='#d8e2e4';g.fillRect(x-20,y,40,52)
+    g.fillStyle=i%3?'#94353a':'#30394e';g.beginPath();g.ellipse(x,y+43,17,9,0,0,tau);g.fill()
+    for(const [dy,r,col] of [[20,12,'#252330'],[24,10,'#ecbd98']]){
+     g.fillStyle=col;g.beginPath();g.arc(x,y+dy,r,0,tau);g.fill()
+    }
+    g.fillStyle='#74645f';g.fillRect(x-11,y+58,22,3)
+   }
+  })
+  panel(-25.56,1.99,z+11.817,2.2,1.6,0xffffff,0,mat({map:honors}))
   grid(-30.89,(h+4)/2,z+11.47,7.66,h-4.12,5,12,0,0x47728d)
   for(let k=1;k<5;k++)B(-30.92,k*3.8+.17,z+11.62,7.74,.2,.48,0x919796)
   for(let x of [-35.17,-26.93])B(x,(h+4)/2,z+10.1,.36,h-4,2.67,tile)
@@ -2183,19 +2234,37 @@ for(let s of [-1,1]){
   if(j>0)B(-36.4,3.86,z+10.94,2.8,.18,1.35,0xe4ded1)
   grid(-35.41,(h+4)/2,z+11.67,.68,h-4.12,1,7,0,0x314f61)
 
-  // The east stair glazing is built in the actual stair wall below.
-  // Fill only the recess between the stair glazing and the side entrance.
-  B(-25.06,1.875,z+5.59,4.10,3.75,1.50,tile)
-  B(-24.36,.245,z+7.62,5.52,.49,2.56,0x706c66)
-  B(-24.36,3.74,z+7.62,5.52,.12,2.56,frame)
-  for(let i=0;i<2;i++)B(-21.37+i*.46,.165-i*.08,z+7.62,.46,.33-i*.16,2.56,0x777774)
-  Y(-24,3.66,z+7.62,.15,.055,0xffedb9,cylinder,lit)
-  B(-25.56,h*.5+1.25,z+11.8,.07,h-2.6,.05,0x9b9d9e)
+  // The glazed corner returns to the existing stairwell, behind the thin sign wall.
+  const glassFront=9.42,glassEast=-20.91,glassWest=-24.05,glassBack=4.84
+  const bayW=glassEast-glassWest,bayD=glassFront-glassBack
+  const bayX=(glassEast+glassWest)/2,bayZ=z+(glassFront+glassBack)/2
+  const crown=h+.56, glassBase=.54
+  const curtain=(x,offset,w,n,a)=>{
+   const y=(crown+glassBase)/2,H=crown-glassBase,glassZ=z+offset
+   B(x,y,glassZ,w,H,.075,0x32638c,a,pane)
+   const rib=(u,v,tall,wide)=>{
+    B(x+u*cos(a)+.065*sin(a),v,glassZ-u*sin(a)+.065*cos(a),wide,tall,.09,0x7d909e,a,sheetEnamel)
+   }
+   for(let k=0;k<=n;k++)rib(w*(k/n-.5),y,H,.048)
+   for(let k=0;k<=18;k++)rib(0,glassBase+H*k/18,k%3?.04:.067,w)
+  }
+  curtain(bayX,glassFront,bayW,4,0)
+  curtain(glassEast,bayZ-z,bayD,5,pi/2)
+  curtain(glassWest,bayZ-z,bayD,5,-pi/2)
+  curtain((-23+glassEast)/2,glassBack,glassEast+23,3,pi)
+  B(bayX,crown+.09,bayZ,bayW+.19,.18,bayD+.19,frame)
+  B(bayX,.27,bayZ,bayW+.12,.54,bayD+.12,0x797a76)
+  B(-25.585,1.875,z+(4.84+8.9-doorInset)/2,3.07,3.75,4.06-doorInset,tile)
+  B(-25.55,3.765,z+9.04,2.98,.12,1.2,frame)
+  Y(-25.5,3.68,z+9.22,.14,.055,0xffedb9,cylinder,lit)
+  B(-24.1,h*.5+1.95,z+11.79,.065,h-4,.05,0x9b9d9e)
   sign(name,-25.61,h-5.05,z+11.863,1.35,8.87,'#ffda78',0,true)
   B(-30.07,3.95,z+10.68,12.4,.34,3.95,0xd8d4ca)
   B(-30.07,3.76,z+10.68,12.33,.065,3.87,frame)
   for(let dx of [-33.8,-31,-28.2])Y(dx,3.7,z+11.48,.14,.055,0xffedb9,cylinder,lit)
+  B(-24.15,.245,z+8.9-doorInset/2,.2,.49,doorInset,0x706c66)
   const wall=z+8.9-doorInset
+  B(-27.525,2.105,wall+.09,6.95,3.23,.036,0xdad7cd,0,teachingPaint)
   const board=texture(2048,576,(g,w,h)=>{
    g.fillStyle='#931c12';g.fillRect(0,0,w,h)
    g.fillStyle='#ffda52';g.beginPath();g.roundRect(20,82,w-40,h-103,22);g.fill()
@@ -2210,10 +2279,10 @@ for(let s of [-1,1]){
    }
   })
   const notice=(x,y,w,h,map)=>{
-   B(x,y,wall+.095,w+.044,h+.044,.054,0x76271b)
-   panel(x,y,wall+.128,w,h,0xffffff,0,mat({map}))
+   B(x,y,wall+.129,w+.044,h+.044,.054,0x76271b)
+   panel(x,y,wall+.162,w,h,0xffffff,0,mat({map}))
   }
-  notice(-27.71,2.02,4.34,1.48,board)
+  notice(-26.74,2.02,4.34,1.48,board)
   notice(-30.27,2.02,.63,1.48,texture(256,576,(g,w,h)=>{
    g.fillStyle='#bb311c';g.fillRect(0,0,w,h);g.fillStyle='#ffdd93';g.font='bold 30px sans-serif';g.fillText('楼层索引',23,54)
    for(let i=0;i<5;i++){
@@ -2221,17 +2290,59 @@ for(let s of [-1,1]){
     for(let k=0;k<3;k++){g.fillStyle='#e9b45e';g.fillRect(85+51*k,121+i*94,43,46)}
    }
   }))
-  sign('禁止吸烟',-30.95,1.88,wall+.11,.44,.231,'#922013',0,false,'#fff1ca')
-  B(-30.25,.245,z+10.45,12,.49,3.1,0x706c66)
+  sign('禁止吸烟',-30.95,1.88,wall+.133,.44,.231,'#922013',0,false,'#fff1ca')
+  // Stop the landing behind the notice wall and cut back the east stair bay.
+  const {front:backOfWall,split,start:stairStart}=sideStairs
+  const landing=(left,right,back,front)=>B((left+right)/2,.245,z+(back+front)/2,right-left,.49,front-back,0x827f79)
+  landing(-36.25,-27.065,8.9,12)
+  landing(-27.065,stairStart,8.9,backOfWall)
+  landing(stairStart,porchRamp.top,8.9,split)
+
+  B(-24.15,.245,z+9.18,.2,.49,.56,0x827f79)
   for(let i=0;i<8;i++)B(-35.49+i*1.55,3.926,z+12.67,1.537,.292,.065,0x95a1a8)
-  for(let i=0;i<8;i++)ground(-30.94,wall+.38+.762*i,7.61,.009,0x4e4945,.496)
-  for(let i=0;i<7;i++)ground(-34.75+i*1.09,wall+2.86,.008,5.68,0x534e48,.497)
-  ground(-30.25,z+14.96,12.5,3.1,0xad8266,.08,paving)
+  for(let i=0;i<5;i++)ground(-30.94,wall+.34+.71*i,7.61,.009,0x4e4945,.496)
+  for(let i=0;i<7;i++)ground(-34.75+i*1.09,wall+1.79,.008,3.56,0x534e48,.497)
+  ground(-28.75,z+14.33,15.8,4.66,0xb79077,.078,paving)
+  ground(-21.65,z+17.81,3.3,2.3,0xb79077,.078,paving)
+
+  const r=porchRamp,run=r.toe-r.top,angle=atan2(r.high-r.low,run)
+  // Solid wedge with a level underside, capped curbs and inset transverse grooves.
+  const wedge=new T.BoxGeometry(1,1,1)
+  const verts=wedge.attributes.position
+  for(let i=0;i<verts.count;i++){
+   const v=verts.getZ(i)+.5
+   verts.setY(i,verts.getY(i)<0?0:porchRampHeight(r.top+run*v))
+  }
+  wedge.computeVertexNormals()
+  // Local +Z points east. The lane hugs the curtain wall, stairs face east beside it.
+  const mid=(r.top+r.toe)/2,lane=z+r.offset
+  const slope=(v,w,y,color)=>put(wedge,sheetEnamel,color,mid,y,v,w,1,run,pi/2)
+  slope(lane,r.width,0,0x858681)
+  for(const side of [-1,1]){
+   const v=lane+side*(r.width/2-.055)
+   slope(v,.11,.065,0x646664)
+   put(cube,sheetEnamel,0xbab9af,mid,(r.high+r.low)/2+.079,v,.122,.032,run/cos(angle),pi/2,angle)
+  }
+  for(let k=1;k<28;k++){
+   const x=r.top+k*run/28
+   put(cube,sheetEnamel,0x626260,x,porchRampHeight(x)+.002,lane,r.width-.26,.006,.018,pi/2,angle)
+  }
+  const depth=backOfWall-split
+  for(let i=0;i<3;i++){
+   const y=.185+i*.155,len=(3-i)*r.step
+   B(stairStart+(len-.008)/2,y/2,z+split+depth/2,len-.008,y,depth,0x747778)
+   B(stairStart+len-.026,y-.022,z+split+depth/2,.052,.048,depth,0xafafaa)
+  }
+  ground((stairStart+r.toe)/2,z+(split+12)/2,r.toe-stairStart,12-split,0xb79077,.078,paving)
+  ground((-27.065+stairStart)/2,z+(backOfWall+12)/2,stairStart+27.065,12-backOfWall,0xb79077,.078,paving)
 
   for(let i=0;i<3;i++){
-   let y=.185+i*.155,d=1.42-i*.455
-   B(-30.25,y/2,z+12+d/2,12,y,d,0x575b5f)
-   B(-30.25,y-.024,z+12+d,12.04,.048,.055,0x959a98)
+   const y=.185+i*.155,front=13.42-i*.455
+   for(const [x,w,start,end] of [[-31.655,9.19,12,front]]){
+    B(x,y/2,z+(start+end)/2,w,y,end-start,0x747778)
+    B(x,y-.024,z+end,w,.048,.052,0xafafaa)
+    for(let seam=-w/2+1.2;seam<w/2;seam+=1.2)ground(x+seam,z+end-.21,.009,.39,0x514f4c,y+.004)
+   }
   }
  }else{
  grid(u+s*1.88,h*.51,z+9,7.38,h-.94,5,f*3)
@@ -4800,13 +4911,16 @@ for(let s of [-1,1]){
   if(opening){
    const start=z-5.5,end=opening-1.8
    hedge(s*21.24,(start+end)/2,1.28,end-start,.8)
-   ground(-20.58,opening,3.72,2.65,0xbfa58c,.078,paving)
+   ground(-20.1,opening,1.5,2.65,0xbfa58c,.078,paving)
+  }else if(s<0){
+   const start=Math.max(z-5.5,teachingBlocks[Math.floor(i/3)].z+12+2.8)
+   hedge(s*21.24,(start+z+5.5)/2,1.28,z+5.5-start,.8)
   }else hedge(s*21.24,z,1.28,11,.8)
  }
  for(let k=0;k<6;k++){
   let v=z+k*1.75-4.38,r=R(.47,.92),c=pick([0x435927,0x808635,0x54332f])
   if(s>0)plant(s*20.92,v,r,c)
-  else if(i!==2&&i!==5&&(!opening||v<opening-2.26))plant(-21.34,v,Math.min(r,.46),c)
+  else if(i!==2&&i!==5&&(opening?v<opening-3.6:v>teachingBlocks[Math.floor(i/3)].z+12+3.1))plant(-21.34,v,Math.min(r,.46),c)
  }
  }
  for(let i=0;i<33;i++){

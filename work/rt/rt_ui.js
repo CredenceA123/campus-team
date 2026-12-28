@@ -417,6 +417,7 @@ window.__rtFrameHook = (now, dt) => {
   if (rtState.panel) stop();
 };
 window.__rtKeyFilter = e => {
+  if (rt$('donateDlg').open) return true;
   if (window.__campusGateLocked) return true; // let the admission gate handle input; gameplay stays frozen
   if (rtState.intro) {
     if (rtState.introShown && e.code === 'Enter' && !e.repeat) { e.preventDefault(); rtEnterGame('walk'); return true; }

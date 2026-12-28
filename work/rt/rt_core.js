@@ -21,7 +21,7 @@ const rtR = (seed) => { let s = seed >>> 0; return () => ((s = Math.imul(s, 1664
 
 const rtPresets = [
   { name: '流畅', note: '低负载省电档：基础阴影、简化水面与少量植被，适合核显、远程桌面或省电模式。', scale: .70, msaa: 0, shadow: 2048, ao: 0, bloom: 0, water: .34, grass: .30, leaves: .30, motes: .35, reflectEvery: 4, shadowEvery: 5, upLimit: 1.0, ssr: 0, rays: 0 },
-  { name: '高清', note: '平衡画质与帧率：2× 多重采样、环境光遮蔽、动态水面倒影与完整植被。', scale: .92, msaa: 2, shadow: 3072, ao: 1, bloom: .82, water: .48, grass: .72, leaves: .68, motes: .72, reflectEvery: 2, shadowEvery: 2, upLimit: 1.06, ssr: 0, rays: 0 },
+  { name: '高清', note: '平衡画质与帧率：2× 多重采样、环境光遮蔽、动态水面倒影、湿地面反射与完整植被。', scale: .92, msaa: 2, shadow: 3072, ao: 1, bloom: .82, water: .48, grass: .72, leaves: .68, motes: .72, reflectEvery: 2, shadowEvery: 2, upLimit: 1.06, ssr: .46, rays: 0 },
   { name: '极致', note: '4× 多重采样、4096 阴影、真实水面倒影、湿地面屏幕空间反射与日光轴散射，适合高性能独显。', scale: 1.04, msaa: 4, shadow: 4096, ao: 1.15, bloom: 1, water: .62, grass: 1.05, leaves: 1.05, motes: 1.05, reflectEvery: 1, shadowEvery: 1, upLimit: 1.1, ssr: .55, rays: .50 },
   { name: '满载', note: '光启 MAX 流畅满血档：4× MSAA + FXAA、6144 阴影、隔帧水面倒影、半分辨率 32 步屏幕空间反射、柔和 AO、PBR 材质与光轴散射。已为稳定 60 FPS 调校；渲染精度可在设置中手动调整。', scale: 1.0, msaa: 4, shadow: 6144, ao: 1.25, bloom: 1.14, water: .82, grass: 1.65, leaves: 1.65, motes: 1.65, reflectEvery: 2, shadowEvery: 1, upLimit: 1.16, ssr: 1, rays: 1 }
 ];
@@ -335,12 +335,11 @@ void main(){
  vec2 wx=w4.xz/uScale;
  float p1=rsf(wx*vec2(.047,.063)+vec2(7.2,1.8));
  float p2=rsf(wx*vec2(.131,.107)+vec2(1.3,5.4));
- // Restrict the road pass to the two wet-stone groups. Water has its own pass.
- float splash=min(length(vec2(abs(wx.x)-9.5,wx.y+21.5)),length(vec2(abs(wx.x+235.)-5.,wx.y+197.85)));
- float wet=(1.-smoothstep(.35,1.55,splash))*(.12+.13*p1+.06*p2);
+ // Irregular wet patches across outdoor paving.
+ float wet=.21+.79*clamp(smoothstep(.36,.66,p1)*.82+smoothstep(.49,.72,p2)*.34,0.,1.);
  if(wet<.025){gl_FragColor=vec4(0.);return;}
  vec3 baseC=texture2D(tScene,vUv).rgb;float bmx=max(baseC.r,max(baseC.g,baseC.b)),bmn=min(baseC.r,min(baseC.g,baseC.b));float bsat=(bmx-bmn)/max(bmx,.001);
- wet*=1.-smoothstep(.30,.56,bsat);if(wet<.025){gl_FragColor=vec4(0.);return;}
+ wet*=1.-smoothstep(.42,.72,bsat);if(wet<.025){gl_FragColor=vec4(0.);return;}
  vec3 R=reflect(normalize(p0),n);vec3 org=p0+n*(.05*uScale);vec3 pos=org;float tt=0.;bool hit=false;vec2 huv=vUv;
  for(int i=0;i<32;i++){
   tt+=uScale*(.17+float(i)*.19);pos=org+R*tt;
@@ -353,7 +352,7 @@ void main(){
  vec3 refl;
  if(hit){float edge=min(min(huv.x,1.-huv.x),min(huv.y,1.-huv.y));refl=texture2D(tScene,huv).rgb*smoothstep(.0,.035,edge);}
  else{vec3 wr=normalize(mat3(uCamWorld)*R);refl=mix(uSkyHor,uSkyTop,clamp(wr.y*1.15,0.,1.))*(.32+.26*uStrength);}
- float ndv=max(dot(-normalize(p0),n),0.),fres=.075+.925*pow(1.-ndv,4.);
+ float ndv=max(dot(-normalize(p0),n),0.),fres=.14+.86*pow(1.-ndv,3.);
  float dfade=1.-smoothstep(46.*uScale,132.*uScale,length(p0));
  float ef=1.-smoothstep(.72,.97,length(vUv-.5));
  gl_FragColor=vec4(refl*wet*fres*(1.1+uStrength*.8)*dfade*ef,1.);

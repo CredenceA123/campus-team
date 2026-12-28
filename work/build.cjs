@@ -10,7 +10,7 @@ scene = scene.replace(/ATLAS_(\w+)/g, (_, id) => edgeAssets ? '/assets/' + id + 
 const winter = read('winter.js').replace(/PCM_(snowsteps|leaves|contacts|sneakers)/g, (_, id) => fs.readFileSync('work/' + id + '.pcm').toString('base64'));
 // v55 内容在前；其后是 37 MAX 的渲染层（rt_core 先定义管线，rt_world 扩场景，rt_ui 负责接管 render + 启动）。
 // 绿色版保留 gate.js 入校登记门；不包含 destruction.js 校园破坏模块。
-const code = [scene, read('play.js'), read('teaching-view.js'), read('basketball.js'), read('heli.js'), winter, read('ambience.js'), read('music.js'), ...(teachingPreview ? [] : [read('gate.js')]), read('rt/rt_core.js'), read('rt/rt_world.js'), read('rt/rt_ui.js'), read('character-studio.js')].join('\n') + (teachingPreview ? '\n' + read('teaching-preview.js') : '');
+const code = [scene, read('play.js'), read('teaching-view.js'), read('basketball.js'), read('heli.js'), winter, read('ambience.js'), read('music.js'), read('donate.js'), ...(teachingPreview ? [] : [read('gate.js')]), read('rt/rt_core.js'), read('rt/rt_world.js'), read('rt/rt_ui.js'), read('character-studio.js')].join('\n') + (teachingPreview ? '\n' + read('teaching-preview.js') : '');
 let html = read('page.html');
 const bodyAt = html.indexOf('<body>');
 if (bodyAt < 0) throw new Error('page.html missing <body>');
