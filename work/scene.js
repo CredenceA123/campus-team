@@ -21,7 +21,7 @@ render.toneMapping=T.ACESFilmicToneMapping;render.toneMappingExposure=1.08;rende
 const sun=new T.DirectionalLight(0xffedd4,2.25),hem=new T.HemisphereLight(0xe1efff,0xdec6b1,1.98)
 scene.add(sun,hem,sun.target);sun.castShadow=!safeMode;sun.shadow.mapSize.setScalar(min(2048,render.capabilities.maxTextureSize));sun.shadow.bias=-.00012;sun.shadow.normalBias=.065
 let dusk={value:0},uTime={value:0},uNight={value:0},uSunDir={value:V(-0.6,0.72,0.35).normalize()}
-function texture(w,h,draw){let canvas=document.createElement('canvas');canvas.width=w;canvas.height=h;draw(canvas.getContext('2d'),w,h);let map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace;map.anisotropy=safeMode?1:4;map.wrapS=map.wrapT=T.RepeatWrapping;return map}
+function texture(w,h,draw){let canvas=document.createElement('canvas');canvas.width=w;canvas.height=h;draw(canvas.getContext('2d'),w,h);let map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace;map.anisotropy=safeMode?1:Math.min(8,render.capabilities.getMaxAnisotropy());map.wrapS=map.wrapT=T.RepeatWrapping;return map}
 const shader=`
 float hash(vec2 p){vec3 q=fract(vec3(p.xyx)*vec3(.1031,.1030,.0973));q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
 float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1)),f.x),f.y);}
@@ -3929,7 +3929,7 @@ function outline(x,z,w,d,y=.086,c=white){for(let s of [-1,1]){ground(x+s*w/2,z,.
  function seat(x,y,z,a,i){
   const X=abs(x-fx),Z=abs(z-fz)
   const colors=Z>straightEnd?(X<13?ivorySeats:blueSeats):Z>43.8?ivorySeats:x>fx&&Z>26.6?roseSeats:blueSeats
-  put(seatGeo,basic,colors[abs(i)%4],x,y+.025,z,1,1,1,a)
+  put(seatGeo,basic,colors[abs(i)%4],x,y+.031,z,1,1,1,a)
  }
  function bank(end,side,l,r,id){
   let z=fz+end*arc,phase=end<0?pi:0,k=end*side
@@ -4055,6 +4055,24 @@ function outline(x,z,w,d,y=.086,c=white){for(let s of [-1,1]){ground(x+s*w/2,z,.
   decal.colorSpace=T.SRGBColorSpace;decal.anisotropy=4
   const inkMat=new T.MeshBasicMaterial({map:decal,side:T.DoubleSide,transparent:true,depthWrite:false,alphaTest:.025})
   panel(fx-55.54,3.79,fz+(i-4.5)*1.531,1.45,2.16,0xffffff,-pi/2,inkMat)
+ }
+ // Faint marker strokes on adjacent west-facing panes, below the photo inscriptions.
+ for(const [i,words,height,angle] of [[4,'表白墙double L',2.975,-.052],[5,'lkr ❤lhj',2.915,.037]]){
+  const note=texture(768,160,(g,w,h)=>{
+   g.translate(w*.5,h*.49);g.rotate(angle);g.transform(1,0,-.13,1,0,0)
+   g.textBaseline='middle';g.textAlign='center'
+   let x=-words.length*30
+   for(let k=0;k<words.length;k++){
+    g.save();g.translate(x+30,6*sin(k*2.7+i));g.rotate(.085*sin(k*4+i))
+    g.font=words[k]==='❤'?'52px "Segoe UI Symbol"':'78px "STXingkai","KaiTi","Segoe Print",cursive'
+    g.fillStyle='rgba(14,22,38,'+(.49+.09*cos(k*3))+')'
+    g.fillText(words[k],0,0,63);g.restore();x+=60
+   }
+   g.globalCompositeOperation='destination-out';g.fillStyle='rgba(0,0,0,.46)'
+   for(let j=0;j<2000;j++)g.fillRect(358*sin(j*17.31),70*cos(j*3.07),2+j%6,1+j%3)
+  })
+  const marker=new T.MeshBasicMaterial({map:note,transparent:true,depthWrite:false,side:T.DoubleSide,toneMapped:false})
+  panel(fx-55.548,height,fz+(i-4.5)*1.531+.1,.94,.196,0xffffff,-pi/2,marker)
  }
  // 主席台后侧最后两格留言玻璃
  const messages=jxPhoto('ATLAS_ref1700')

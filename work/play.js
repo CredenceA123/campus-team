@@ -341,6 +341,50 @@ const contact=new T.Mesh(plane,ao);contact.rotation.x=-pi/2;contact.scale.set(1.
 actor.position.set(0,.09,14)
 
 let proneTime=0
+const recoveryDuration=2.84
+function recoverStudent(elapsed){
+ const ease=(start,end)=>{const u=clamp((elapsed-start)/(end-start),0,1);return u*u*(3-2*u)}
+ const press=ease(.38,1.13), tuck=ease(.81,1.58), plant=ease(1.26,1.96), rise=ease(1.86,2.72)
+ const rest=ease(2.38,recoveryDuration), brace=ease(.15,.59),release=ease(1.18,2.15)
+ const y=.146-.029*sin(pi*ease(0,.3))+.092*press+.205*tuck+.009*plant+.449*rise
+ const z=.075*tuck-.188*plant+.113*rise
+ const lean=-1.535+.64*press-.12*tuck+.405*plant+.61*rise
+ body.position.set(0,y*body.scale.y,z*humanScale)
+ body.rotation.set(0,0,0)
+ studentChest.rotation.set(lean,0,0)
+ studentHead.rotation.set(.21+.24*press-.423*rise,.46*(1-brace),0)
+ for(const {t,thigh,shin,foot,arm,fore,wrist} of legs){
+  // Two-link leg IK. The leading foot plants before the trailing knee lifts.
+  const lead=t<0
+  const step=lead?plant:ease(1.94,2.61)
+  const ankleZ=.816-.395*tuck-(lead?.564:.421)*step+(lead?.143*rest:0)
+  const roll=-1.42*(1-step)
+  const ankleY=.08*cos(roll)-.192*sin(roll)+(.035+.085*(lead?1:0))*sin(pi*step)
+  const dy=y-ankleY,dz=z-ankleZ,d=clamp(Math.hypot(dy,dz),.04,.82499)
+  const a=.428,b=.397
+  const hip=atan2(dz,dy)+Math.acos(clamp((d*d+a*a-b*b)/(2*d*a),-1,1))
+  const knee=-Math.acos(clamp((d*d-a*a-b*b)/(2*a*b),-1,1))
+  thigh.rotation.set(hip,0,0);shin.rotation.x=knee;foot.rotation.x=roll-hip-knee
+  const shoulder=arm.position.clone().applyQuaternion(studentChest.quaternion).add(V(0,y,z))
+  const palm=V(t*(.32-.05*brace),.061,-.626+.115*brace)
+  const axis=palm.sub(shoulder),length=clamp(axis.length(),.04,.5769)
+  axis.normalize()
+  const side=V(t,0,.28+press*.7)
+  side.addScaledVector(axis,-side.dot(axis)).normalize()
+  const along=(length*length+.303**2-.274**2)/(2*length)
+  const upper=axis.clone().multiplyScalar(along).addScaledVector(side,Math.sqrt(max(0,.303**2-along**2)))
+  const lower=axis.multiplyScalar(length).sub(upper)
+  const down=V(0,-1,0),align=v=>new T.Quaternion().setFromUnitVectors(down,v.normalize())
+  const qa=align(upper),qf=align(lower)
+  arm.quaternion.copy(studentChest.quaternion).invert().multiply(qa)
+  fore.quaternion.copy(qa).invert().multiply(qf)
+  wrist.quaternion.copy(qf).invert().multiply(align(V(0,0,-1)))
+  const blend=(joint,x,r)=>joint.quaternion.slerp(new T.Quaternion().setFromEuler(new T.Euler(x,0,r)),release)
+  blend(arm,.49*(1-rise)-.079,t*(.099+.22*(1-rise)))
+  blend(fore,.175+.39*(1-rise),-t*.163)
+  blend(wrist,0,0)
+ }
+}
 let air=0,vy=0,riding=false,flying=false,speed=0
 const scooter=new T.Group(), wheels=[]
 scooter.name='电动踏板车';actor.add(scooter);scooter.visible=false
@@ -1557,7 +1601,7 @@ function frame(now){
    actor.position.x+=(sx-actor.position.x)*min(1,dt*8)
    actor.position.z+=(sz-actor.position.z)*min(1,dt*8)
   }
-  if(air<=0){if(vy< -2.4&&!riding)stepSound(0,true);air=vy=0;if(typeof heliFall!=='undefined'&&heliFall){heliFall=false;proneTime=1.65;moving=0};if(!inside)actor.position.y=walkY(actor.position.x,actor.position.z);actions()}
+  if(air<=0){if(vy< -2.4&&!riding)stepSound(0,true);air=vy=0;if(typeof heliFall!=='undefined'&&heliFall){heliFall=false;proneTime=recoveryDuration;moving=0};if(!inside)actor.position.y=walkY(actor.position.x,actor.position.z);actions()}
   dirty=true
  }
  if(vault)advanceVault(dt)
@@ -1570,6 +1614,7 @@ function frame(now){
  if(!inside&&cam.position.x/siteScale< -135&&cam.position.z/siteScale> -184&&cam.position.y/siteScale<35)dirty=true
  if(!inside&&meadowTiles.some(t=>(t.center.x-cam.position.x/siteScale)**2+(t.center.z-cam.position.z/siteScale)**2+(cam.position.y/siteScale)**2<625))dirty=true
  if(foliageEnabled.value&&!inside&&cam.position.y/siteScale<24&&leafSources.some(([x,z])=>Math.hypot(x-cam.position.x/siteScale,z-cam.position.z/siteScale)<34))dirty=true
+ if(proneTime>0)dirty=true
  if(dirty){
  if(mode&&inside&&$('pcBtn')){const showPc=nearClassPc();if($('pcBtn').hidden===showPc){$('pcBtn').hidden=!showPc;actions()}}
  if(mode&&!inside&&!riding&&!flying){let label=nearby()?'上车 · E':'召车 · E';if($('ride').textContent!==label)$('ride').textContent=label;if($('heliBtn')&&typeof heliNear==='function'){let hl=heliNear()?'登机 · F':'直升机 · F';if($('heliBtn').textContent!==hl)$('heliBtn').textContent=hl}}
@@ -1578,7 +1623,7 @@ function frame(now){
  if(ponytail.visible&&!riding&&!flying)body.position.y-=.04*humanScale
  basketball.pose(dt)
  if(riding||flying||air>0)proneTime=0
- if(proneTime>0){proneTime=max(0,proneTime-dt);const f=min(1,proneTime/.55);body.rotation.x=-pi*.5*f;body.position.y=(.9-.72*f)*humanScale;dirty=true}
+ if(proneTime>0){proneTime=max(0,proneTime-dt);if(proneTime)recoverStudent(recoveryDuration-proneTime)}
  let back=V(sin(yaw)*cos(pitch),sin(pitch),cos(yaw)*cos(pitch))
  if(!mode){cam.position.copy(target).addScaledVector(back,dist);cam.position.y=max(2.1,cam.position.y);cam.lookAt(target)}
  else{let p=actor.position.clone();if(ponytail.visible&&!riding&&!flying)p.y-=.07*humanScale;p.y+=humanScale*(air+(mode===2?1.63:1.36))+(riding?.17:flying?.28:0);let d=0
@@ -1617,7 +1662,7 @@ function frame(now){
  if(window.heliCamShake)heliCamShake(cam.position)
  if(flying&&mode===2)cam.position.copy(p)
  cam.lookAt(d?p.add(V(0,max(0,-pitch-.12)*3.1,0)):p.sub(back))}
- cam.far=max(2050,dist+1280);cam.near=mode===2&&basketball.showingHands?.035*humanScale:mode?.16*humanScale:clamp(cam.position.y*.03,.23,14);cam.fov=mode?69:(cam.aspect<.8?63:50);cam.near*=siteScale;cam.far*=siteScale;cam.updateProjectionMatrix();sky.position.copy(cam.position).multiplyScalar(siteScale)
+ cam.far=max(2050,dist+1280);cam.near=mode===2&&basketball.showingHands?.035*humanScale:mode?.16*humanScale:clamp(cam.position.y*.12,.23,32);cam.fov=mode?69:(cam.aspect<.8?63:50);cam.near*=siteScale;cam.far*=siteScale;cam.updateProjectionMatrix();sky.position.copy(cam.position).multiplyScalar(siteScale)
  world.visible=!inside&&(mode!==0||cam.position.y>76||(cam.position.z<111&&cam.position.z>-376&&cam.position.x>-286))
  if(now-lastMap>120){chart();lastMap=now;let p=mode?actor.position:target,best=1e6,name='';for(let s of outdoor){let l=Math.hypot(s[1]-p.x,s[2]-p.z);if(l<best){name=s[0];best=l}}
  $('mini').style.display=inside?'none':'block';$('loc').textContent=inside?roomName:!mode&&dist>176?(p.z<-220?'北区鸟瞰':'校园全景'):!mode&&abs(p.x)<11&&p.z>-142?'银杏广场':name}

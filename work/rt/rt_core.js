@@ -21,9 +21,9 @@ const rtR = (seed) => { let s = seed >>> 0; return () => ((s = Math.imul(s, 1664
 
 const rtPresets = [
   { name: '流畅', note: '低负载省电档：基础阴影、简化水面与少量植被，适合核显、远程桌面或省电模式。', scale: .70, msaa: 0, shadow: 2048, ao: 0, bloom: 0, water: .34, grass: .30, leaves: .30, motes: .35, reflectEvery: 4, shadowEvery: 5, upLimit: 1.0, ssr: 0, rays: 0 },
-  { name: '高清', note: '平衡画质与帧率：2× 多重采样、环境光遮蔽、动态水面倒影与完整植被。', scale: .92, msaa: 2, shadow: 3072, ao: 1, bloom: .82, water: .48, grass: .72, leaves: .68, motes: .72, reflectEvery: 2, shadowEvery: 2, upLimit: 1.06, ssr: 0, rays: 0 },
+  { name: '高清', note: '平衡画质与帧率：2× 多重采样、环境光遮蔽、动态水面倒影与完整植被。', scale: 1, msaa: 2, shadow: 3072, ao: 1, bloom: .82, water: .48, grass: .72, leaves: .68, motes: .72, reflectEvery: 2, shadowEvery: 2, upLimit: 1.06, ssr: 0, rays: 0 },
   { name: '极致', note: '4× 多重采样、4096 阴影、真实水面倒影、湿地面屏幕空间反射与日光轴散射，适合高性能独显。', scale: 1.04, msaa: 4, shadow: 4096, ao: 1.15, bloom: 1, water: .62, grass: 1.05, leaves: 1.05, motes: 1.05, reflectEvery: 1, shadowEvery: 1, upLimit: 1.1, ssr: .55, rays: .50 },
-  { name: '满载', note: '光启 MAX 流畅满血档：4× MSAA + FXAA、6144 阴影、隔帧水面倒影、半分辨率 32 步屏幕空间反射、柔和 AO、PBR 材质与光轴散射。已为稳定 60 FPS 调校；渲染精度可在设置中手动调整。', scale: 1.0, msaa: 4, shadow: 6144, ao: 1.25, bloom: 1.14, water: .82, grass: 1.65, leaves: 1.65, motes: 1.65, reflectEvery: 2, shadowEvery: 1, upLimit: 1.16, ssr: 1, rays: 1 }
+  { name: '满载', note: '光启 MAX 流畅满血档：4× MSAA + FXAA、6144 阴影、隔帧水面倒影、半分辨率 32 步屏幕空间反射、柔和 AO、PBR 材质与光轴散射。已为稳定 60 FPS 调校；渲染精度可在设置中手动调整。', scale: 1.10, msaa: 4, shadow: 6144, ao: 1.25, bloom: 1.14, water: .82, grass: 1.65, leaves: 1.65, motes: 1.65, reflectEvery: 2, shadowEvery: 1, upLimit: 1.16, ssr: 1, rays: 1 }
 ];
 const rtAOModes = [
   { name: '关闭', intensity: 0, blend: 0 },
@@ -405,7 +405,7 @@ void main(){
  c+=vec3(.010,.005,-.006)*smoothstep(.48,.96,l)*(.55+uWarm*.45);
  c=clamp(c,0.,1.);
  c=mix(c*12.92,pow(c,vec3(1./2.4))*1.055-.055,step(vec3(.0031308),c));
- float grain=(hsh(gl_FragCoord.xy+fract(uTime)*71.3)-.5)*.012;
+ float grain=(hsh(gl_FragCoord.xy+vec2(19.3,7.1))-.5)*.004;
  c+=grain*(1.-.4*l);
  gl_FragColor=vec4(clamp(c,0.,1.),1.);
 }`
@@ -426,7 +426,18 @@ void main(){
  vec3 a=.5*(texture2D(tImage,vUv+dir*(1./3.-.5)).rgb+texture2D(tImage,vUv+dir*(2./3.-.5)).rgb);
  vec3 b=a*.5+.25*(texture2D(tImage,vUv+dir*-.5).rgb+texture2D(tImage,vUv+dir*.5).rgb);
  float lb=lum(b);
- gl_FragColor=vec4((lb<lMin||lb>lMax)?a:b,1.);
+ // Opposite slopes cancel the FXAA direction on subpixel mullions.
+ vec3 filtered=(lb<lMin||lb>lMax)?a:b;
+ float repeated=abs(lM-.25*(lNW+lNE+lSW+lSE));
+ float flatDir=1.-smoothstep(.12,.58,length(dir/uTexel));
+ float strength=.46*flatDir*smoothstep(.05,.26,repeated);
+ if(strength>.001){
+   vec2 h=uTexel*.5;
+   vec3 box=.25*(texture2D(tImage,vUv+h).rgb+texture2D(tImage,vUv-h).rgb+
+     texture2D(tImage,vUv+vec2(h.x,-h.y)).rgb+texture2D(tImage,vUv+vec2(-h.x,h.y)).rgb);
+   filtered=mix(filtered,box,strength);
+ }
+ gl_FragColor=vec4(filtered,1.);
 }`
 });
 

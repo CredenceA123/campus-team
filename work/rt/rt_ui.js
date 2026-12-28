@@ -92,7 +92,7 @@ function rtTick(now) {
     hemiGround = rtMix(isHall ? [.52, .4, .32] : [.42, .36, .3], [.12, .11, .14], night);
     hemiPower = (isHall ? 1.45 : .96) * (1 - .34 * night);
   }
-  rtState.exposure = exposure;
+  rtState.exposure = inside ? exposure : exposure * (.955 + .045 * atm.nightW);
   if (uNight) uNight.value = atm.nightW;
   if (uSunDir) uSunDir.value.set(atm.sun[0], atm.sun[1], atm.sun[2]).normalize();
   if (sun.shadow.mapSize.x !== qp.shadow) {
@@ -104,13 +104,23 @@ function rtTick(now) {
   const rLocal = inside ? 19 : mode === 0 ? [235, 278, 315, 380][rtState.q] : [78, 135, 195, 245][rtState.q];
   const lx = lightDir[0], ly = lightDir[1], lz = lightDir[2];
   sun.color.setRGB(lightColor[0], lightColor[1], lightColor[2]); sun.intensity = lightPower;
-  sun.target.position.copy(focusLocal);
-  sun.position.set(focusLocal.x + lx * 520, focusLocal.y + ly * 520, focusLocal.z + lz * 520);
+  // Quantize the moving shadow frustum in light space, in campus units.
+  const focus = focusLocal.clone();
+  const direction = new T.Vector3(lx,ly,lz).normalize();
+  const right = new T.Vector3(direction.z,0,-direction.x).normalize();
+  const up = new T.Vector3().crossVectors(direction,right);
+  const texel = 2*rLocal/qp.shadow;
+  for(const axis of [right,up]){
+    const offset = focus.dot(axis);
+    focus.addScaledVector(axis, Math.round(offset/texel)*texel-offset);
+  }
+  sun.target.position.copy(focus);
+  sun.position.set(focus.x + lx * 520, focus.y + ly * 520, focus.z + lz * 520);
   const sc = sun.shadow.camera;
   sc.left = -rLocal * siteScale; sc.right = rLocal * siteScale; sc.top = rLocal * siteScale; sc.bottom = -rLocal * siteScale;
   sc.near = 1; sc.far = 1400 * siteScale; sc.updateProjectionMatrix();
-  sun.shadow.bias = -.00014; sun.shadow.normalBias = inside ? .03 : mode === 0 ? .11 : .043;
-  hem.color.setRGB(hemiSky[0], hemiSky[1], hemiSky[2]); hem.groundColor.setRGB(hemiGround[0], hemiGround[1], hemiGround[2]); hem.intensity = hemiPower * (inside ? 1.09 : 1.27);
+  sun.shadow.bias = -.00010; sun.shadow.normalBias = inside ? .03 : mode === 0 ? .085 : .043;
+  hem.color.setRGB(hemiSky[0], hemiSky[1], hemiSky[2]); hem.groundColor.setRGB(hemiGround[0], hemiGround[1], hemiGround[2]); hem.intensity = hemiPower * (inside ? 1.09 : 1.22 + .05 * atm.nightW);
   if (scene.fog) scene.fog.color.setRGB(...(inside ? rtMix([.55, .5, .44], [.06, .07, .10], atm.nightW) : atm.fog));
 
   const focusKey = Math.round(focusLocal.x * 4) + ',' + Math.round(focusLocal.y * 4) + ',' + Math.round(focusLocal.z * 4) + '|' + Math.round(atm.sun[0] * 4000) + ',' + Math.round(atm.sun[1] * 4000) + ',' + Math.round(atm.sun[2] * 4000) + '|' + (inside ? 1 : 0);
