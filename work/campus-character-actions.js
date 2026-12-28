@@ -200,8 +200,12 @@
  teacherNear.push(surface(jacket,formal,tailoredRows(torso),40,drape),
   surface(tee,whiteShirt,tailoredRows(casualTorso),40,drape))
  shirt.side=T.DoubleSide
- teacherNear.push(shape(jacket,shirt,[-.070,.457,-.061,.070,.457,-.061,.101,.27,-.102,.027,.09,-.106,-.027,.09,-.106,-.101,.27,-.102],
-  [0,5,4,0,4,1,1,4,3,1,3,2]))
+ teacherNear.push(shape(jacket,shirt,[
+  -.061,.470,-.067,0,.455,-.083,.061,.470,-.067,
+  -.078,.351,-.116,0,.351,-.123,.078,.351,-.116,
+  -.049,.233,-.117,0,.233,-.124,.049,.233,-.117,
+  -.013,.112,-.120,0,.112,-.121,.013,.112,-.120
+ ],[0,3,1,1,3,4,1,4,2,2,4,5,3,6,4,4,6,7,4,7,5,5,7,8,6,9,7,7,9,10,7,10,8,8,10,11]))
  const lapel=mat(0x5b5a59);lapel.side=T.DoubleSide
  const tailoring=mat(0x505051),welt=mat(0x767371)
  for(const side of [-1,1]){
