@@ -1,4 +1,13 @@
 ;(function setupClassroomActivities() {
+ const toolbarStyle=document.createElement('style')
+ toolbarStyle.textContent=`
+  #actions.classroom-active{
+   max-height:max(84px,calc((100dvh - 440px) / var(--campus-ui-scale,1)));
+   overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin
+  }
+  #actions.classroom-active button{flex:none}
+ `
+ document.head.append(toolbarStyle)
  const group=new T.Group()
  group.name='647班 · 互动道具'
  group.visible=false
@@ -95,6 +104,7 @@
  const pickupButtons={ball:pickupBall,plane:pickupPlane,bottle:pickupBottle}
  const propKeys={ball:'B',plane:'4',bottle:'5'}
  function updateControls(active=inClassroom()){
+  $('actions').classList.toggle('classroom-active',!!active)
   for(const element of [lighting,...Object.values(pickupButtons),...styleButtons])element.hidden=!active
   for(const [type,element] of Object.entries(pickupButtons)){
    element.setAttribute('aria-pressed',String(type===held))
@@ -135,6 +145,7 @@
  }
  function pick(type){
   if(!inClassroom()||shot)return
+  window.__campusCharacterActions?.releasePose()
   if(held===type){drop();return}
   if(props[type].moving){feedback('等'+props[type].name+'停稳再拿');return}
   drop()
@@ -336,7 +347,7 @@
   get lightsOn(){return lightsOn},
   get busy(){return !!shot},
   get eyeRise(){return shot?shotHeight(shot):0},
-  advance,pose,reset,
+  advance,pose,reset,dropProp:drop,
   key(event){
    const command=commands[event.code]
    if(!command||!inClassroom()||event.target?.closest?.('input,textarea,select,[contenteditable]'))return false

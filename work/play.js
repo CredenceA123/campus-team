@@ -880,6 +880,7 @@ function go(i){
  ;[x,z]=safePoint(x,z)
  actor.position.set(x,walkY(x,z),z);actor.rotation.y=yaw=a;pitch=tilt
  window.__classroomActivities?.reset()
+ window.__campusCharacterActions?.reset()
  moving=steps=0;switchMode(inside||[13,14,15,17,18,19,20,25,30,34,36,37,38,39].includes(i)?2:1,false);$('dlg').close()
 }
 
@@ -1152,7 +1153,7 @@ function advanceClassDoors(dt){
  }
 }
 onkeydown=e=>{if(window.__rtKeyFilter&&window.__rtKeyFilter(e))return;if(window.__rtBlockGameplay)return;if(e.code==='KeyM'&&!e.repeat){if(document.pointerLockElement)document.exitPointerLock?.();showMap();return}if($('dlg').open)return;
- if(window.__classroomActivities?.key(e))return
+ if(window.__campusCharacterActions?.key(e)||window.__classroomActivities?.key(e))return
  if(e.code==='KeyO'&&inside&&mode){if(!e.repeat)cycleClassDoor();return}
  if(e.code==='KeyR'&&nearClassPc()&&window.__openClassPc){if(!e.repeat){e.preventDefault();window.__openClassPc();}return}
  if(e.code==='KeyP'&&mode&&!riding&&!flying){if(!e.repeat)setPace(pace+1);return}
@@ -1700,6 +1701,8 @@ function frame(now){
  if(window.__rtFrameHook)window.__rtFrameHook(now,dt)
  leafClock.value+=dt*leafSpeed.value/100
  if(inside)advanceClassDoors(dt)
+ const characterActions=window.__campusCharacterActions
+ characterActions?.prepare(dx,dz)
  const classActivities=window.__classroomActivities
  classActivities?.advance(dt)
  const walking=mode&&!riding&&!flying
@@ -1751,6 +1754,7 @@ function frame(now){
  if(studentVariants.profile==='girl'&&!riding&&!flying)body.position.y-=.04*humanScale
  basketball.pose(dt)
  classActivities?.pose()
+ characterActions?.pose()
  if(riding||flying||air>0)proneTime=0
  if(proneTime>0){proneTime=max(0,proneTime-dt);if(proneTime)recoverStudent(recoveryDuration-proneTime)}
  let back=V(sin(yaw)*cos(pitch),sin(pitch),cos(yaw)*cos(pitch)),viewRoll=0
@@ -1758,13 +1762,14 @@ function frame(now){
   firstPersonView.stride=firstPersonView.sprint=firstPersonView.glance=firstPersonView.crouch=firstPersonView.landing=0
  }
  if(!mode){cam.position.copy(target).addScaledVector(back,dist);cam.position.y=max(2.1,cam.position.y);cam.lookAt(target)}
- else{let p=actor.position.clone();if(studentVariants.profile==='girl'&&!riding&&!flying)p.y-=.07*humanScale;p.y+=humanScale*(air+(mode===2?1.63:1.36))+(riding?.17:flying?.28:0)+(mode===2?(classActivities?.eyeRise??0):0);let d=0
+ else{let p=actor.position.clone();if(studentVariants.profile==='girl'&&!riding&&!flying)p.y-=.07*humanScale;p.y+=humanScale*(air+(mode===2?1.63:1.36))+(riding?.17:flying?.28:0)+(characterActions?.eyeOffset??0)+(mode===2?(classActivities?.eyeRise??0):0);let d=0
  basketball.camera(p,back)
  cockpit.visible=riding&&mode===2&&rideType!==2
  // First-person equipment and the ball are siblings of the avatar.
  actor.visible=true
  studentHead.visible=mode!==2
- body.visible=(mode!==2||onFootView)&&!(riding&&rideType===2)
+ body.visible=!characterActions?.teacher&&(mode!==2||onFootView)&&!(riding&&rideType===2)
+ characterActions?.visibility(onFootView)
  for(const {arm} of legs)arm.visible=!onFootView||!basketball.showingHands
  for(const panel of cockpitTrim)panel.visible=!(flying&&mode===2)
  if(flying&&mode===2){
@@ -1782,7 +1787,7 @@ function frame(now){
  }else if(mode===1){let lim=(flying?8.6:riding?5.05:humanScale*(inside?2.35:5.45))*max(inside?.84:.6,followZoom);for(let r=.2;r<lim;r+=.19){let v=p.clone().addScaledVector(back,r);if(flying&&v.y<hallFlightFloor(v.x,v.z))break;if(!flying&&!vault&&(hit(v.x,v.z,true,v.y)||(!inside&&abs(v.x-cx)<2.98&&abs(v.z-cz)<2.98)))break;d=r}
  actor.visible=flying||d>humanScale*(inside?1.65:2.85);if(!actor.visible)d=0}
  cam.position.copy(p).addScaledVector(back,d);cam.position.y=clamp(cam.position.y,inside?.56:walkY(cam.position.x,cam.position.z)+.63,inside?(p.x<-10?8:3.36):flying?240:200)
- if(onFootView&&!basketball.busy&&!classActivities?.busy&&!vault&&!proneTime){
+ if(onFootView&&!basketball.busy&&!classActivities?.busy&&!characterActions?.posing&&!vault&&!proneTime){
   viewRoll=firstPersonStep(dt,run,lateral,landed,back,cam.position)
   p.copy(cam.position)
  }

@@ -5641,6 +5641,7 @@ function rotatingBlades(x,y,z,wallFan,speed){
 const spacing647=1.3, rowGrowth=7*.876*(spacing647-1), extra647=rowGrowth-1
 const rearExtension=5.5+extra647,rearDoor=9.06+extra647,chipCount=18
 const classRows=[7,8,7],classDesks=[],classAC=[-.27,2.65]
+const classroomSeats=[],teacherStool={x:2.05,z:-3.42,top:.625,yaw:pi}
 const classPaint=surface(`
  vec3 face=abs(inverseTransformDirection(normal,viewMatrix));
  vec2 p=vec2(face.x>face.z?wp.z:wp.x,wp.y);
@@ -5725,7 +5726,7 @@ function interiorHit(x,z,camera=false,eyeY=null){
 
   if(rect(2.86,10.02+extra647,.516,.404)||rect(-2.92,3.84+rowGrowth,1.02,.46)||rect(-.65,4.62+rearExtension,6.18,.52)||rect(3.681,7.91+extra647,.39,.87)||rect(lectern.x,lectern.z,lectern.w,lectern.d))return true
   const radius=camera?pad:.17
-  if(Math.hypot(x-.89,z-4.085-rowGrowth)<radius+.147)return true
+  if(Math.hypot(x-.89,z-4.085-rowGrowth)<radius+.147||Math.hypot(x-teacherStool.x,z-teacherStool.z)<radius+.147)return true
   for(const [cx,cz,inverted,sx,sz,c,s] of classDesks){
    if(abs(cx-x)>.55||abs(cz-z)>.95)continue
    if(Math.hypot(max(0,abs((cx-x)*c-(cz-z)*s)-.29),max(0,abs((cx-x)*s+(cz-z)*c)-.22))<radius)return true
@@ -5977,8 +5978,8 @@ function interiorHit(x,z,camera=false,eyeY=null){
   g.strokeStyle='#c83e34';g.lineWidth=2
   for(let i=0;i<9;i++){g.beginPath();g.ellipse(45+mix647()*280,46+13*Math.floor(mix647()*34),22,8,.1,0,tau);g.stroke()}
  })
- function stool(x,z,flip,a){
-  const y=flip?.829:.446,t=flip?1:-1
+ function stool(x,z,flip,a,lift=0){
+  const y=(flip?.829:.446)+lift,t=flip?1:-1
   B(x,y,z,.338,.04,.27,metal,a);B(x,y-t*.021,z,.321,.014,.255,wood,a,honeyWood)
   for(const i of [-1,1])for(const j of [-1,1]){
    const X=x+i*.145*cos(a)+j*.109*sin(a),Z=z+j*.109*cos(a)-i*.145*sin(a)
@@ -6181,8 +6182,9 @@ function interiorHit(x,z,camera=false,eyeY=null){
   classDesks.push([x,z,flip,sx,sz,cos(angle),sin(angle)])
   const seatAngle=jitter(flip?.56:1.49),key=i*13+j*7
   stool(sx,sz,flip,seatAngle)
-  if(!flip&&sz-z>.33&&((j===classRows[group]-1&&[1,3,5,7].includes(i))||key%17===1))
-   studyStack(sx,.474,sz,5+key%7,key,seatAngle+pi/2)
+  const occupied=!flip&&sz-z>.33&&((j===classRows[group]-1&&[1,3,5,7].includes(i))||key%17===1)
+  if(occupied)studyStack(sx,.474,sz,5+key%7,key,seatAngle+pi/2)
+  else if(!flip&&sz-z>.33)classroomSeats.push({x:sx,z:sz,top:.466,yaw:atan2(sx-x,sz-z)})
   deskTransform=turnDesk
   studyStack(x-.117,.513,z+.018,3+key%6,key,pi*.02)
   studyStack(x+.116,.513,z+.035,1+key%7,key+9)
@@ -6231,6 +6233,9 @@ function interiorHit(x,z,camera=false,eyeY=null){
  }
  deskTransform=null
  stool(-3.22,3.75+rowGrowth,false,.59)
+ classroomSeats.push({x:-3.22,z:3.75+rowGrowth,top:.466,yaw:-pi/2})
+ stool(teacherStool.x,teacherStool.z,false,teacherStool.yaw,rostrum.top+.007)
+ classroomSeats.push(teacherStool)
  stool(-2.62,3.92+rowGrowth,false,-.21)
  for(let k=0;k<12;k++)B(-2.62+jitter(.061),.49+k*.013,3.92+rowGrowth+jitter(.02),.294,.012,.246,cream,jitter(.37))
  // 教室后方与宿舍共用的三国杀卡牌程序贴图与摆放函数

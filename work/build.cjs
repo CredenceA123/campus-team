@@ -13,7 +13,9 @@ const winter = read('winter.js').replace(/PCM_(snowsteps|leaves|contacts)/g, (_,
 const classic = fs.readFileSync('platform/edgeone/classic.html','utf8');
 const studio = classic.match(/;\(function jxyzCharacterCustomization\(T\)[\s\S]*?\}\)\(typeof T !== 'undefined' \? T : window\.THREE\);/);
 if (!studio) throw Error('Missing character studio in classic.html');
-const code = [scene, read('play.js'), read('basketball.js'), read('heli.js'), winter, read('ambience.js'), read('music.js'), read('donate.js'), read('gate.js'), read('rt/rt_core.js'), read('rt/rt_world.js'), read('rt/rt_ui.js'), read('destruction.js'), read('visit.js'), studio[0], read('classroom-activities.js')].join('\n');
+const teacherPortrait = edgeAssets ? '/assets/teacher647.jpg' : 'data:image/jpeg;base64,' + fs.readFileSync('work/teacher647.jpg').toString('base64');
+const characterActions = read('campus-character-actions.js').replace('TEACHER_FACE_TEXTURE', () => teacherPortrait);
+const code = [scene, read('play.js'), read('basketball.js'), read('heli.js'), winter, read('ambience.js'), read('music.js'), read('donate.js'), read('gate.js'), read('rt/rt_core.js'), read('rt/rt_world.js'), read('rt/rt_ui.js'), read('destruction.js'), read('visit.js'), studio[0], read('classroom-activities.js'), characterActions].join('\n');
 let html = read('page.html');
 const bodyAt = html.indexOf('<body>');
 if (bodyAt < 0) throw new Error('page.html missing <body>');

@@ -5805,6 +5805,7 @@ function rotatingBlades(x,y,z,wallFan,speed){
 const spacing647=1.3, rowGrowth=7*.876*(spacing647-1), extra647=rowGrowth-1
 const rearExtension=5.5+extra647,rearDoor=9.06+extra647,chipCount=18
 const classRows=[7,8,7],classDesks=[],classAC=[-.27,2.65]
+const classroomSeats=[],teacherStool={x:2.05,z:-3.42,top:.625,yaw:pi}
 const classPaint=surface(`
  vec3 face=abs(inverseTransformDirection(normal,viewMatrix));
  vec2 p=vec2(face.x>face.z?wp.z:wp.x,wp.y);
@@ -5889,7 +5890,7 @@ function interiorHit(x,z,camera=false,eyeY=null){
 
   if(rect(2.86,10.02+extra647,.516,.404)||rect(-2.92,3.84+rowGrowth,1.02,.46)||rect(-.65,4.62+rearExtension,6.18,.52)||rect(3.681,7.91+extra647,.39,.87)||rect(lectern.x,lectern.z,lectern.w,lectern.d))return true
   const radius=camera?pad:.17
-  if(Math.hypot(x-.89,z-4.085-rowGrowth)<radius+.147)return true
+  if(Math.hypot(x-.89,z-4.085-rowGrowth)<radius+.147||Math.hypot(x-teacherStool.x,z-teacherStool.z)<radius+.147)return true
   for(const [cx,cz,inverted,sx,sz,c,s] of classDesks){
    if(abs(cx-x)>.55||abs(cz-z)>.95)continue
    if(Math.hypot(max(0,abs((cx-x)*c-(cz-z)*s)-.29),max(0,abs((cx-x)*s+(cz-z)*c)-.22))<radius)return true
@@ -6141,8 +6142,8 @@ function interiorHit(x,z,camera=false,eyeY=null){
   g.strokeStyle='#c83e34';g.lineWidth=2
   for(let i=0;i<9;i++){g.beginPath();g.ellipse(45+mix647()*280,46+13*Math.floor(mix647()*34),22,8,.1,0,tau);g.stroke()}
  })
- function stool(x,z,flip,a){
-  const y=flip?.829:.446,t=flip?1:-1
+ function stool(x,z,flip,a,lift=0){
+  const y=(flip?.829:.446)+lift,t=flip?1:-1
   B(x,y,z,.338,.04,.27,metal,a);B(x,y-t*.021,z,.321,.014,.255,wood,a,honeyWood)
   for(const i of [-1,1])for(const j of [-1,1]){
    const X=x+i*.145*cos(a)+j*.109*sin(a),Z=z+j*.109*cos(a)-i*.145*sin(a)
@@ -6377,8 +6378,9 @@ function interiorHit(x,z,camera=false,eyeY=null){
   classDesks.push([x,z,flip,sx,sz,cos(angle),sin(angle)])
   const seatAngle=jitter(flip?.56:1.49),key=i*13+j*7
   stool(sx,sz,flip,seatAngle)
-  if(!flip&&sz-z>.33&&((j===classRows[group]-1&&[1,3,5,7].includes(i))||key%17===1))
-   studyStack(sx,.474,sz,5+key%7,key,seatAngle+pi/2)
+  const occupied=!flip&&sz-z>.33&&((j===classRows[group]-1&&[1,3,5,7].includes(i))||key%17===1)
+  if(occupied)studyStack(sx,.474,sz,5+key%7,key,seatAngle+pi/2)
+  else if(!flip&&sz-z>.33)classroomSeats.push({x:sx,z:sz,top:.466,yaw:atan2(sx-x,sz-z)})
   deskTransform=turnDesk
   if(j===3&&(i===1||i===5)){
    const previousArea=area
@@ -6436,6 +6438,9 @@ function interiorHit(x,z,camera=false,eyeY=null){
  }
  deskTransform=null
  stool(-3.22,3.75+rowGrowth,false,.59)
+ classroomSeats.push({x:-3.22,z:3.75+rowGrowth,top:.466,yaw:-pi/2})
+ stool(teacherStool.x,teacherStool.z,false,teacherStool.yaw,rostrum.top+.007)
+ classroomSeats.push(teacherStool)
  stool(-2.62,3.92+rowGrowth,false,-.21)
  for(let k=0;k<12;k++)B(-2.62+jitter(.061),.49+k*.013,3.92+rowGrowth+jitter(.02),.294,.012,.246,cream,jitter(.37))
  // 教室后方与宿舍共用的三国杀卡牌程序贴图与摆放函数
@@ -7642,6 +7647,7 @@ function enterSpot(i){
  ;[x,z]=safePoint(x,z)
  actor.position.set(x,walkY(x,z),z);actor.rotation.y=yaw=a;pitch=tilt
  window.__classroomActivities?.reset()
+ window.__campusCharacterActions?.reset()
  moving=steps=0;switchMode(inside||[13,14,15,17,18,19,20,25,30,34,36,37,38,39].includes(i)?2:1,false);$('dlg').close()
 }
 
@@ -7920,7 +7926,7 @@ function advanceClassDoors(dt){
  }
 }
 onkeydown=e=>{if(window.__rtKeyFilter&&window.__rtKeyFilter(e))return;if(window.__rtBlockGameplay)return;if(e.code==='KeyM'&&!e.repeat){if(document.pointerLockElement)document.exitPointerLock?.();showMap();return}if($('dlg').open)return;
- if(window.__classroomActivities?.key(e))return
+ if(window.__campusCharacterActions?.key(e)||window.__classroomActivities?.key(e))return
  if(e.code==='KeyO'&&inside&&mode){if(!e.repeat)cycleClassDoor();return}
  if(e.code==='KeyR'&&nearClassPc()&&window.__openClassPc){if(!e.repeat){e.preventDefault();window.__openClassPc();}return}
  if(e.code==='KeyP'&&mode&&!riding&&!flying){if(!e.repeat)setPace(pace+1);return}
@@ -8460,6 +8466,8 @@ function frame(now){
  if(window.__rtFrameHook)window.__rtFrameHook(now,dt)
  leafClock.value+=dt*leafSpeed.value/100
  if(inside)advanceClassDoors(dt)
+ const characterActions=window.__campusCharacterActions
+ characterActions?.prepare(dx,dz)
  const classActivities=window.__classroomActivities
  classActivities?.advance(dt)
  const walking=mode&&!riding&&!flying
@@ -8507,18 +8515,20 @@ function frame(now){
  if(studentVariants.profile==='girl'&&!riding&&!flying)body.position.y-=.04*humanScale
  basketball.pose(dt)
  classActivities?.pose()
+ characterActions?.pose()
  let back=V(sin(yaw)*cos(pitch),sin(pitch),cos(yaw)*cos(pitch)),viewRoll=0
  if(!onFootView||basketball.busy||classActivities?.busy){
   firstPersonView.stride=firstPersonView.sprint=firstPersonView.glance=firstPersonView.crouch=firstPersonView.landing=0
  }
  if(!mode){cam.position.copy(target).addScaledVector(back,dist);cam.position.y=max(2.1,cam.position.y);cam.lookAt(target)}
- else{let p=actor.position.clone();if(studentVariants.profile==='girl'&&!riding&&!flying)p.y-=.07*humanScale;p.y+=humanScale*(air+(mode===2?1.63:1.36))+(riding?.17:flying?.28:0)+(mode===2?(classActivities?.eyeRise??0):0);let d=0
+ else{let p=actor.position.clone();if(studentVariants.profile==='girl'&&!riding&&!flying)p.y-=.07*humanScale;p.y+=humanScale*(air+(mode===2?1.63:1.36))+(riding?.17:flying?.28:0)+(characterActions?.eyeOffset??0)+(mode===2?(classActivities?.eyeRise??0):0);let d=0
  basketball.camera(p,back)
  cockpit.visible=riding&&mode===2&&rideType!==2
  // First-person equipment and the ball are siblings of the avatar.
  actor.visible=true
  studentHead.visible=mode!==2
- body.visible=(mode!==2||onFootView)&&!(riding&&rideType===2)
+ body.visible=!characterActions?.teacher&&(mode!==2||onFootView)&&!(riding&&rideType===2)
+ characterActions?.visibility(onFootView)
  for(const {arm} of legs)arm.visible=!onFootView||!basketball.showingHands
  for(const panel of cockpitTrim)panel.visible=!(flying&&mode===2)
  if(flying&&mode===2){
@@ -8536,7 +8546,7 @@ function frame(now){
  }else if(mode===1){let lim=flying?8.6:riding?5.05:humanScale*(inside?2.35:5.45);for(let r=.2;r<lim;r+=.19){let v=p.clone().addScaledVector(back,r);if(!flying&&(hit(v.x,v.z,true,v.y)||(!inside&&abs(v.x-cx)<2.98&&abs(v.z-cz)<2.98)))break;d=r}
  actor.visible=flying||d>humanScale*(inside?1.65:2.85);if(!actor.visible)d=0}
  cam.position.copy(p).addScaledVector(back,d);cam.position.y=clamp(cam.position.y,inside?.56:walkY(cam.position.x,cam.position.z)+.63,inside?(p.x<-10?8:3.36):flying?240:200)
- if(onFootView&&!basketball.busy&&!classActivities?.busy){
+ if(onFootView&&!basketball.busy&&!classActivities?.busy&&!characterActions?.posing){
   viewRoll=firstPersonStep(dt,run,lateral,landed,back,cam.position)
   p.copy(cam.position)
  }
@@ -15212,7 +15222,7 @@ if (rtDlgEl) new MutationObserver(() => {
     return out;
   }
 
-  function applyPoseToPreviewRig(previewRig, pose) {
+  function applyPoseToPreviewRig(previewRig, pose, alignPreviewFeet = true) {
     if (!previewRig || !previewRig.bodyNode) return;
     var bodyN = previewRig.bodyNode, chestN = previewRig.chestNode, headN = previewRig.headNode;
     bodyN.rotation.set(0, 0, 0);
@@ -15233,6 +15243,8 @@ if (rtDlgEl) new MutationObserver(() => {
       if (l.foot) l.foot.rotation.set(-(l.thigh ? l.thigh.rotation.x : 0) - (l.shin ? l.shin.rotation.x : 0) + pose[k + 'Ankle'] * DEG, 0, 0);
     });
     bodyN.updateMatrixWorld(true);
+
+    if (!alignPreviewFeet) return;
 
     // 采样双脚鞋底平面点，接地校正让蹲姿/坐姿鞋底贴地而不悬空（站姿仍保持原基准）
     var minY = Infinity, sx = [-0.052, 0, 0.052], sz = [-0.17, -0.11, -0.05, 0.04];
@@ -16016,7 +16028,7 @@ if (rtDlgEl) new MutationObserver(() => {
   }
 
   function buildPosePanel(panel) {
-    panel.appendChild(h('div', { class: 'jx-note-box', text: '姿势仅在预览中生效。左右以角色自身为准，肩外展正值向外抬臂。' }));
+    panel.appendChild(h('div', { class: 'jx-note-box', text: '可将当前姿势应用到游戏地图。坐姿需要靠近647教室的空凳。移动后自动恢复游戏动作。' }));
 
     var secPre = makeSection('静态姿势预设');
     var grid = h('div', { class: 'jx-pose-grid' });
@@ -16027,6 +16039,19 @@ if (rtDlgEl) new MutationObserver(() => {
       ui.posePresetBtns.push({ el: b, id: id });
     });
     secPre.appendChild(grid);
+    var applyMap = h('button', { type: 'button', class: 'jx-btn', id: 'jxApplyMapPose', text: '应用到游戏地图' });
+    var mapStatus = h('span', { role: 'status', class: 'jx-note-box', hidden: true });
+    applyMap.addEventListener('click', function () {
+      var mapPose = readMapPose();
+      if (window.__campusCharacterActions?.apply(mapPose)) {
+        mapStatus.hidden = true;
+        closeModal();
+      } else {
+        mapStatus.textContent = mapPose.seated ? '请到647教室，靠近空凳后再应用。' : '请在游戏里站稳后再应用。';
+        mapStatus.hidden = false;
+      }
+    });
+    secPre.append(applyMap, mapStatus);
     var tools = h('div', { class: 'jx-pose-tools' }, [
       h('button', { type: 'button', class: 'jx-btn', id: 'jxMirrorBtn', text: '左右镜像' }),
       h('button', { type: 'button', class: 'jx-btn', id: 'jxResetPoseBtn', text: '全身复位' })
@@ -16624,7 +16649,19 @@ if (rtDlgEl) new MutationObserver(() => {
     delete window[API_KEY];
   }
 
-  window[API_KEY] = { boot: boot, dispose: dispose };
+  function readMapPose(id) {
+    const chosen = id ? POSE_PRESETS[id] : null;
+    const pose = chosen ? sanitizePose(Object.assign(defaultPose(), chosen.patch)) : { ...state.pose };
+    const preset = id || Object.keys(POSE_PRESETS).find(key => {
+      const patch = POSE_PRESETS[key].patch;
+      return ALL_POSE_KEYS.every(key => pose[key] === (patch[key] ?? 0));
+    });
+    return { pose, preset, ball: chosen ? !!chosen.ball : state.previewBallOn,
+      seated: (pose.lHip + pose.rHip) * .5 > 52 && (pose.lKnee + pose.rKnee) * .5 > 52 };
+  }
+
+  window[API_KEY] = { boot, dispose, readMapPose,
+    applyMapPose: (rig,pose) => applyPoseToPreviewRig(rig,pose,false) };
   bootTimer = setTimeout(function () { bootTimer = 0; boot(); }, 0);
 })(typeof T !== 'undefined' ? T : window.THREE);
 </script><!-- Footsteps - sneakers on concrete (running) by AlexMurphy53
