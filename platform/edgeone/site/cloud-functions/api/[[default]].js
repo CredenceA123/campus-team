@@ -141,6 +141,33 @@ async function verifyPassword(password, admin) { return safeEqual(await hashPass
 async function handle(req) {
   const u = new URL(req.url), p = u.pathname, m = req.method;
   if (m === 'OPTIONS') return preflight();
+  if (m === 'POST' && p === '/api/visit') {
+    const { room, id, pos, leave } = await bodyJson(req) || {};
+    if (typeof room !== 'string' || !/^[a-zA-Z0-9]{4,24}$/.test(room) ||
+        typeof id !== 'string' || !/^[0-9a-f]{16}$/.test(id)) return json({error:'invalid'},400);
+    const prefix = 'visits/' + room + '/', key = prefix + id + '.json';
+    if (leave === true) {
+      await del(key);
+      return json({peers:[]});
+    }
+    if (!Array.isArray(pos) || pos.length !== 4 || !pos.every(v => Number.isFinite(v) && Math.abs(v)<5000))
+      return json({error:'invalid'},400);
+    // Separate keys avoid losing concurrent updates from different function instances.
+    const now = Date.now();
+    const keys = (await listKeys(prefix)).filter(k => k !== key).slice(0,24);
+    const peers = (await Promise.all(keys.map(async k => {
+      const other = await getJson(k);
+      if (!other) return null;
+      if (now - other.time > 8000) {
+        await del(k);
+        return null;
+      }
+      return {id:other.id,pos:other.pos};
+    }))).filter(Boolean);
+    if (peers.length >= 12) return json({error:'full'},409);
+    await setJson(key,{id,pos,time:now});
+    return json({peers});
+  }
   if (m === 'GET' && p === '/api/health') {
     const checkins = await allCheckins(), admin = await getAdmin();
     return json({ ok: true, service: 'campus-gate-edgeone-blob', time: new Date().toISOString(), checkinCount: checkins.length, initialized: !!admin });

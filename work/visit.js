@@ -41,7 +41,13 @@
   roomCode=code;failures=latency=0;join.textContent='连接中 · 退出'
   sync()
  })
+ const cloudVisit=!['localhost','127.0.0.1','[::1]'].includes(location.hostname)
+ function detach(){
+  if(cloudVisit&&roomCode)navigator.sendBeacon('/api/visit',JSON.stringify({room:roomCode,id,leave:true}))
+ }
+ window.addEventListener('pagehide',detach)
  function leave(){
+  detach()
   roomCode='';join.textContent='多人联机';join.title=''
   for(const peer of peers.values())project.remove(peer)
   peers.clear();dirty=true
@@ -78,7 +84,7 @@
    if(code===roomCode&&++failures>=3){leave();alert('联机服务不可用，请检查服务器版本和网络。')}
   }finally{pending=false}
  }
- setInterval(sync,100)
+ setInterval(sync,cloudVisit?450:100)
  window.visitFrame=dt=>{
   if(snap&&mode===2)window.hidePhotoWeapon?.()
   for(const peer of peers.values()){

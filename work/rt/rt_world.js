@@ -232,7 +232,7 @@ function rtCreateGrass() {
   };
   mat.customProgramCacheKey = () => 'rt-grass-wind-v3';
   const MAX = 26000, seedR = rtR(8675309);
-  const mats = [], cols = [], palette = ['#5f843b', '#769743', '#4c7034', '#839847', '#456832', '#91a052', '#6d8e43', '#9b9a4e'].map(c => new T.Color(c));
+  const mats = [], cols = [], palette = ['#43632f', '#4d7035', '#425f2b', '#537539', '#405c2e', '#59793a', '#46672f', '#506e35'].map(c => new T.Color(c));
   for (let ti = 0; ti < trees.length && mats.length < MAX; ti++) {
     const tr = trees[ti]; if (!tr) continue;
     for (let k = 0; k < 10 && mats.length < MAX; k++) {

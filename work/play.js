@@ -1255,7 +1255,7 @@ if(!safeMode){
    1.22*x-.69*w,h*.56,1.22*z+.69*d,1.22*x+.69*w,h*.56,1.22*z-.69*d,
    2.14*x,h,2.14*z)
   indices.push(i,i+1,i+2,i+2,i+1,i+3,i+2,i+3,i+4)
-  colors.push(.044,.13,.015,.07,.19,.022,.24,.47,.045,.29,.52,.06,.72,.92,.16)
+  colors.push(.025,.064,.012,.033,.083,.017,.061,.142,.028,.074,.161,.032,.141,.238,.06)
  }
  blades.setAttribute('position',new T.Float32BufferAttribute(vertices,3))
  blades.setAttribute('color',new T.Float32BufferAttribute(colors,3))

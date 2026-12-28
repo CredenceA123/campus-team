@@ -201,11 +201,11 @@ function botanical(m,lawn=false){
   compile(s)
   Object.assign(s.uniforms,{showLeaves:foliageEnabled,leafAtlas:{value:leafAtlas},litterMask:{value:litterMask},lawnMap:{value:lawnMap}})
   s.fragmentShader='uniform bool showLeaves; uniform sampler2D leafAtlas,litterMask,lawnMap;\n'+s.fragmentShader.replace('#include <opaque_fragment>',(lawn?`
- if(abs(wp.y)<.008){
+ if(abs(wp.y)<.35){
   vec2 g=wp.xz;
   vec3 t=texture2D(lawnMap,g/3.45).rgb;
   float m=fb(g*.37)+.21*noise(g*5.);
-  outgoingLight*=mix(vec3(.26,.53,.32),vec3(1.15,1.64,.57),smoothstep(.2,.96,m))*(.57+1.95*t);
+  outgoingLight*=mix(vec3(.70,.78,.67),vec3(1.02,1.04,.93),smoothstep(.2,.96,m))*(.75+.74*t);
  }`:'')+litterCode+'\n#include <opaque_fragment>')
  }
 }
@@ -488,8 +488,8 @@ function shiftZone(s,x,z){
  for(let b of blocks.slice(s.bl)){b.x+=x;b.z+=z}
  for(let t of trees.slice(s.tr)){t[0]+=x;t[1]+=z}
 }
-patchGround(-65,-182,2100,1600,0x819575,-.22,grass)
-patchGround(-65,-219,440,438,0x859d50,0,campusLawn)
+patchGround(-65,-182,2100,1600,0x496832,-.22,campusLawn)
+patchGround(-65,-219,440,438,0x496832,0,campusLawn)
 function road(x,z,w,d){patchGround(x,z,w+3.2,d+3.2,0xffffff,.014,brickWalk);patchGround(x,z,w,d,0x676869,.022,wornRoad)}
 road(-65,19,820,24);road(119,-123,8,118);road(128,-313,7,220)
 // 转角两侧连续收边，避免斜路端点悬在草地上。
@@ -2722,7 +2722,7 @@ for(let t of [-1,1])for(let i=0;i<5;i++){
  let a=t*(.61+i*.13);B(hallRadius*sin(a),6,tz+hallRadius*cos(a),.95,8.5,.22,0x283947,a,pane)
 }
 block(0,tz+hallRadius,13,3)
-for(let i=0;i<12;i++){let a=1+i*.393; if(a>5.4)break;if(a<1.25)continue;plant((hallRadius+1)*sin(a),tz+(hallRadius+1)*cos(a),1.44,0x6a8d32)}
+
 // A separate octagonal garden figure uses the same casting method but no inscribed name.
 function jxStoneFigure(x,y,z,a,scale,bronze,scholar){
  const c=cos(a),s=sin(a),origin=(u,v,w)=>[x+scale*(u*c+w*s),y+scale*v,z+scale*(w*c-u*s)]
@@ -4767,7 +4767,7 @@ for(const [x,z,w,d] of [[-85.6,-310,64,37.6],[3.6,-301,102.4,56.8]]){
   let u=p.getX(i)+x,v=p.getZ(i)+z
   p.setY(i,max(.008,hill(u,v)))
  }
- hg.computeVertexNormals();put(hg,slopeLawn,0x839d4f,x,0,z,1,1,1)
+ hg.computeVertexNormals();put(hg,slopeLawn,0x496832,x,0,z,1,1,1)
 }
 
 
@@ -5087,8 +5087,8 @@ area='食堂至教学楼 · 光荣榜'
 {
  const brick=0xc69b80
  ground(47,-149.65,55,2.95,brick,.073,paving)
- ground(70,-193.5,11.2,81,0x729247,.045,grass)
- ground(47,-156.55,54,10.65,0x769449,.081,grass)
+ ground(70,-193.5,11.2,81,0x496832,.045,campusLawn)
+ ground(47,-156.55,54,10.65,0x496832,.081,campusLawn)
 
 
 
@@ -5209,7 +5209,7 @@ for(const r of fieldExits)if(r.t>0)patchGround(r.x,r.z0+6.75,r.width,13.5,exitPa
  const oldArea=area, oldSeed=seed
  area='田径场 · 东侧林带'
  const greenBed=(x,z,w,d)=>{
-  B(x,.034,z,w,.095,d,0x658148,0,grass)
+  B(x,.034,z,w,.095,d,0x496832,0,campusLawn)
   for(let side of [-1,1])B(x+side*w/2,.074,z,.12,.156,d,0xc6c0af)
  }
  // Keep the stadium wall visible beside a continuous brick footway.
@@ -5356,7 +5356,7 @@ for(let [tx,tz] of [[-108,-295],[-98,-282],[-86,-292],[-72,-285],[-60,-298],[-45
  if(Math.hypot(tx-px,tz-pz)>11)trees.push([tx,tz,R(8.2,11.8),0,true])
 }
 // 允升堂南边至实验楼北边之间改为草坪荒地
-ground(74,-179,68,46,0x6e8946,.056,grass)
+ground(74,-179,68,46,0x496832,.056,campusLawn)
 for(let i=0;i<26;i++){
  let x=R(44,104),z=R(-198,-160),r=R(.45,.95),c=pick([0x5a7a38,0x738c42,0x85994d])
  if(abs(x-70)>6&&!onRoad(x,z,1.1)&&z<-162&&!hallPaved(x,z))plant(x,z,r,c,.06)
@@ -5433,11 +5433,11 @@ for(let [u,v] of [[-10,-286],[11,-308]])for(let i=0;i<27;i++){
  if(!nearGardenWay(x,z,1.45)&&Math.hypot(x-px,z-pz)>7)trees.push([x,z,11+i%5,i%2,1])
 }
 area='南场果树与单杠'
-ground(-233.15,-233,9.3,5.8,0x71984b,.064,grass)
+ground(-233.15,-233,9.3,5.8,0x496832,.064,campusLawn)
 
-for(let t of [-1,1])ground(-254.31,-330+t*56.5,9.4,75.02,0x859d50,.024,grass)
+for(let t of [-1,1])ground(-254.31,-330+t*56.5,9.4,75.02,0x496832,.024,campusLawn)
 
-ground(-201,-232.55,63,4.78,0x77964d,.084,grass)
+ground(-201,-232.55,63,4.78,0x496832,.084,campusLawn)
 for(let i=0;i<5;i++){
  let x=-225+i*12,z=-233
  Y(x,1.16,z,.104,2.32,0x654936)
