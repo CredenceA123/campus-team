@@ -2530,6 +2530,10 @@ const wingDoors=[arcMin,arcMax].map((b,i)=>{
  const [px,pz]=pos(bay,6.42),[tx,tz0]=pos(53.23,7.45)
  ground(px,pz,4.85,4.94,0xb5aba1,.092,paving,yaw)
  ground(tx,tz0,6.72,2.88,0xb5aba1,.091,paving,yaw)
+ if(!i){
+  const [u,v]=pos(44.85,8.38)
+  ground(u,v,21.4,13.76,0xb5aba1,.086,paving,yaw)
+ }
  // Tall inner return and open rooftop beams.
  const [gx,gz]=pos(34.05,-.06)
  grid(gx,10.42,gz,2.61,20.26,3,16,pi-b,0x2e536a)
@@ -2540,7 +2544,12 @@ const wingDoors=[arcMin,arcMax].map((b,i)=>{
  for(let j=0;j<8;j++)box(34.4+j*.74,21.74,-3.7,.22,.2,5,con)
  return {local,bay}
 })
+function libraryForecourt(x,z){
+ const [r,d]=wingDoors[0].local(x,z)
+ return r>33.95&&r<55.75&&d>1.25&&d<15.52
+}
 function wingApproach(x,z){
+ if(libraryForecourt(x,z))return true
  return wingDoors.some(({local,bay})=>{
   const [r,d]=local(x,z)
   return (abs(r-bay)<2.65&&d>=1.4&&d<9.12)||(r>=bay&&r<56.8&&d>5.8&&d<9.12)

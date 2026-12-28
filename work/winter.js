@@ -336,6 +336,7 @@ for(const {base,g,m,inst} of batches.values()){
 }
 flatSurfaces.sort((a,b)=>b.box.max.y-a.box.max.y)
 function surfaceAt(x,z){
+ if(libraryForecourt(x,z))return "cement"
  if(onCourtDeck(x,z))return "cement"
  if(isFieldGround(x,z))return Math.hypot(x-fx,max(0,abs(z-fz)-42.18))<36.5?'grass':'cement'
  if(onNewPath(x,z))return 'brick'
@@ -408,6 +409,7 @@ const pavedFootprint=(()=>{
  return (x,z)=>mask[Math.floor((z+452)*scale)*size+Math.floor((x+320)*scale)]!==1
 })()
 function supportsGrass(x,z){
+ if(libraryForecourt(x,z))return false
  if(teachingPavement(x,z))return false
  if(isFieldGround(x,z))return false
  if(onCourtDeck(x,z,1.15))return false

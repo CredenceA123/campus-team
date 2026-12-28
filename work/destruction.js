@@ -299,8 +299,6 @@ const campusFX=(()=>{
   if(!enabled)basketball.stop()
   launcher.visible=view.visible=false;equip=0;dirty=true
   enabled=!enabled;hold=false;count.value=enabled?used:0
-  $('fxStatus').textContent=enabled?'破坏':'漫游'
-  $('fxToggle').textContent=enabled?'切回漫游 · F6':'开启破坏 · F6'
   group.visible=enabled;label.hidden=aim.hidden=!enabled;if(used)render.shadowMap.needsUpdate=true
  }
  label.hidden=aim.hidden=true;group.visible=false
@@ -309,12 +307,6 @@ const campusFX=(()=>{
   e.preventDefault();e.stopImmediatePropagation()
   if(e.code==='F6')toggle();else reset()
  },true)
- $('fxToggle').onclick=()=>{
-
-  if(!rtState.started||window.__campusGateLocked)return
-  toggle();rtOpenPanel(false)
- }
- $('fxClear').onclick=()=>{reset();rtToast('场景已恢复')}
  window.campusLockedPress=e=>{
   if(enabled&&ready()&&e.target===screen3&&e.button===0){hold=true;fire()}
  }
