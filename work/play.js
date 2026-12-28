@@ -137,7 +137,7 @@ function animateStudent(dt,run){
  }
 }
 function sqStudent(a){return a*a}
-;(()=>{
+const studentVariants=(()=>{
  const navy=0x172339,wrinkle=0x101b2d,trim=0xf7f6ed,scarlet=0xce2038,hemRed=0xab1829,
    skin=0xefbd9d,lip=0x9e4b44,hair=0x191927,shadow=0x0e1320,hair2=0x272734,
    sneaker=0xe9eff4,sole=0xccd1d4,skyBlue=0x6b9aba,
@@ -314,9 +314,13 @@ function sqStudent(a){return a*a}
   oval(ponytail,i%2?hair:hair2,.009*i,-.122,.073,.022,.122-.003*i*i,.03,-.14,0,.045*i)
   oval(ponytail,hair,.014*i,-.257+.004*i*i,.076,.013,.082,.019,.22,0,-.04*i)
  }
+ let profile=''
  function chooseStudent(girl){
+  const next=girl?'girl':'boy'
+  if(profile===next)return
+  profile=next
   ponytail.visible=girl
-  $('quickAvatar').textContent=girl?'切换男生':'切换女生'
+  if($('quickAvatar'))$('quickAvatar').textContent=girl?'切换男生':'切换女生'
   studentChest.scale.x=girl?.92:1
   femaleFace.visible=girl;maleFace.visible=!girl
   h.scale.x=girl?1.04:1
@@ -324,8 +328,9 @@ function sqStudent(a){return a*a}
   $('studentBoy').classList.toggle('on',!girl)
   $('studentGirl').classList.toggle('on',girl)
   dirty=true
+  document.dispatchEvent(new CustomEvent('campus:student-variant',{detail:profile}))
  }
- $('quickAvatar').onclick=e=>{chooseStudent(!ponytail.visible);e.currentTarget.blur()}
+ if($('quickAvatar'))$('quickAvatar').onclick=e=>{chooseStudent(profile!=='girl');e.currentTarget.blur()}
  $('studentBoy').onclick=()=>chooseStudent(false)
  $('studentGirl').onclick=()=>chooseStudent(true)
  chooseStudent(false)
@@ -334,7 +339,7 @@ function sqStudent(a){return a*a}
     for(const name of ['position','color','normal'])g.setAttribute(name,new T.Float32BufferAttribute(data[name==='position'?'xyz':name],3))
     const mesh=new T.Mesh(g,uniforms);mesh.receiveShadow=true;mesh.name=joint.name+' · 校服人物';joint.add(mesh)
  }
-
+ return {maleFace,femaleFace,ponytail,get profile(){return profile},chooseStudent}
 })()
 
 const contact=new T.Mesh(plane,ao);contact.rotation.x=-pi/2;contact.scale.set(1.6,1.2,1);contact.position.y=.023;actor.add(contact)
@@ -1620,13 +1625,13 @@ function frame(now){
  if(mode&&!inside&&!riding&&!flying){let label=nearby()?'上车 · E':'召车 · E';if($('ride').textContent!==label)$('ride').textContent=label;if($('heliBtn')&&typeof heliNear==='function'){let hl=heliNear()?'登机 · F':'直升机 · F';if($('heliBtn').textContent!==hl)$('heliBtn').textContent=hl}}
  basketball.advance(dt,run)
  animateStudent(dt,basketball.busy||run)
- if(ponytail.visible&&!riding&&!flying)body.position.y-=.04*humanScale
+ if(studentVariants.profile==='girl'&&!riding&&!flying)body.position.y-=.04*humanScale
  basketball.pose(dt)
  if(riding||flying||air>0)proneTime=0
  if(proneTime>0){proneTime=max(0,proneTime-dt);if(proneTime)recoverStudent(recoveryDuration-proneTime)}
  let back=V(sin(yaw)*cos(pitch),sin(pitch),cos(yaw)*cos(pitch))
  if(!mode){cam.position.copy(target).addScaledVector(back,dist);cam.position.y=max(2.1,cam.position.y);cam.lookAt(target)}
- else{let p=actor.position.clone();if(ponytail.visible&&!riding&&!flying)p.y-=.07*humanScale;p.y+=humanScale*(air+(mode===2?1.63:1.36))+(riding?.17:flying?.28:0);let d=0
+ else{let p=actor.position.clone();if(studentVariants.profile==='girl'&&!riding&&!flying)p.y-=.07*humanScale;p.y+=humanScale*(air+(mode===2?1.63:1.36))+(riding?.17:flying?.28:0);let d=0
  basketball.camera(p,back)
  cockpit.visible=riding&&mode===2&&rideType!==2
  // First-person equipment and the ball are siblings of the avatar.
