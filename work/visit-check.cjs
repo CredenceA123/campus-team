@@ -18,7 +18,7 @@ const {chromium}=require('playwright'),{startTestGate}=require('./gate-test-help
  page.on('dialog',d=>d.accept('1234'))
  if(!(await page.evaluate(()=>{
   $('aboutOpen').click();$('supportInside').click();const ok=$('donateDlg').open;$('donateDlg').close()
-  rtEnterGame('walk');document.exitPointerLock?.()
+  $('rtEnter').click();if(!$('entryChoice').open)throw Error('login missing');$('guestAccess').click();document.exitPointerLock?.()
   return ok&&typeof window.visitFrame==='function'&&typeof window.visitPhoto==='function'
  })))throw Error('visit initialization')
  await page.evaluate(()=>document.querySelectorAll('#topCenterBar .extra')[1].click())

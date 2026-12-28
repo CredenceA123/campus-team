@@ -364,6 +364,14 @@ body.rt-started #rtCompassWrap{top:196px!important}
 @media(min-width:761px){body.rt-started #topCenterBar{top:94px!important;left:50%;transform:translateX(-50%)}body.rt-started #weather{top:146px!important;max-width:96vw;overflow:auto;flex-wrap:nowrap}#weather>*{flex:none}}
 @media(max-width:760px){body.rt-started #topCenterBar button{font-size:12px!important;padding:5px 8px!important}body.rt-started #header,body.rt-started #rtCompassWrap{display:none!important}body.rt-started #nav{top:10px!important;max-width:96vw;right:2vw}body.rt-started #topCenterBar{top:60px!important}body.rt-started #weather{top:112px!important}}
 </style>
+<style>
+#entryChoice{width:min(400px,92vw);padding:28px;border:none;border-radius:24px;background:#f6fbff;color:#14365a;box-shadow:0 18px 80px #072d5360}
+#entryChoice::backdrop{background:#03193399;backdrop-filter:blur(7px)}
+#entryChoice input,#entryChoice button{display:block;width:100%;padding:13px;border-radius:13px;margin:7px 0 14px;background:white;color:#164578;border:1px solid #c5dceb;font:inherit}
+#entryChoice button{cursor:pointer;font-weight:bold}#entryChoice button[type=submit]{background:#0969b5;color:white}
+#entryChoice button[aria-label]{position:absolute;right:18px;top:10px;width:auto;border:none;background:none}
+</style>
+<dialog id="entryChoice"><form id="entryForm"><button type="button" aria-label="关闭" onclick="this.closest('dialog').close()">✕</button><h2>欢迎回到介休一中</h2><p style="margin:10px 0 20px">登记信息将提交至校园平台。游客无需填写。</p><label>班级<input required maxlength="24" name="className" placeholder="请输入班级"></label><label>姓名<input required maxlength="24" name="name" placeholder="请输入姓名"></label><div id="entryError" role="alert" style="color:#ac3324"></div><button type="submit">登记登录</button><button type="button" id="guestAccess">游客访问</button></form></dialog>
 <dialog id="aboutCampus"><h2>关于我们</h2><p>介休一中 · 校园漫游</p><strong>主创：刘江涛　任嘉鑫　裴雨哲</strong><p>欢迎告诉我们哪里需要改进，也欢迎一起完善校园。</p>
 <a target="_blank" rel="noopener" href="https://github.com/CredenceA123/campus-team/issues/new">提交建议</a><a target="_blank" rel="noopener" href="https://github.com/CredenceA123/campus-team">参与优化</a>
 <button id="supportInside">打赏支持</button><button onclick="this.closest('dialog').close()">返回</button></dialog>

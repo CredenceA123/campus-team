@@ -395,6 +395,27 @@ function rtShowIntro() {
   rtState.statsAt = 0; rtUpdateStats();
   rtBeacon('ready');
 }
+let entryMode='walk'
+function chooseEntry(choice){
+ const dlg=rt$('entryChoice')
+ if(document.querySelector('dialog[open]'))return
+ entryMode=choice;rt$('entryError').textContent='';dlg.showModal()
+}
+rt$('guestAccess').onclick=()=>{rt$('entryChoice').close();rtEnterGame(entryMode)}
+rt$('entryForm').onsubmit=async e=>{
+ e.preventDefault()
+ const form=e.currentTarget,dlg=rt$('entryChoice'),submit=form.querySelector('[type=submit]')
+ const controller=new AbortController()
+ dlg.addEventListener('close',()=>controller.abort(),{once:true})
+ submit.disabled=true
+ try{
+  const res=await fetch('/api/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(Object.fromEntries(new FormData(form))),signal:controller.signal})
+  const data=await res.json()
+  if(!res.ok||!data.allowed){rt$('entryError').textContent=data.error||'暂未开放访问';return}
+  if(dlg.open&&!controller.signal.aborted){dlg.close();form.reset();rtEnterGame(entryMode)}
+ }catch{rt$('entryError').textContent='无法连接登记平台，请检查网络或选择游客访问。'}
+ finally{submit.disabled=false}
+}
 function rtEnterGame(choice) {
   if (window.__campusGateLocked) return;
   if (!rtState.intro) return;
@@ -425,6 +446,7 @@ window.__rtFrameHook = (now, dt) => {
   if (rtState.panel) stop();
 };
 window.__rtKeyFilter = e => {
+  if(rt$('entryChoice').open)return true;
   if (window.__campusGateLocked) return true; // let the admission gate handle input; gameplay stays frozen
   if (window.__isClassPcOpen && window.__isClassPcOpen()) {
     if (e.code === 'Escape' && !e.repeat) { e.preventDefault(); window.__closeClassPc(); }
@@ -434,7 +456,7 @@ window.__rtKeyFilter = e => {
   if (donateDlg && donateDlg.open) return true; // 打赏弹窗打开时暂停游戏按键，Esc 交给原生 dialog 关闭
   if (window.__isCheckinOpen && window.__isCheckinOpen()) return true; // 打卡弹窗打开时暂停游戏按键
   if (rtState.intro) {
-    if (rtState.introShown && e.code === 'Enter' && !e.repeat) { e.preventDefault(); rtEnterGame('walk'); return true; }
+    if (!rt$('entryChoice').open && rtState.introShown && e.code === 'Enter' && !e.repeat) { e.preventDefault(); chooseEntry('walk'); return true; }
     if (['KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space', 'KeyE', 'ShiftLeft', 'ShiftRight', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) { e.preventDefault(); return true; }
     return false;
   }
@@ -468,8 +490,8 @@ rt$('rtFlow').addEventListener('change', e => { rtState.cfg.flow = e.target.chec
 rt$('rtSettings').addEventListener('click', e => { e.currentTarget.blur(); rtOpenPanel(!rtState.panel); });
 rt$('rtFull').addEventListener('click', e => { e.currentTarget.blur(); rtToggleFull(); });
 rt$('rtPanelClose').addEventListener('click', () => rtOpenPanel(false));
-rt$('rtEnter').addEventListener('click', () => rtEnterGame('walk'));
-rt$('rtAerial').addEventListener('click', () => rtEnterGame('aerial'));
+rt$('rtEnter').addEventListener('click', () => chooseEntry('walk'));
+rt$('rtAerial').addEventListener('click', () => chooseEntry('aerial'));
 rt$('time').addEventListener('click', e => { e.preventDefault(); rtCycleTime(); });
 rt$('rtIntro').addEventListener('transitionend', () => { });
 

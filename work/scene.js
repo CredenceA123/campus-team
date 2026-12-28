@@ -1846,10 +1846,10 @@ function rebuildTeachingBlock(index){
    const rail=new T.Group();rail.position.set(mid,.5,door.z);land.add(rail)
    for(const side of [-1,1]){
     B(mid+side*.87,2.025,z0,.07,3.05,.16,0x52616d,0,sheetEnamel)
-    const leaf=new T.Group();leaf.userData.side=side;leaf.position.x=side*.45
+    const leaf=new T.Group();leaf.userData.side=side;leaf.position.x=side*.87
     rail.add(leaf);door.leaves.push(leaf)
     const piece=(x,y,z,w,h,d,m=frame)=>{
-     const o=new T.Mesh(cube,m);o.position.set(x,y,z);o.scale.set(w,h,d);leaf.add(o)
+     const o=new T.Mesh(cube,m);o.position.set(x-side*.435,y,z);o.scale.set(w,h,d);leaf.add(o)
     }
     piece(0,1.18,0,.86,2.28,.025,glass)
     for(const t of [-1,1]){
@@ -3260,7 +3260,7 @@ const gateStart=zoneStart()
  fence(137,-203,68,pi/2);fence(137,-283,152,pi/2)
  // 男女生宿舍区域之间的校园外围同款围墙（位于 x=-37 中线，避开 z=-332 沥青干道与 z=-423 北环路）
  area='男女生宿舍分隔围墙'
- fence(-37,-346,65,pi/2)
+ fence(-37,-355,47,pi/2)
  for(const z of [-355,-402])fence(-44,z,14,0)
  area='东校门'
 }

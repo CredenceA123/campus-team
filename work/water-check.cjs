@@ -9,8 +9,10 @@ const {chromium}=require('playwright'),{startTestGate}=require('./gate-test-help
   page.on('console',m=>{if(m.type()==='error')console.error(m.text().slice(0,180))})
   await page.goto(gate.gameUrl,{timeout:120000,waitUntil:'domcontentloaded'})
   await page.waitForFunction(()=>window.ready&&rtState.introShown,null,{timeout:100000})
+  await page.evaluate(()=>{$('rtEnter').click();const f=$('entryForm');f.elements.namedItem('className').value='TEST';f.elements.namedItem('name').value='测试';f.requestSubmit()})
+  await page.waitForFunction(()=>rtState.started)
   const errors=await page.evaluate(()=>{
-   rtEnterGame('walk')
+
    const results=[]
    for(const b of teachingBlocks){
     for(let i=1;i<=5;i++){
@@ -42,7 +44,7 @@ const {chromium}=require('playwright'),{startTestGate}=require('./gate-test-help
     if(!door||!hit(door.x,door.z))throw Error('closed door '+b.name)
     move(0,-5.5)
     for(let n=0;n<50;n++)updateLobbyDoors(1/60)
-    if(pair.some(d=>hit(d.x,d.z))||door.open!==1||hit(door.x,door.z))throw Error('door jam '+[b.name,door.open,actor.position.z,door.z])
+    if(pair.some(d=>hit(d.x,d.z)||d.leaves.some(l=>Math.abs(l.rotation.y)<1.55))||door.open!==1||hit(door.x,door.z))throw Error('door jam '+[b.name,door.open,actor.position.z,door.z])
     move(0,-4)
     if(actor.position.z>door.z-.4)throw Error('entry '+[b.name,actor.position.z,door.z])
    }
