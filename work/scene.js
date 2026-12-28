@@ -514,7 +514,7 @@ const asphalt=surface(`float sand=noise(wp.xz*110.);float tire=smoothstep(.4,.8,
 botanical(asphalt)
 const savedRoadArea=area
 area='② · 11.25米沥青路'
-function roadRibbon(nodes,link=false){
+function roadRibbon(nodes,link=false,wrapHall=false){
  const pts=nodes.map(([x,z])=>V(x,0,z)),curve=link?new T.CurvePath():new T.CatmullRomCurve3(pts)
  if(link)for(let i=0;i+3<pts.length;i+=3)curve.add(new T.CubicBezierCurve3(...pts.slice(i,i+4)))
  const steps=Math.ceil(curve.getLength()/(link?.36:.88))
@@ -583,7 +583,8 @@ function roadRibbon(nodes,link=false){
    if(roads9.length===1&&t>0&&x< -125&&x> -140)continue
    ground(x+off*u,z+off*v,.166,.016,0x5f574d,.101,basic,atan2(-v,u))
   }
-  const outer=b+t*2.18
+  // On the concave side, carry the same brick UVs past the curved facade.
+  const outer=b+t*(wrapHall&&t<0?4.6:2.18)
   strip(min(b,outer),max(b,outer),.094-y*.08-y,.094-y*.08-y,0xffffff,brickWalk)
   strip(min(a,b),max(a,b),.099-y,.099-y,0x948375,basic)
   strip(min(b,b+t*.17),max(b,b+t*.17),t<0?-.12:.099-y,t<0?.099-y:-.12,0xaaa397,basic)
@@ -599,7 +600,7 @@ for(let i=0;i<=48;i++){
 }
 
 arcRoad.push([43,-159.1],[38,-157.1],[32,-156.6],[25,-156.6],[20,-156.6])
-roadRibbon(arcRoad)
+roadRibbon(arcRoad,false,true)
 roadRibbon([[60,-277],[82,-277],[114,-277],[146,-277]])
 roadRibbon([[-130,-170],[-130,-151],[-130,-94],[-130,-33],[-129.6,-19],[-125,-12.5],[-115,-10.5],[-93,-10.5],[-40,-10.5],[0,-10.5],[52,-10.5],[96,-10.5],[110,-10.5],[116,-12],[119,-16],[119,-19]])
 // Continuous asphalt between the avenue and plaza, clear of the tower circle.
@@ -1180,11 +1181,11 @@ const teachingFinish=schoolSurface((g,w,h)=>{
 },.68)
 function schoolBrick(vertical,exterior){
  return schoolSurface((g,w,h)=>{
-  g.fillStyle=exterior?'#73818b':'#958573';g.fillRect(0,0,w,h)
+  g.fillStyle=exterior?'#657078':'#958573';g.fillRect(0,0,w,h)
   const dx=vertical?64:128,dy=vertical?512:64
   for(let j=0;j<h/dy;j++)for(let i=-1;i<w/dx;i++){
    const x=dx*(i+j%2*.5),y=j*dy
-   g.fillStyle=(exterior?['#adc1cf','#aabcca','#a6bacc']:['#f0daca','#efdaca','#f2dfd1'])[(i+7+j*2)%3]
+   g.fillStyle=(exterior?['#7b8994','#788792','#7e8c95']:['#f0daca','#efdaca','#f2dfd1'])[(i+7+j*2)%3]
    g.fillRect(x+1,y+1,dx-2,dy-2)
    g.fillStyle='#ffffff55';g.fillRect(x+2,y+1,dx-4,1)
   }
@@ -1283,7 +1284,7 @@ classPane.onBeforeCompile=shader=>{
  vec3 ray=inverseTransformDirection(reflect(-normalize(vViewPosition),normal),viewMatrix);
  float sky=smoothstep(-.1,.7,ray.y);
  float tube=smoothstep(.965,.999,cos(ray.y*24.))*smoothstep(.2,.7,ray.y)*smoothstep(.45,.8,cos(ray.x*14.));
- outgoingLight+=vec3(.22,.36,.56)*sky+vec3(.85,.86,.8)*tube;
+ outgoingLight+=vec3(.13,.23,.34)*sky+vec3(.54,.57,.56)*tube;
  #include <opaque_fragment>`)
 }
 const doorVeneer=schoolSurface(g=>{
@@ -1374,8 +1375,9 @@ function rebuildTeachingBlock(index){
    if(to<=from||hi<=lo)return
    const center=(from+to)/2
    if(color===plaster&&m===basic)m=teachingPaint
+   if(opts.outer&&color===plaster)color=0x8b979f
    const width=alongX?X(to)-X(from):Z(to)-Z(from)
-   const depth=(m===teachingGlass||m===classPane)?.022:(color===trimColor||color===0x829cac||color===0xdadbd4)?.086:thickness
+   const depth=(m===teachingGlass||m===classPane)?.022:(color===trimColor||color===0x647784||color===0xdadbd4)?.086:thickness
    B(alongX?(X(from)+X(to))/2:X(a),floor+(lo+hi)/2,alongX?Z(b):Z(center),alongX?width:depth,hi-lo,alongX?depth:width,color,0,m)
   }
   function tiledPieces(from,to,lo,hi,color,m){
@@ -1419,7 +1421,7 @@ function rebuildTeachingBlock(index){
     }
    }
    if(glazing){
-    const frameColor=opts.outer?0x829cac:0xdadbd4
+    const frameColor=opts.outer?0x647784:0xdadbd4
     const bar=opts.raised?3.08:2.26
     const count=Math.max(2,Math.ceil((to-from)/9))
     for(let k=0;k<=count;k++){
@@ -1429,7 +1431,7 @@ function rebuildTeachingBlock(index){
      const next=u+(to-from-.4)/count
      const slide=opts.outer&&k===1&&((Math.round(from)+index*3+Math.round(floor/3.75))%5)<2
      const offset=slide?(next-u-.4)*(.42+.13*index):0
-     pieces(u+.2+offset,next-.2,sill+.06,bar,glassColor,opts.outer?classPane:teachingGlass)
+     pieces(u+.2+offset,next-.2,sill+.06,bar,opts.outer?0x2a485e:glassColor,opts.outer?classPane:teachingGlass)
      if(slide){
       pieces(u+.02+offset,u+.35+offset,sill+.06,bar,frameColor)
       const end=X(next)+offset*.15456
@@ -1665,9 +1667,9 @@ function rebuildTeachingBlock(index){
    wall(a,0,a,54)
    // Exterior trim follows actual classroom bays and slab heights.
    for(const [v,dir] of [[0,-1],[74,1]]){
-    box((a+c)/2,3.42,v+dir*1.35,c-a,.14,1.6,0xb7bfbd)
-    box(a,1.675,v+dir*.94,1.55,3.35,.76,0xe3e3de)
-    box((a+c)/2,.135,v+dir*.72,c-a,.27,.32,0x838e90)
+    box((a+c)/2,3.42,v+dir*1.35,c-a,.14,1.6,0x8c999e)
+    box(a,1.675,v+dir*.94,1.55,3.35,.76,0xb2b6b5)
+    box((a+c)/2,.135,v+dir*.72,c-a,.27,.32,0x687781)
    }
    const mid=(a+c)/2
    Y(X(mid),floor+3.508,Z(64),.175,.086,0xfff1d6,cylinder,lit)
@@ -2167,7 +2169,7 @@ for(let s of [-1,1]){
  }
  if(s>0){
  ground(s*68,z,91,25,0xccb8a1,.032,paving)
- building(x,z,65,14,f,0xb7bfc3,8)
+ building(x,z,65,14,f,0x9eabb3,8)
  for(let k=-1;k<=1;k++)B(x+k*16.25,h/2,z+7.23,.43,h,.38,white)
  for(let k=0;k<54;k++)B(x-31+k*1.13,h+2.07,z+4,.2,.22,5.84,white)
  for(let k of [1.02,6.98]){B(x,h+2.1,z+k,61,.5,.36,white)
@@ -2181,7 +2183,7 @@ for(let s of [-1,1]){
   for(const side of [-1,1])hedge(-97.55,z+side*13.6,.86,10,.8)
  }
  let u=s*30
- if(s>0){B(u,h*.5,z,13,h,17.8,0xc3c4c0);block(u,z,13,18)}
+ if(s>0){B(u,h*.5,z,13,h,17.8,0xa6aaab);block(u,z,13,18)}
  else{
   const back=8.9-doorInset
   // The covered walkway ends outside the glazed lobby.
@@ -2191,7 +2193,7 @@ for(let s of [-1,1]){
   for(let dx of [-33.8,-31,-28.2])Y(dx,3.7,z+back+doorInset/2,.14,.055,0xffedb9,cylinder,lit)
  }
  if(s<0){
-  const tile=0xc3c4c0,frame=0x71838b
+  const tile=0xa6aaab,frame=0x71838b
   B(-25.56,(h+3.8)/2,z+10.34,3.01,h-3.8,2.85,tile)
   B(-25.56,1.88,z+11.69,3.01,3.76,.15,tile)
   B(-25.56,1.99,z+11.79,2.27,1.67,.04,0x802521)
@@ -2210,7 +2212,7 @@ for(let s of [-1,1]){
    }
   })
   panel(-25.56,1.99,z+11.817,2.2,1.6,0xffffff,0,mat({map:honors}))
-  grid(-30.89,(h+4)/2,z+11.47,7.66,h-4.12,5,12,0,0x47728d)
+  grid(-30.89,(h+4)/2,z+11.47,7.66,h-4.12,5,12,0,0x315670)
   for(let k=1;k<5;k++)B(-30.92,k*3.8+.17,z+11.62,7.74,.2,.48,0x919796)
   for(let x of [-35.17,-26.93])B(x,(h+4)/2,z+10.1,.36,h-4,2.67,tile)
   B(-30.91,h-.1,z+10.1,8,.3,2.93,con)
@@ -2226,7 +2228,7 @@ for(let s of [-1,1]){
   const crown=h+.56, glassBase=.54
   const curtain=(x,offset,w,n,a)=>{
    const y=(crown+glassBase)/2,H=crown-glassBase,glassZ=z+offset
-   B(x,y,glassZ,w,H,.075,0x32638c,a,pane)
+   B(x,y,glassZ,w,H,.075,0x214d70,a,pane)
    const rib=(u,v,tall,wide)=>{
     B(x+u*cos(a)+.065*sin(a),v,glassZ-u*sin(a)+.065*cos(a),wide,tall,.09,0x7d909e,a,sheetEnamel)
    }
@@ -2530,10 +2532,7 @@ const wingDoors=[arcMin,arcMax].map((b,i)=>{
  const [px,pz]=pos(bay,6.42),[tx,tz0]=pos(53.23,7.45)
  ground(px,pz,4.85,4.94,0xb5aba1,.092,paving,yaw)
  ground(tx,tz0,6.72,2.88,0xb5aba1,.091,paving,yaw)
- if(!i){
-  const [u,v]=pos(44.85,8.38)
-  ground(u,v,21.4,13.76,0xb5aba1,.086,paving,yaw)
- }
+
  // Tall inner return and open rooftop beams.
  const [gx,gz]=pos(34.05,-.06)
  grid(gx,10.42,gz,2.61,20.26,3,16,pi-b,0x2e536a)
@@ -2544,11 +2543,33 @@ const wingDoors=[arcMin,arcMax].map((b,i)=>{
  for(let j=0;j<8;j++)box(34.4+j*.74,21.74,-3.7,.22,.2,5,con)
  return {local,bay}
 })
+// Extend the library paving under both road edges and the round plaza lip.
+const libraryApron=[]
+for(let k=0;k<=24;k++){
+ const a=arcMin+.04-.67*k/24
+ libraryApron.push([arcCenter+60.2*sin(a),tz-60.2*cos(a)])
+}
+libraryApron.push([-56.5,-216.7],[-54,-213.9],[-29,-214],[-18,-229])
+const libraryShape=new T.Shape(libraryApron.map(([x,z])=>new T.Vector2(x,-z)))
+put(new T.ShapeGeometry(libraryShape),paving,0xb5aba1,0,.086,0,1,1,1,0,-pi/2)
 function libraryForecourt(x,z){
- const [r,d]=wingDoors[0].local(x,z)
- return r>33.95&&r<55.75&&d>1.25&&d<15.52
+ return x>=-59&&x<=-18&&z>=-252&&z<=-214&&enclosed(x,z,libraryApron)
+}
+// Fill the inner crescent and both triangular approaches below the kerbs.
+const hallWalk=[]
+for(let k=0;k<=arcN;k++){
+ const a=arcMin+k*da
+ hallWalk.push([arcCenter+36.5*sin(a),tz-36.5*cos(a)])
+}
+hallWalk.push([47,-171],[38,-155],[17,-155],[17,-174],[0,-178],[-23,-174],[-23,-163],[-32,-169],[-33,-190],[-28,-207])
+const hallShape=new T.Shape(hallWalk.map(([x,z])=>new T.Vector2(x,-z)))
+put(new T.ShapeGeometry(hallShape),paving,0xb5aba1,0,.064,0,1,1,1,0,-pi/2)
+function hallPaved(x,z){
+ if(x< -40||x>48||z< -243||z> -154)return false
+ return enclosed(x,z,hallWalk)
 }
 function wingApproach(x,z){
+ if(hallPaved(x,z))return true
  if(libraryForecourt(x,z))return true
  return wingDoors.some(({local,bay})=>{
   const [r,d]=local(x,z)
@@ -2557,7 +2578,7 @@ function wingApproach(x,z){
 }
 for(let i=0;i<arcN;i++){
  let a=arcMin+(i+.5)*da,r=44.85,x=arcCenter+r*sin(a),z=tz-r*cos(a),w=r*da
- B(x,10,z,w+.72,20,20.8,0xb8b6b1,-a);block(x,z,w+.63,20.8,-a)
+ B(x,10,z,w+.72,20,20.8,0xa29f98,-a);block(x,z,w+.63,20.8,-a)
  B(x,20.1,z,w+.72,.26,20.8,roof,-a)
  for(let side of [-1,1]){
   let v=r+side*10.52
@@ -2611,7 +2632,7 @@ const hallRadius=25.2, hallPlaza=hallRadius+7.4, drum=hallRadius-2, blueRoof=dru
 Y(0,.046,tz,hallPlaza,.046,0xd8c9b7,cyl64)
 const statueFront=tz+hallRadius-15.85+22.15+.157
 for(let r of [hallRadius+1.5,hallRadius+3,hallRadius+5.9])ring(0,tz,r,.38,grey,.098,0,tau,160)
-Y(0,6.3,tz,hallRadius,12.6,0x898681,cyl64);Y(0,12.64,tz,hallRadius+.39,.48,roof,cyl64);Y(0,14,tz,drum,2.52,white,cyl64);Y(0,15.33,tz,blueRoof,.24,0x4f9bc8,cyl64)
+Y(0,6.3,tz,hallRadius,12.6,0x807c75,cyl64);Y(0,12.64,tz,hallRadius+.39,.48,roof,cyl64);Y(0,14,tz,drum,2.52,white,cyl64);Y(0,15.33,tz,blueRoof,.24,0x4387bd,cyl64)
 
 const jxMaps=[]
 function jxPhoto(data){
@@ -2907,7 +2928,7 @@ sideFront(101.6,-230,()=>{
  const stone=0xb39a80,ivory=0xddd2bb,wall=0xc7bfae,metal=0x887e6d
  ground(0,5,60,57,0xb6a18f,.041,paving)
  ground(0,32.19,56,2.75,0xab8070,.057,paving)
- building(0,-6,56,30,3,0xd3d5d2,10)
+ building(0,-6,56,30,3,0xbcbdb7,10)
  B(0,14.08,-18.1,56.2,.41,5.8,con)
  for(let i=-6;i<=6;i++){B(i*4.22,13.12,-17,.37,2.21,.41,white);B(i*4.22,14.36,-18.2,3,.23,2.47,roof)}
  for(let i=0;i<count;i++){
@@ -3072,7 +3093,7 @@ sideFront(102-10/siteScale,-138.5,()=>{
  ground(0,0,53,46,0xd8c3aa,.031,paving)
  for(let j=-9;j<=9;j++){
   const a=j*.037,x=71*sin(a),z=71*(1-cos(a))
-  B(x,6.1,z,3.18,12.2,27.1,0x5079ad,-a)
+  B(x,6.1,z,3.18,12.2,27.1,0x737f87,-a)
   block(x,z,3.18,27.1,-a)
   function face(u,y,v,w,h,d,c,m=basic){
    B(x+u*cos(a)-v*sin(a),y,z+u*sin(a)+v*cos(a),w,h,d,c,-a,m)
@@ -3084,7 +3105,7 @@ sideFront(102-10/siteScale,-138.5,()=>{
   face(0,2.72,13.76,2.15,.072,.12,0x252f34)
   if(j%3===0)face(1.04,1.82,13.92,.32,3.64,.78,0x85949c)
   const lobby=j>=-4&&j<=-2
-  face(0,7.91,13.85,2.15,8.52,.59,0x5079ad)
+  face(0,7.91,13.85,2.15,8.52,.59,0x737f87)
   face(0,3.68,13.94,2.15,.16,.84,0x4c5962)
   for(let h of [5.97,9.81]){
    let w=lobby?2.14:1.03
@@ -3093,21 +3114,21 @@ sideFront(102-10/siteScale,-138.5,()=>{
    face(0,h+.98,14.25,w-.1,.67,.04,0x345675,pane)
    face(0,h-.33,14.26,.045,1.99,.07,0x16242c)
    face(0,h+.62,14.26,w,.06,.06,0x202e3a)
-   if(!lobby)for(let t of [-1,1])face(t*.797,h,14.29,.558,4,.34,0x5079ad)
+   if(!lobby)for(let t of [-1,1])face(t*.797,h,14.29,.558,4,.34,0x737f87)
   }
   face(0,7.87,14.31,lobby?2.11:1.04,1.06,.18,lobby?0x476578:0xdeddd4)
-  face(0,8.48,14.29,1.03,.19,.08,0x84aec7)
-  face(0,11.74,14.28,2.15,.88,.36,0x5079ad)
+  face(0,8.48,14.29,1.03,.19,.08,0x78919e)
+  face(0,11.74,14.28,2.15,.88,.36,0x737f87)
  }
  for(let t of [-1,1]){
   const angle=t*.333, edge=t*(pi/2-.333)
   const u=71*sin(angle)+t*1.72*cos(angle),v=71*(1-cos(angle))+1.72*sin(.333)
-  B(u,6.1,v,27.4,12.2,.32,0x5079ad,edge)
+  B(u,6.1,v,27.4,12.2,.32,0x737f87,edge)
   block(u,v,27.4,.32,edge)
   for(let f=0;f<3;f++)grid(u+.23*sin(edge),2.1+3.94*f,v+.23*cos(edge),23.5,2.88,12,2,edge,0x37546b)
   for(let k of [-13.4,13.4])B(u+k*cos(edge),6.13,v-k*sin(edge),.55,12.26,.54,white,edge)
  }
- B(-6.3,7.89,14.92,12,8.1,.54,0x5079ad)
+ B(-6.3,7.89,14.92,12,8.1,.54,0x737f87)
  grid(-6.3,8.02,15.24,10.97,7.6,8,4)
 
  B(-6.3,1.81,19.66,11,3.62,9.46,0xd3c4b3)
@@ -3116,7 +3137,7 @@ sideFront(102-10/siteScale,-138.5,()=>{
  B(-6.3,3.65,19.66,11.4,.28,9.71,0xeee6d8)
  // The tiled screen hides the stair profile on the road side.
  const screenX=-14.93
- B(screenX,2.42,24.53,28.62,4.84,.32,0x8797ac)
+ B(screenX,2.42,24.53,28.62,4.84,.32,0x968f87)
  B(screenX,4.88,24.53,28.82,.15,.47,0xd9dcdf)
  B(screenX,.19,24.56,28.68,.37,.4,0x636f7e)
  for(let i=1;i<=7;i++)B(screenX,.6*i,24.698,28.58,.022,.01,0x697789)
@@ -5338,7 +5359,7 @@ for(let [tx,tz] of [[-108,-295],[-98,-282],[-86,-292],[-72,-285],[-60,-298],[-45
 ground(74,-179,68,46,0x6e8946,.056,grass)
 for(let i=0;i<26;i++){
  let x=R(44,104),z=R(-198,-160),r=R(.45,.95),c=pick([0x5a7a38,0x738c42,0x85994d])
- if(abs(x-70)>6&&!onRoad(x,z,1.1)&&z<-162)plant(x,z,r,c,.06)
+ if(abs(x-70)>6&&!onRoad(x,z,1.1)&&z<-162&&!hallPaved(x,z))plant(x,z,r,c,.06)
 }
 seed=4048261035
 // Additional avenue trees share the sampled road normals, leaving all junctions clear.

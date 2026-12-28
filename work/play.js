@@ -1106,6 +1106,7 @@ for(let poly of forestPlots){
  ctx.beginPath();for(let [x,z] of poly)ctx.lineTo(x,z);ctx.closePath()
  ctx.fillStyle='#729e68';ctx.fill()
 }
+ctx.beginPath();for(const [x,z] of libraryApron)ctx.lineTo(x,z);ctx.closePath();ctx.fillStyle="#ffefd5";ctx.fill()
 for(const x of links)draw(x,(groveWalk-191)/2,1.15,groveWalk+191,'#fff6d9')
 ctx.beginPath();ctx.strokeStyle='#c48b6e';ctx.lineWidth=2.4
 ctx.moveTo(-30,grovePathZ(-30));ctx.lineTo(-109,-164);ctx.stroke()
@@ -1287,7 +1288,6 @@ if(!safeMode){
   meadowTiles.push({o:turf,center:V(x0+w/2,0,z0+d/2),limit:32})
  }
  for(let k=0;k<9;k++)tile(-111+k*10,-187,10,28,forestPlots[0])
- tile(-50,-240,27,20,[[-50,-222],[-43,-235],[-34,-240],[-23,-226],[-25,-220]])
  tile(21,-179,23,22,[[21,-166],[29,-179],[43,-169],[32,-159],[23,-157]])
  // Recycle a bounded set of nearby patches, filling the nearest missing ones first.
  const patches=new Map(),pool=[],blade=new T.Object3D()
