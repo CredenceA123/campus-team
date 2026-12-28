@@ -91,6 +91,11 @@ function rtTick(now) {
     hemiSky = rtMix(isHall ? [1.0, .88, .72] : [.92, .84, .72], [.28, .31, .45], night);
     hemiGround = rtMix(isHall ? [.52, .4, .32] : [.42, .36, .3], [.12, .11, .14], night);
     hemiPower = (isHall ? 1.45 : .96) * (1 - .34 * night);
+    if (roomName === "教室" && window.__classroomActivities) {
+      const lit = window.__classroomActivities.lightsOn;
+      lightPower *= lit ? 1.2 : .43;
+      hemiPower *= lit ? 1.13 : .58;
+    }
   }
   rtState.exposure = inside ? exposure : exposure * (.955 + .045 * atm.nightW);
   if (uNight) uNight.value = atm.nightW;

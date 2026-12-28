@@ -5616,6 +5616,7 @@ const occlusion=texture(2048,2048,(g,w,h)=>{
 occlusion.flipY=false;occlusion.colorSpace=T.NoColorSpace;occlusion.wrapS=occlusion.wrapT=T.ClampToEdgeWrapping
 // 三处独立室内参考空间，仅约束内部尺寸，不绑定楼层和校园建筑坐标。
 const roomFans=[]
+const classroomTubes=new T.MeshBasicMaterial()
 function rotatingBlades(x,y,z,wallFan,speed){
  const rotor=new T.Group()
  rotor.position.set(x,y,z)
@@ -5773,9 +5774,9 @@ function interiorHit(x,z,camera=false,eyeY=null){
  function barlight(x,z,y=3.18){
    for(let u of [-1,1])Y(x+u*.512,(y+3.64)*.5,z,.008,3.64-y,ink)
    B(x,y,z,1.394,.056,.249,0xdddacb)
-   B(x,y-.033,z,1.348,.012,.22,0xfffce7,0,lit)
+   B(x,y-.033,z,1.348,.012,.22,0xfffce7,0,classroomTubes)
    for(let i=0;i<34;i++)B(x-.66+i*.04,y-.041,z,.004,.005,.226,metal)
-   for(let s of [-1,1])B(x,y-.046,z+s*.034,1.341,.032,.043,0xfffce7,0,lit)
+   for(let s of [-1,1])B(x,y-.046,z+s*.034,1.341,.032,.043,0xfffce7,0,classroomTubes)
  }
  function sashes(x,z,w,low,rail,high,count){
   const span=w/count

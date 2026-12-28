@@ -773,7 +773,7 @@ function jump(){
  if(proneTime>0)return
  if(vault)return
  unlockCampusAudio()
- if(flying||basketball.busy)return
+ if(flying||basketball.busy||window.__classroomActivities?.busy)return
  if(!mode)switchMode(1)
  if(!riding&&!air&&!vy){if(startVault())return;const {x,z}=actor.position
  const pool=!inside&&((abs(x)<6.85&&plazaPools.some(c=>abs(z-c)<13))||max(abs(x-pondX),abs(z-pondZ))<7.9)
@@ -879,6 +879,7 @@ function go(i){
  land.visible=world.visible=!inside;room.visible=inside
  ;[x,z]=safePoint(x,z)
  actor.position.set(x,walkY(x,z),z);actor.rotation.y=yaw=a;pitch=tilt
+ window.__classroomActivities?.reset()
  moving=steps=0;switchMode(inside||[13,14,15,17,18,19,20,25,30,34,36,37,38,39].includes(i)?2:1,false);$('dlg').close()
 }
 
@@ -1087,6 +1088,7 @@ function capture(el,e){
  try{el.setPointerCapture(e.pointerId);return true}catch{return false}
 }
 screen3.onclick=e=>{
+ if(window.__classroomActivities?.click(e))return
  if(mode&&e.button===0&&e.pointerType!=='touch'&&!document.pointerLockElement){
   try{screen3.requestPointerLock?.()?.catch?.(()=>{})}catch{}
  }
@@ -1150,6 +1152,7 @@ function advanceClassDoors(dt){
  }
 }
 onkeydown=e=>{if(window.__rtKeyFilter&&window.__rtKeyFilter(e))return;if(window.__rtBlockGameplay)return;if(e.code==='KeyM'&&!e.repeat){if(document.pointerLockElement)document.exitPointerLock?.();showMap();return}if($('dlg').open)return;
+ if(window.__classroomActivities?.key(e))return
  if(e.code==='KeyO'&&inside&&mode){if(!e.repeat)cycleClassDoor();return}
  if(e.code==='KeyR'&&nearClassPc()&&window.__openClassPc){if(!e.repeat){e.preventDefault();window.__openClassPc();}return}
  if(e.code==='KeyP'&&mode&&!riding&&!flying){if(!e.repeat)setPace(pace+1);return}
@@ -1697,6 +1700,8 @@ function frame(now){
  if(window.__rtFrameHook)window.__rtFrameHook(now,dt)
  leafClock.value+=dt*leafSpeed.value/100
  if(inside)advanceClassDoors(dt)
+ const classActivities=window.__classroomActivities
+ classActivities?.advance(dt)
  const walking=mode&&!riding&&!flying
  paceButton.hidden=!walking
  if(walking&&mode===2){
@@ -1723,7 +1728,7 @@ function frame(now){
  if(vault)advanceVault(dt)
  else if(flying)flyHeli(dt,dx,dz)
  else if(riding)drive(dt,dx,dz)
- else if(!proneTime&&!basketball.busy&&len>.05&&move(dx*spd,dz*spd)){steps+=dt*(run?9.7:8*gait[2]);moving+=(gait[1]/gait[2]-moving)*(1-Math.exp(-dt*13))}
+ else if(!proneTime&&!basketball.busy&&!classActivities?.busy&&len>.05&&move(dx*spd,dz*spd)){steps+=dt*(run?9.7:8*gait[2]);moving+=(gait[1]/gait[2]-moving)*(1-Math.exp(-dt*13))}
  else if(moving){moving=max(0,moving-dt*7);dirty=true}
  if(mode!==2&&!riding&&!flying&&(keys.ArrowLeft||keys.ArrowRight)){yaw+=dt*((keys.ArrowLeft||0)-(keys.ArrowRight||0))*1.9;dirty=true}
  if(!mode&&(keys.ArrowUp||keys.ArrowDown)){if(mode)move(0,spd*((keys.ArrowDown||0)-(keys.ArrowUp||0)));else dist=clamp(dist*Math.exp(dt*((keys.ArrowDown||0)-(keys.ArrowUp||0))),10,1100);dirty=true}
@@ -1736,7 +1741,7 @@ function frame(now){
  if(mode&&!inside&&!riding&&!flying){let label=nearby()?'上车 · E':'召车 · E';if($('ride').textContent!==label)$('ride').textContent=label;if($('heliBtn')&&typeof heliNear==='function'){let hl=heliNear()?'登机 · F':'直升机 · F';if($('heliBtn').textContent!==hl)$('heliBtn').textContent=hl}}
  basketball.advance(dt,run)
  const onFootView=mode===2&&walking
- const steerView=onFootView&&!basketball.busy&&!vault&&!proneTime
+ const steerView=onFootView&&!basketball.busy&&!classActivities?.busy&&!vault&&!proneTime
  const lateral=steerView&&len>.05?dx/len:0,forward=steerView&&len>.05?-dz/len:1
  if(steerView){
   const difference=yaw-.16*lateral*moving-actor.rotation.y
@@ -1745,14 +1750,15 @@ function frame(now){
  animateStudent(dt,basketball.busy||run,lateral,forward)
  if(studentVariants.profile==='girl'&&!riding&&!flying)body.position.y-=.04*humanScale
  basketball.pose(dt)
+ classActivities?.pose()
  if(riding||flying||air>0)proneTime=0
  if(proneTime>0){proneTime=max(0,proneTime-dt);if(proneTime)recoverStudent(recoveryDuration-proneTime)}
  let back=V(sin(yaw)*cos(pitch),sin(pitch),cos(yaw)*cos(pitch)),viewRoll=0
- if(!onFootView||basketball.busy){
+ if(!onFootView||basketball.busy||classActivities?.busy){
   firstPersonView.stride=firstPersonView.sprint=firstPersonView.glance=firstPersonView.crouch=firstPersonView.landing=0
  }
  if(!mode){cam.position.copy(target).addScaledVector(back,dist);cam.position.y=max(2.1,cam.position.y);cam.lookAt(target)}
- else{let p=actor.position.clone();if(studentVariants.profile==='girl'&&!riding&&!flying)p.y-=.07*humanScale;p.y+=humanScale*(air+(mode===2?1.63:1.36))+(riding?.17:flying?.28:0);let d=0
+ else{let p=actor.position.clone();if(studentVariants.profile==='girl'&&!riding&&!flying)p.y-=.07*humanScale;p.y+=humanScale*(air+(mode===2?1.63:1.36))+(riding?.17:flying?.28:0)+(mode===2?(classActivities?.eyeRise??0):0);let d=0
  basketball.camera(p,back)
  cockpit.visible=riding&&mode===2&&rideType!==2
  // First-person equipment and the ball are siblings of the avatar.
@@ -1776,7 +1782,7 @@ function frame(now){
  }else if(mode===1){let lim=(flying?8.6:riding?5.05:humanScale*(inside?2.35:5.45))*max(inside?.84:.6,followZoom);for(let r=.2;r<lim;r+=.19){let v=p.clone().addScaledVector(back,r);if(flying&&v.y<hallFlightFloor(v.x,v.z))break;if(!flying&&!vault&&(hit(v.x,v.z,true,v.y)||(!inside&&abs(v.x-cx)<2.98&&abs(v.z-cz)<2.98)))break;d=r}
  actor.visible=flying||d>humanScale*(inside?1.65:2.85);if(!actor.visible)d=0}
  cam.position.copy(p).addScaledVector(back,d);cam.position.y=clamp(cam.position.y,inside?.56:walkY(cam.position.x,cam.position.z)+.63,inside?(p.x<-10?8:3.36):flying?240:200)
- if(onFootView&&!basketball.busy&&!vault&&!proneTime){
+ if(onFootView&&!basketball.busy&&!classActivities?.busy&&!vault&&!proneTime){
   viewRoll=firstPersonStep(dt,run,lateral,landed,back,cam.position)
   p.copy(cam.position)
  }

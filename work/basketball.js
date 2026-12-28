@@ -34,7 +34,7 @@ const basketball=(()=>{
  const nextBeat=()=>handle||combo[Math.floor(phase)%combo.length]
  function ui(){
   const can=ready(),here=can&&court()
-  $('dribble').hidden=!can
+  $('dribble').hidden=!can||!!window.__classroomActivities?.active
   $('dunk').hidden=!here
   $('skills').hidden=!can||(!active&&!here)||!!shot
   $('shoot').hidden=$('layup').hidden=$('finish').hidden=!here
@@ -650,5 +650,5 @@ const basketball=(()=>{
   p.y+=blend*.32+4*u*(1-u)*shot.rise*.65
   back.applyAxisAngle(V(0,1,0),-1.34*blend)
  }
- return {keys:{KeyB:toggle,KeyJ:dunk,KeyU:()=>dunk('jump'),KeyL:()=>dunk('lay'),KeyX:cycleHandle,KeyK:cycleDunk},toggle,dunk,cycleDunk,advance,pose,bend,camera,stop,get showingHands(){return hands.visible},get dribbling(){return active&&!shot},get busy(){return !!shot}}
+ return {copyBall:()=>{const copy=ball.clone();copy.visible=true;return copy},keys:{KeyB:toggle,KeyJ:dunk,KeyU:()=>dunk('jump'),KeyL:()=>dunk('lay'),KeyX:cycleHandle,KeyK:cycleDunk},toggle,dunk,cycleDunk,advance,pose,bend,camera,stop,get showingHands(){return hands.visible},get dribbling(){return active&&!shot},get busy(){return !!shot}}
 })()
