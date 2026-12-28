@@ -145,12 +145,13 @@ const pane=(()=>{
   }`)
  };return m
 })()
-const paving=surface(`vec2 p=wp.xz*vec2(.91,1.82);p.x+=mod(floor(p.y),2.)*.5;
+const makePaving=()=>surface(`vec2 p=wp.xz*vec2(.91,1.82);p.x+=mod(floor(p.y),2.)*.5;
 vec2 grid=abs(fract(p)-.5)/max(fwidth(p),vec2(.001));
 float tileVar=(hash(floor(p))-.5)*.14;
 float wear=fb(wp.xz*.28)*.055;
 outgoingLight*=(.90+tileVar-wear+.055*noise(wp.xz*105.));
 outgoingLight*=1.-.29*(1.-smoothstep(.05,.78,min(grid.x,grid.y)))*(1.-smoothstep(30.,90.,distance(cameraPosition/${siteScale},wp)));`,'paving')
+const paving=makePaving()
 // Independent seed keeps the campus layout stable when detail settings change.
 const campusLawn=surface('outgoingLight*=.9+.24*noise(wp.xz*2.);','grass')
 const leafClock={value:0}
@@ -1950,12 +1951,8 @@ function rebuildTeachingBlock(index){
     for(let i=0;i<=24;i++)Y(a+.13+(w-.26)*i/24,y+.53,Z(3),i%6?.012:.025,1.06,0x526872,cylinder,sheetEnamel)
    }
   }
-  wall(267.5,0,267.5,38,{faces:[-1,1]})
-  wall(267.5,42,294,42,{openings:[[270,292,"portal"]]})
-  for(const u of [270.2,291.8])box(u,1.32,42,.4,2.64,1.5,0x893b29,stairTrim)
-  box(281,2.68,42,22,.08,1.5,0x893b29,stairTrim)
-  panel(X(268.82),floor+1.94,Z(42.8),.34,.34,white,0,schoolPlate(level+'F',true))
-  sign('知行合一　惟精惟一',X(281),floor+3.04,Z(42.8),3,.39,'#ffdc6c',0,false,'#ad1d15')
+  wall(267.5,0,267.5,42,{faces:[-1,1]})
+  panel(X(267.5)+.125,floor+1.94,Z(40.7),.26,.26,white,pi/2,schoolPlate(level+'F',true))
   wall(267.5,74,294,74,{openings:[window(270,291)]})
   if(level<5){
    westStairs()
@@ -2555,21 +2552,7 @@ put(new T.ShapeGeometry(libraryShape),paving,0xb5aba1,0,.086,0,1,1,1,0,-pi/2)
 function libraryForecourt(x,z){
  return x>=-59&&x<=-18&&z>=-252&&z<=-214&&enclosed(x,z,libraryApron)
 }
-// Fill the inner crescent and both triangular approaches below the kerbs.
-const hallWalk=[]
-for(let k=0;k<=arcN;k++){
- const a=arcMin+k*da
- hallWalk.push([arcCenter+36.5*sin(a),tz-36.5*cos(a)])
-}
-hallWalk.push([47,-171],[38,-155],[17,-155],[17,-174],[0,-178],[-23,-174],[-23,-163],[-32,-169],[-33,-190],[-28,-207])
-const hallShape=new T.Shape(hallWalk.map(([x,z])=>new T.Vector2(x,-z)))
-put(new T.ShapeGeometry(hallShape),paving,0xb5aba1,0,.064,0,1,1,1,0,-pi/2)
-function hallPaved(x,z){
- if(x< -40||x>48||z< -243||z> -154)return false
- return enclosed(x,z,hallWalk)
-}
 function wingApproach(x,z){
- if(hallPaved(x,z))return true
  if(libraryForecourt(x,z))return true
  return wingDoors.some(({local,bay})=>{
   const [r,d]=local(x,z)
@@ -2632,7 +2615,16 @@ const hallRadius=25.2, hallPlaza=hallRadius+7.4, drum=hallRadius-2, blueRoof=dru
 Y(0,.046,tz,hallPlaza,.046,0xd8c9b7,cyl64)
 const statueFront=tz+hallRadius-15.85+22.15+.157
 for(let r of [hallRadius+1.5,hallRadius+3,hallRadius+5.9])ring(0,tz,r,.38,grey,.098,0,tau,160)
-Y(0,6.3,tz,hallRadius,12.6,0x807c75,cyl64);Y(0,12.64,tz,hallRadius+.39,.48,roof,cyl64);Y(0,14,tz,drum,2.52,white,cyl64);Y(0,15.33,tz,blueRoof,.24,0x4387bd,cyl64)
+const auditoriumTile=texture(512,256,g=>{
+ for(let j=0;j<8;j++)for(let i=-1;i<8;i++){
+  const x=i*64+(j%2)*32,y=j*32
+  g.fillStyle='#6d93ac';g.fillRect(x,y,64,32)
+  g.fillStyle=['#326894','#336c98','#306590'][(i+1+j*j)%3];g.fillRect(x+1,y+1,62,30)
+ }
+})
+auditoriumTile.repeat.set(65,10)
+const blueCeramic=mat({map:auditoriumTile,roughness:.36})
+Y(0,6.3,tz,hallRadius,12.6,white,cyl64,blueCeramic);Y(0,12.64,tz,hallRadius+.39,.48,roof,cyl64);Y(0,14,tz,drum,2.52,white,cyl64,blueCeramic);Y(0,15.33,tz,blueRoof,.24,0x4387bd,cyl64)
 
 const jxMaps=[]
 function jxPhoto(data){
@@ -5359,7 +5351,7 @@ for(let [tx,tz] of [[-108,-295],[-98,-282],[-86,-292],[-72,-285],[-60,-298],[-45
 ground(74,-179,68,46,0x496832,.056,campusLawn)
 for(let i=0;i<26;i++){
  let x=R(44,104),z=R(-198,-160),r=R(.45,.95),c=pick([0x5a7a38,0x738c42,0x85994d])
- if(abs(x-70)>6&&!onRoad(x,z,1.1)&&z<-162&&!hallPaved(x,z))plant(x,z,r,c,.06)
+ if(abs(x-70)>6&&!onRoad(x,z,1.1)&&z<-162)plant(x,z,r,c,.06)
 }
 seed=4048261035
 // Additional avenue trees share the sampled road normals, leaving all junctions clear.
@@ -5670,7 +5662,14 @@ const honeyWood=surface(`
 `,'detail')
 const rostrum={left:-3.79,right:3.93,back:-4.85,front:-2.81,top:.152,entry:1.36}
 const lectern={x:-2.54,z:-3.23,w:1.7,d:.71}
+const hallBanks=[-12,0,12]
+const hallRows=Array.from({length:25},(_,i)=>({z:-2.4+i*.92+(i>=12?1.8:0),h:i*.24}))
 function classroomFloor(x,z){
+ if(x< -10){
+  let h=.012
+  for(const row of hallRows)if(z>=row.z-.46)h=row.h+.012
+  return h
+ }
  const r=rostrum
  if(x>r.right-r.entry)return .012
  return x>=r.left&&x<=r.right&&z>=r.back&&z<=r.front?r.top+.007:.012
@@ -5702,8 +5701,11 @@ function interiorHit(x,z,camera=false,eyeY=null){
   const pad=(camera?.135:.306)*humanScale
   function rect(cx,cz,w,d){return abs(cx-x)<w*.5+pad&&abs(cz-z)<d*.5+pad}
   if(x < -10){
-    if(abs(x+34)>10.72-pad||z< -4.98+pad||z>11.64-pad)return true
-    for(const c of [-7.2,-2.48,2.48,7.2])if(rect(-34+c,1.79,3.67,9.62))return true
+    if(abs(x+34)>18.25-pad||z< -4.98+pad||z>24.25-pad)return true
+    for(const c of hallBanks)for(const [start,end] of [[0,11],[12,24]]){
+     const a=hallRows[start].z,b=hallRows[end].z
+     if(rect(-34+c,(a+b)/2,10.4,b-a+.72))return true
+    }
     return false
   }
   if(x>15){
@@ -6541,17 +6543,27 @@ function interiorHit(x,z,camera=false,eyeY=null){
   placeSgsSet(x-s*.1,.615,1.02,s>0?.18:-.22)
  }
  area='礼堂 · 舞台与座席'
- const mid=-34,velvet=0x832233
- B(mid,-.065,0,22,.14,24,0x826451,0,paving)
- B(mid,8.94,0,22,.21,24,0xdab691)
- B(mid,4.42,11.76,22,8.84,.18,0x7b4937)
- B(mid,4.42,-11.76,22,8.84,.18,0x70402b)
+ const mid=-34,velvet=0x832233,indoorPaving=makePaving()
+ B(mid,-.065,5,37.6,.14,39,0x826451,0,indoorPaving)
+ B(mid,12.91,5,37.6,.21,39,0xdab691)
+ B(mid,6.4,24.5,37.6,12.8,.18,0xb6947f)
+ B(mid,6.4,-14.5,37.6,12.8,.18,0x70402b)
+ const stageMatrix=new T.Matrix4().makeScale(1.70,1.45,1.45).setPosition(-.70*mid,0,2.25)
+ deskTransform=stageMatrix
  B(mid,.397,-8.45,20,.794,6.82,0xc48242)
  B(mid,.8,-8.45,20,.05,6.82,0xd2975c)
  B(mid,7.321,-5.583,21.92,3.026,.54,0x694232)
  B(mid,6.318,-5.263,16.46,.809,.14,0x231e20)
- sign('怀赤心　驭长风　骋万里　　介休一中 2026 届高三毕业典礼',mid,6.323,-5.177,15.24,.448,'#ff673b',0,false,'','SimHei')
- const stage=canvas(1600,640,(g,w,h)=>{
+ const hallBanner=screenCanvas(3840,160,(g,w,h)=>{
+  g.fillStyle='#160e14';g.fillRect(0,0,w,h)
+  g.font='bold 126px "Microsoft YaHei",SimHei,sans-serif'
+  g.fillStyle='#ff2425';g.textAlign='center';g.textBaseline='middle'
+  g.shadowBlur=12;g.shadowColor='#f00000'
+  g.fillText('怀赤心　驭长风　骋万里——介休一中2026届高三毕业典礼',w/2,h*.51,w-100)
+ })
+ hallBanner.toneMapped=false
+ print(mid,6.318,-5.18,16.3,.79,hallBanner)
+ const stage=screenCanvas(1600,640,(g,w,h)=>{
   const l=g.createLinearGradient(0,0,w,h);l.addColorStop(0,'#48edda');l.addColorStop(.53,'#04a4db');l.addColorStop(1,'#0044a4');g.fillStyle=l;g.fillRect(0,0,w,h)
   for(let i=0;i<8;i++){g.fillStyle=['#8ce5fc','#f1f6d4','#fbc34d','#028bbc'][i%4];g.beginPath();g.moveTo(0,510+i*13);g.bezierCurveTo(520,300+i*51,1150,821-i*9,w,432+i*16);g.lineTo(w,h);g.lineTo(0,h);g.fill()}
   g.fillStyle='#fffaf0';g.font='bold 94px KaiTi';g.fillText('怀赤心  驭长风',94,230);g.fillText('骋万里',441,366);g.font='38px Microsoft YaHei';g.fillText('介休一中 2026 届高三毕业典礼',114,443)
@@ -6561,28 +6573,51 @@ function interiorHit(x,z,camera=false,eyeY=null){
  })
  B(mid,3.213,-11.444,12.14,4.86,.281,ink);print(mid,3.22,-11.285,12,4.74,stage)
  for(let s of [-1,1]){
-  B(mid+s*10.88,4.42,0,.24,8.84,24,0xae805c)
-  for(let i=0;i<12;i++)B(mid+s*10.71,4.35,i*1.91-10.7,.29,8.71,.081,oak)
   for(let j=0;j<15;j++)Y(mid+s*(7.63+j*.208),3.2,-5.94,.138,5.86,j%2?velvet:0x581e2b)
   for(let j=0;j<7;j++)B(mid+s*9.23,5.992-j*.368,-4.93,.839,.354,.703,0x232229)
   for(let j=0;j<4;j++)B(mid+s*8.44,.904+j*.195,-10.52-j*.26,1.586,.18,.36,wood)
  }
- for(let c of [-7.2,-2.48,2.48,7.2])for(let row=0;row<10;row++)for(let j=-2;j<=2;j++){
-   let x=mid+c+j*.72,z=-2.637+row*.979
-   B(x,.253,z,.24,.504,.26,ink);B(x,.483,z,.585,.145,.499,velvet)
-   put(cube,basic,0x7d1e31,x,.789,z+.237,.606,.742,.16,0,-.11)
-   B(x,1.058,z+.26,.442,.19,.176,0x4a3033)
-   B(x,.717,z+.335,.529,.394,.056,0x562831)
-   B(x+.151,.866,z+.373,.14,.049,.02,0xd5aa5b)
-   for(let s of [-1,1])B(x+s*.315,.655,z,.059,.064,.477,0x392f34)
+  for(const t of [-1,1])B(mid+t*5.3,1.05,-5.56,1.24,.45,.66,ink)
+ deskTransform=null
+ for(const t of [-1,1]){
+  B(mid+t*18.65,6.4,5,.26,12.8,39,0xae805c)
+  for(let i=0;i<36;i++)B(mid+t*18.41,6.4,-4+i*.8,.18,12.8,.58,0xd8bca2)
  }
- for(let j=0;j<2;j++){
-  let z=-4.48-j*4.21
-  B(mid,7.652,z,17.98,.09,.102,ink)
-  for(let k of [-1,1])Y(mid+8.16*k,8.188,z,.018,1.2,ink)
-  for(let i=0;i<16;i++){let x=mid+(i-7.5)*1.066;Y(x,7.327,z,.173,.507,ink);Y(x,7.06,z,.132,.031,0xffe5a7,cylinder,lit)}
+ for(let r=0;r<hallRows.length;r++){
+  const {z,h}=hallRows[r],end=r===24?24.42:hallRows[r+1].z-.46
+  B(mid,h-.08,(z-.46+end)/2,37,.16,end-z+.46,0xac8c74)
+  for(const dx of [-17.8,-6,6,17.8])B(mid+dx,h-.035,z-.46,1,.035,.025,0xffbc56,0,lit)
+  for(const c of hallBanks)for(let k=0;k<16;k++){
+   const x=mid+c+(k-7.5)*.65
+   B(x,h+.22,z,.22,.44,.25,ink)
+   B(x,h+.445,z,.56,.14,.48,0xb01e32)
+   put(cube,basic,velvet,x,h+.76,z+.226,.58,.8,.14,0,-.09)
+   B(x,h+1.08,z+.26,.47,.17,.16,0x59222d)
+   for(const t of [-1,1])B(x+t*.29,h+.61,z,.055,.075,.49,0x38262a)
+  }
  }
- for(let i=-4;i<=4;i++)for(let j=0;j<5;j++)Y(mid+i*2.24,8.8,-3.38+3.21*j,.171,.093,0xffefda,cylinder,lit)
+ for(const t of [-1,1]){
+  B(mid+t*9.6,9.28,24.36,4.2,7,.1,0x45262a)
+  B(mid+t*9.6,7.37,24.28,3.36,3.2,.1,0x22232b)
+  B(mid+t*9.6,9.12,24.21,.75,.19,.045,0x55ffad,0,lit)
+ }
+ for(const [y,msg] of [[10.74,'跻身晋中一流　挺进山西前列'],[9.32,'走在介休前列　办人民满意的教育']])
+  sign(msg,mid,y,24.32,msg.length*.8,.96,'#621717',pi,false,'','KaiTi,Microsoft YaHei,serif')
+ deskTransform=stageMatrix
+ for(let i=0;i<80;i++)Y(mid+(i-39.5)*.195,5.67,-5.64,.13,.42+.08*cos(i),velvet)
+ for(let j=0;j<4;j++){
+  const z=-6.25-j*1.47,y=5.62+j*.12
+  B(mid,y,z,15,.085,.095,ink)
+  for(const k of [-7,0,7])Y(mid+k,(8.82+y)/2,z,.016,8.82-y,ink)
+  for(let i=0;i<18;i++){
+   const x=mid+(i-8.5)*.81
+   B(x,y-.21,z,.64,.31,.36,ink)
+   if(j<2)B(x,y-.29,z+.19,.54,.13,.025,0xffdf9b,0,lit)
+   else Y(x,y-.39,z,.123,.045,i%2?0x999bff:0xebafff,cylinder,lit)
+  }
+ }
+ deskTransform=null
+ for(let i=-5;i<=5;i++)for(let j=0;j<7;j++)Y(mid+i*3.28,12.74,-3.38+4.21*j,.171,.093,0xffefda,cylinder,lit)
  base=land
 })()
 
