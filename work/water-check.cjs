@@ -36,11 +36,13 @@ const {chromium}=require('playwright'),{startTestGate}=require('./gate-test-help
     }
     yaw=0
     actor.position.set(teachingEntranceX,walkY(teachingEntranceX,b.z+14.75,0),b.z+14.75)
-    const door=lobbyDoors.find(d=>Math.abs(d.z-b.z)<10)
+    const pair=lobbyDoors.filter(d=>Math.abs(d.z-b.z)<10)
+    const door=pair[1]
+    if(pair.length!==2||!hit(-34.26,door.z-.21))throw Error('central wall '+b.name)
     if(!door||!hit(door.x,door.z))throw Error('closed door '+b.name)
     move(0,-5.5)
     for(let n=0;n<50;n++)updateLobbyDoors(1/60)
-    if(door.open!==1||hit(door.x,door.z))throw Error('door jam '+[b.name,door.open,actor.position.z,door.z])
+    if(pair.some(d=>hit(d.x,d.z))||door.open!==1||hit(door.x,door.z))throw Error('door jam '+[b.name,door.open,actor.position.z,door.z])
     move(0,-4)
     if(actor.position.z>door.z-.4)throw Error('entry '+[b.name,actor.position.z,door.z])
    }

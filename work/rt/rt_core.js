@@ -241,8 +241,8 @@ void main(){
   if(uv.x<=.001||uv.x>=.999||uv.y<=.001||uv.y>=.999)continue;
   float sd=texture2D(tDepth,uv).x;if(sd>=.999999)continue;
   vec3 sv=rtv(uv);float dist=length(sv-p);
-  float ww=smoothstep(uRadius*1.25,uRadius*.12,dist);
-  occ+=clamp((sp.z-sv.z-uBias)*6.,0.,1.)*ww;
+  float ww=1.-smoothstep(uRadius*.12,uRadius*1.25,dist);
+  occ+=clamp((sv.z-sp.z-uBias)*6.,0.,1.)*ww;
  }
  float ao=1.-clamp(occ/16.*uIntensity,0.,.90);
  gl_FragColor=vec4(ao,ao,ao,1.);
@@ -361,7 +361,7 @@ void main(){
 const rtCompU = {
   tScene: { value: null }, tAO: { value: null }, tBloom: { value: null }, tSsr: { value: null }, tDepth: { value: null },
   uExposure: { value: 1 }, uBloom: { value: .06 }, uAOOn: { value: 1 }, uTime: { value: 0 },
-  uAspect: { value: 1.777 }, uVignette: { value: .17 }, uSaturation: { value: 1.075 }, uContrast: { value: .995 },
+  uAspect: { value: 1.777 }, uVignette: { value: .055 }, uSaturation: { value: 1.075 }, uContrast: { value: .995 },
   uWarm: { value: 0 }, uNight: { value: 0 }, uSsrOn: { value: 0 }, uRaysOn: { value: 0 }, uAOStrength: { value: .58 },
   uRaysStrength: { value: 0 }, uRaysColor: { value: new T.Color(1, .9, .8) }, uSunScreen: { value: new T.Vector2(.5, .5) }, uTyndall: { value: 0 }
 };
@@ -468,7 +468,7 @@ function rtDrawFrame() {
   rtMatAo.uniforms.uRadius.value = .9 * siteScale;
   const aoMode = rtAOModes[rtState.aoMode] || rtAOModes[0];
   rtMatAo.uniforms.uIntensity.value = aoMode.intensity * (qp.ao || 0);
-  rtCompU.uAOStrength.value = aoMode.blend;
+  rtCompU.uAOStrength.value = aoMode.blend*.8;
   rtMatAo.uniforms.uBias.value = 0.035;
   rtMatAoBlur.uniforms.tDepth.value = R.scene.depthTexture;
   rtMatAoBlur.uniforms.uTexel.value.set(1 / R.aw, 1 / R.ah);

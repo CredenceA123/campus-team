@@ -845,7 +845,7 @@ function walkY(x,z,reference=actor.position.y){
   }
   if(x>=-36.65&&x<=-20.85&&v>=12&&v<=16.66&&(x> -27.06||v>13.42))return .083
   if(v>=8.88&&v<=8.94&&x<=-24.25)return .499
-  if(x<=-24.25&&v>=8.9-(x<=-27.12?doorInset:0)&&v<=13.42)return v<12.51?.499:v<12.965?.344:.189
+  if(x<=-24.25&&v>=8.9-doorInset&&v<=13.42)return v<12.51?.499:v<12.965?.344:.189
  }
  if(isFieldGround(x,z)){
  for(const surface of sportsFloors){
@@ -866,7 +866,7 @@ function walkY(x,z,reference=actor.position.y){
  }
  if(abs(abs(z+318)-18.6)<9.5&&x>=77.265&&x<=88)return .146+.137*min(6,Math.floor((x-77.265)/.42))
  if(abs(x)<=5.95&&abs(z+62)<=6.5)return .219+.16*min(3,Math.floor(min((5.95-abs(x))/.32,(6.5-abs(z+62))/.34)))
- const dist=Math.hypot(x-39,z+116.5)
+ const dist=Math.hypot((x-lectureX)*lectureRadius/lectureDepth,z+116.5)
  if(dist<lectureRadius+.95)return dist<lectureRadius+.5?.404:.284
  if(z< -155&&z> -255&&abs(x)<56)for(const {local,bay} of wingDoors){
   const [radius,d]=local(x,z)
@@ -892,7 +892,7 @@ function hit(x,z,camera=false,eyeY=null,skip=null,floorY=null){
  if(x< -280||x>(abs(z+277)<6?146:abs(z+269)<16?140.5:136.4)||z< -433||z>27)return true
  if(window.campusDamageAt?.(x,eyeY??walkY(x,z)+1,z))return false
  for(const door of lobbyDoors){
-  if(abs(z-door.z)<.29&&abs(x-door.x)<2.32&&abs(x-door.x)+.2>2.25*door.open&&(eyeY??floorY??actor.position.y)<2.9)return true
+  if(abs(z-door.z)<.29&&abs(x-door.x)<.9&&abs(x-door.x)+.2>.93*door.open&&(eyeY??floorY??actor.position.y)<2.9)return true
  }
  const list=buckets.get(cellKey(x,z));if(!list)return false
  const rad=(camera?.19:.36)*(riding?1:humanScale)
@@ -1089,12 +1089,23 @@ for(const [x,z] of westVolleyball){
 draw(-193,-11,27,10,'#7592a4');draw(garageX,-150.5,2*garageHalf,35,'#778184')
 draw(fx,fz,122,188,'#cec5ab')
 ctx.beginPath();ctx.roundRect(fx-47,fz-89,94,178,46);ctx.fillStyle='#c77961';ctx.fill();draw(fx,fz,68,105,'#95ba76')
+ctx.strokeStyle='#eff6df';ctx.lineWidth=.65;ctx.strokeRect(fx-34,fz-52.5,68,105)
+ctx.beginPath();ctx.arc(fx,fz,9.15,0,tau);ctx.stroke();draw(fx,fz,68,.65,'#eff6df')
 draw(fx-41.38,fz+sprintStart/2,10.64,-sprintStart,'#c77961')
 for(const r of fieldExits)draw(r.x,r.z0+(r.t<0?7.25:-.5),r.width,r.t<0?14.5:28,'#fff9e9')
 for(let o of blocks){
  if(o.w*o.d<3)continue
- if(o.round){ctx.beginPath();ctx.arc(o.x,o.z,o.w,0,tau);ctx.fillStyle='#819497';ctx.fill();continue}
+ if(o.round){ctx.beginPath();ctx.ellipse(o.x,o.z,o.w,o.d,0,0,tau);ctx.fillStyle='#819497';ctx.fill();continue}
  ctx.save();ctx.translate(o.x,o.z);ctx.rotate(-atan2(o.s,o.c));draw(0,0,2*o.w,2*o.d,o.x===0?'#7b9f70':'#819497');ctx.restore()
+}
+// Plan view of the actual floor decks, including the rear wings and links.
+for(const {x1,x2,z1,z2} of teachingWalkingSurfaces){
+ draw((x1+x2)/2,(z1+z2)/2,x2-x1,z2-z1,'#718999')
+}
+for(const {name,z} of teachingBlocks){
+ draw(-22.48,z+7.13,3.14,4.58,'#427a98')
+ draw(-30.25,z+10.21,12,3.58,'#aabcc5')
+ ctx.fillStyle='#fff';ctx.font='bold 5px Microsoft YaHei';ctx.textAlign='center';ctx.fillText(name,-68,z+.5)
 }
 ctx.beginPath();for(const [x,z] of bedRoadOutline)ctx.lineTo(x,z)
 ctx.closePath();ctx.fillStyle='#858b88';ctx.fill()
@@ -1502,7 +1513,7 @@ let bobStrength=0
   const target=mode&&!flying&&abs(p.x-door.x)<3.2&&abs(p.z-door.z)<3.8?1:0
   if(door.open===target)continue
   door.open+=clamp(target-door.open,-dt*1.65,dt*1.65)
-  for(const leaf of door.leaves)leaf.position.x=leaf.userData.side*(1.11+2.25*door.open)
+  for(const leaf of door.leaves)leaf.position.x=leaf.userData.side*(.45+.93*door.open)
   dirty=true
  }
  }
@@ -1610,7 +1621,7 @@ function frame(now){
  world.visible=!inside&&(mode!==0||cam.position.y>76||(cam.position.z<111&&cam.position.z>-376&&cam.position.x>-286))
  if(now-lastMap>120){chart();lastMap=now;let p=mode?actor.position:target,best=1e6,name='';for(let s of outdoor){let l=Math.hypot(s[1]-p.x,s[2]-p.z);if(l<best){name=s[0];best=l}}
  $('mini').style.display=inside?'none':'block';$('loc').textContent=inside?roomName:!mode&&dist>176?(p.z<-220?'北区鸟瞰':'校园全景'):!mode&&abs(p.x)<11&&p.z>-142?'银杏广场':name}
- scene.fog.density=inside?.013:mode?.0023:clamp(.245/dist,.00034,.00212)
+ scene.fog.density=inside?.013:mode?.00155:clamp(.19/dist,.00034,.00155)
  scene.fog.density/=siteScale;if(!inside)for(const part of staticParts)part.o.visible=!mode||flying||part.center.distanceToSquared(cam.position)<part.limit*part.limit
  for(const tile of meadowTiles)tile.o.visible=!inside&&!snowy&&tile.center.distanceToSquared(cam.position)<max(tile.limit,grassRadius.value+16)**2
  fillGrass(cam.position);fillDistantGrass(cam.position);drift(cam.position);blowLeaves(cam.position,dt);cam.position.multiplyScalar(siteScale);winterFrame(dt);updateDriveAudio();captureClassroom();window.updateCampusFX?.(dt);window.visitFrame?.(dt);render.render(scene,cam);window.visitPhoto?.();renderedWinterFrames++;dirty=false}

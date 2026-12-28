@@ -200,8 +200,11 @@ async function route(req, res) {
     const now=Date.now()
     for(const [key,p] of visitors)if(now-p.time>3500)visitors.delete(key)
     if(visitors.size>=128&&!visitors.has(id))return json(res,429,{error:'busy'})
+    const peers=[]
+    for(const [key,p] of visitors)if(key!==id&&p.room===room)peers.push({id:key,pos:p.pos})
+    if(peers.length>=12)return json(res,409,{error:'full'})
     visitors.set(id,{room,time:now,pos})
-    return json(res,200,{peers:[...visitors].filter(([k,p])=>k!==id&&p.room===room).slice(0,1).map(([,p])=>p.pos)})
+    return json(res,200,{peers})
   }
 
   if (m === 'GET' && (p === '/' || p === '/index.html')) { res.writeHead(302, { Location: '/game', 'Cache-Control': 'no-store' }); return res.end(); }

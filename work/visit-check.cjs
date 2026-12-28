@@ -15,11 +15,16 @@ const {chromium}=require('playwright'),{startTestGate}=require('./gate-test-help
  await post('a')
  if((await post('b')).peers.length!==1||(await post('c','else')).peers.length)throw Error('room isolation')
  console.log('relay OK')
+ page.on('dialog',d=>d.accept('1234'))
  if(!(await page.evaluate(()=>{
   $('aboutOpen').click();$('supportInside').click();const ok=$('donateDlg').open;$('donateDlg').close()
   rtEnterGame('walk');document.exitPointerLock?.()
   return ok&&typeof window.visitFrame==='function'&&typeof window.visitPhoto==='function'
  })))throw Error('visit initialization')
+ await page.evaluate(()=>document.querySelectorAll('#topCenterBar .extra')[1].click())
+ await Promise.all(['a','b','c'].map(id=>post(id,'1234')))
+ await page.waitForFunction(()=>project.children.filter(o=>o.name==='campusVisitor').length===3,null,{timeout:20000})
+ console.log('four users OK')
  for(const width of [1366,960,390]){
   await page.setViewportSize({width,height:760})
   await page.evaluate(()=>{

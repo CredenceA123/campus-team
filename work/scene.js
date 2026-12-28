@@ -1,5 +1,5 @@
 const priorScale=1.5625, enlargement=1.25, siteScale=priorScale*enlargement, humanScale=1/enlargement
-const lectureRadius=7.6
+const lectureRadius=7.6, lectureDepth=8.8, lectureX=40.2
 const doorInset=.48
 // The east stair landing and scooter run share the same levels as the porch.
 const porchRamp={offset:10.08,width:1.24,top:-24.25,toe:-20.85,step:.39,high:.49,low:.084}
@@ -775,7 +775,8 @@ function lamp(x,z,flag=false){
 // Separate random stream keeps campus trees and furniture stable.
 let hollySeed=147
 function hollyRand(){hollySeed=(Math.imul(1664525,hollySeed)+1013904223)>>>0;return hollySeed/4294967296}
-const hollyMat=mat({roughness:.56,map:texture(512,512,g=>{
+const hollyMat=mat({roughness:.51,map:texture(1024,1024,g=>{
+ g.scale(2,2)
  g.fillStyle='#183721';g.fillRect(0,0,512,512)
  for(let i=0;i<4400;i++){
   const x=hollyRand()*512,y=hollyRand()*512,a=hollyRand()*tau,l=7+hollyRand()*11
@@ -785,7 +786,10 @@ const hollyMat=mat({roughness:.56,map:texture(512,512,g=>{
    g.save();g.translate(u,v);g.rotate(a)
    g.fillStyle='hsl('+(125-tint*42)+',42%,'+(13+tint*28)+'%)'
    g.beginPath();g.moveTo(-l,0);g.quadraticCurveTo(0,-l*.96,l,0);g.quadraticCurveTo(0,l*.96,-l,0);g.fill()
-   g.fillStyle='#d2f6a738';g.fillRect(-l*.86,0,l*1.71,1.1);g.restore()
+   g.clip();g.fillStyle='#bede7528';g.fillRect(-l,-l,l*2,l)
+   g.strokeStyle='#d2f6a74c';g.lineWidth=.56;g.beginPath();g.moveTo(-l,0);g.lineTo(l,0)
+   for(const sign of [-1,1])for(let k=-.7;k<.65;k+=.33){g.moveTo(l*k,0);g.lineTo(l*(k+.37),sign*l*.45)}
+   g.stroke();g.restore()
   }
  }
 })})
@@ -1136,7 +1140,7 @@ const teachingWalkingSurfaces=[]
 
 const teachingGlass=new T.MeshPhysicalMaterial({transparent:true,opacity:.32,roughness:.12,metalness:.12,depthWrite:false,side:T.FrontSide})
 const teachingAisleX=-38
-const teachingEntranceX=-34.26
+const teachingEntranceX=-32.86
 function teachingSurface(x1,x2,z1,z2,y){
  teachingWalkingSurfaces.push({x1,x2,z1,z2,y})
 }
@@ -1830,8 +1834,9 @@ function rebuildTeachingBlock(index){
   room(691.75,-11,716,23,'south',true)
   if(level===1){
    wall(647,front,666.25,front)
-   // Continuous transom above two centre-opening sliding leaves.
-   const mid=X(680.625),z0=Z(front),width=X(695)-X(666.25)
+   wall(677.5,front,683.75,front)
+   for(const u of [671.875,689.375]){
+   const mid=X(u),z0=Z(front),width=1.8
    const door={x:mid,z:z0+.21,open:0,leaves:[]}
    lobbyDoors.push(door)
    B(mid,3.22,z0,width,.62,.035,0x839dad,0,teachingGlass)
@@ -1840,21 +1845,20 @@ function rebuildTeachingBlock(index){
    const glass=teachingGlass.clone();glass.color.setHex(0x8ab7cb);glass.side=T.DoubleSide
    const rail=new T.Group();rail.position.set(mid,.5,door.z);land.add(rail)
    for(const side of [-1,1]){
-    B(mid+side*2.265,2.025,z0,.07,3.05,.16,0x52616d,0,sheetEnamel)
-    const leaf=new T.Group();leaf.userData.side=side;leaf.position.x=side*1.11
+    B(mid+side*.87,2.025,z0,.07,3.05,.16,0x52616d,0,sheetEnamel)
+    const leaf=new T.Group();leaf.userData.side=side;leaf.position.x=side*.45
     rail.add(leaf);door.leaves.push(leaf)
     const piece=(x,y,z,w,h,d,m=frame)=>{
      const o=new T.Mesh(cube,m);o.position.set(x,y,z);o.scale.set(w,h,d);leaf.add(o)
     }
-    piece(0,1.18,0,2.16,2.28,.025,glass)
+    piece(0,1.18,0,.86,2.28,.025,glass)
     for(const t of [-1,1]){
-     piece(t*1.085,1.18,0,.05,2.36,.065)
-     piece(0,1.18+t*1.155,0,2.12,.05,.065)
-     piece(-side*.94,1.13,t*.078,.032,.73,.032)
-     for(const y of [.81,1.45])piece(-side*.94,y,t*.045,.032,.032,.08)
+     piece(t*.425,1.18,0,.05,2.36,.065)
+     piece(0,1.18+t*1.155,0,.82,.05,.065)
+     piece(-side*.34,1.13,t*.078,.032,.73,.032)
+     for(const y of [.81,1.45])piece(-side*.34,y,t*.045,.032,.032,.08)
     }
    }
-   for(const u of [671.875,689.375]){
     box(u,3.42,front-2,2.3,.09,2.3,0xf7ebc9,lit)
    }
    wall(696,74,696,front+.5625,{faces:[-1]})
@@ -2094,7 +2098,7 @@ for(let s of [-1,1]){
  if(s>0&&j===1){
   let mid=z-24.5
   // 报告厅正门向西推进，前方保留约一半深度的红黄拼色砖空地与井盖
-  const rx=39,cyl32=new T.CylinderGeometry(1,1,1,32)
+  const rx=lectureX,cyl32=new T.CylinderGeometry(1,1,1,32)
   for(let k=-5;k<=5;k++)ground(30,mid+k*2.95,18,2.92,Math.abs(k)%2?0xc66956:0xd8b55d,.048,paving)
   // 砖地上的水泥方框与圆形井盖
   for(let [mx,mz] of [[25.5,mid-6.8],[25.5,mid-2.2],[29.8,mid-4.5],[25.5,mid+5.8],[30.2,mid+4.6],[34.2,mid-5.2],[34.2,mid+5.2]]){
@@ -2128,31 +2132,29 @@ for(let s of [-1,1]){
    for(let i=0;i<15;i++)B(hut+t*12.01,4.03+i*.027,mid,.08,.054+i*.054,15-i,0x87939b)
   }
   B(hut,4.98,mid,24.6,.13,.21,white)
-  // Extend the rear of the auditorium without moving the curved entrance.
-  B(rx+5,2.35,mid,10,4.7,14.8,0xb3b0a8);block(rx+5,mid,10,14.8)
-  B(rx+5,4.89,mid,10.3,.55,15.1,0xc2bfb7)
-  for(const side of [-1,1])grid(rx+6,2.4,mid+side*7.43,7,2.6,7,2,side>0?0:pi)
-  Y(rx,2.35,mid,lectureRadius,4.7,0xb3b0a8,cyl32)
-  blocks.push({x:rx,z:mid,w:lectureRadius,d:lectureRadius,c:1,s:0,round:true})
-  Y(rx,4.9,mid,lectureRadius+.15,.55,0xc2bfb7,cyl32)
-  Y(rx,.14,mid,lectureRadius+.95,.28,con,cyl32);Y(rx,.28,mid,lectureRadius+.5,.24,0xcbc8c0,cyl32)
+  // Fixed west entrance and width, extra 2.4 m at the rounded rear.
+  const drum=(y,h,pad,color)=>put(cyl32,basic,color,rx,y,mid,lectureDepth+pad,h,lectureRadius+pad)
+  drum(2.35,4.7,0,0xb3b0a8)
+  blocks.push({x:rx,z:mid,w:lectureDepth,d:lectureRadius,c:1,s:0,round:true})
+  drum(4.9,.55,.15,0xc2bfb7)
+  drum(.14,.28,.95,con);drum(.28,.24,.5,0xcbc8c0)
   for(let k=-3;k<=3;k++){
    const a=k*.31
-   B(rx+(lectureRadius+.02)*cos(a),2.4,mid+(lectureRadius+.02)*sin(a),.1,2.52,.49,0x233b46,-a,pane)
+   B(rx+(lectureDepth+.02)*cos(a),2.4,mid+(lectureRadius+.02)*sin(a),.1,2.52,.49,0x233b46,-a,pane)
   }
   for(let k=-2;k<=2;k++){
    let a=pi+k*.26
-   B(rx+(lectureRadius+.05)*cos(a),2.35,mid+(lectureRadius+.05)*sin(a),.18,2.75,.55,0x223642,-a,pane)
+   B(rx+(lectureDepth+.05)*cos(a),2.35,mid+(lectureRadius+.05)*sin(a),.18,2.75,.55,0x223642,-a,pane)
   }
   for(let side of [-1,1]){
    B(rx-1.2,2.1,mid+side*10.4,4.2,4.2,8.4,0x8b9299);block(rx-1.2,mid+side*10.4,4.2,8.4)
    grid(rx-3.35,1.85,mid+side*10.4,7.2,3.3,6,1,-pi/2,0x243b47)
    B(rx-4.4,3.95,mid+side*10.4,2.8,.14,9.2,0x7da2ad,0,pane)
   }
-  Y(rx-1.2,4.15,mid,lectureRadius+2,.14,0x7da2ad,cyl32,pane)
-  for(let k=-4;k<=4;k++){let a=pi+k*.24;line([rx+(lectureRadius-.2)*cos(a),4.82,mid+(lectureRadius-.2)*sin(a)],[rx-1.2+(lectureRadius+1.8)*cos(a),4.2,mid+(lectureRadius+1.8)*sin(a)],.045,0x6e7880)}
+  put(cyl32,pane,0x7da2ad,rx-1.2,4.15,mid,lectureDepth+2,.14,lectureRadius+2)
+  for(let k=-4;k<=4;k++){let a=pi+k*.24;line([rx+(lectureDepth-.2)*cos(a),4.82,mid+(lectureRadius-.2)*sin(a)],[rx-1.2+(lectureDepth+1.8)*cos(a),4.2,mid+(lectureRadius+1.8)*sin(a)],.045,0x6e7880)}
   // 正门弧形檐口上方「报告厅」三个金色大字
-  sign('报 告 厅',rx-lectureRadius-.18,5.55,mid,5.2,1.25,'#ffd24c',-pi/2)
+  sign('报 告 厅',rx-lectureDepth-.18,5.55,mid,5.2,1.25,'#ffd24c',-pi/2)
   // Approximate roof association from the V3 overhead view. Keep it editable on its own.
   area='东侧银色穹顶 · 暂定位'
   const xD=70.5
@@ -2184,7 +2186,7 @@ for(let s of [-1,1]){
   const back=8.9-doorInset
   // The covered walkway ends outside the glazed lobby.
   ground(-41.74,z+8.81,4.12,3.11,0x978f82,.096,paving)
-  B(-31.685,.245,z+back+doorInset/2,9.13,.49,doorInset,0x706c66)
+  B(-30.25,.245,z+back+doorInset/2,12,.49,doorInset,0x706c66)
   B(-30.94,3.762,z+back+doorInset/2,7.65,.074,doorInset,0x71838b)
   for(let dx of [-33.8,-31,-28.2])Y(dx,3.7,z+back+doorInset/2,.14,.055,0xffedb9,cylinder,lit)
  }
@@ -2245,7 +2247,9 @@ for(let s of [-1,1]){
   B(-30.07,3.95,z+10.68,12.4,.34,3.95,0xd8d4ca)
   B(-30.07,3.76,z+10.68,12.33,.065,3.87,frame)
   for(let dx of [-33.8,-31,-28.2])Y(dx,3.7,z+11.48,.14,.055,0xffedb9,cylinder,lit)
+  B(-24.15,.245,z+8.9-doorInset/2,.2,.49,doorInset,0x706c66)
   const wall=z+8.9-doorInset
+  B(-27.525,2.105,wall+.09,6.95,3.23,.036,0xdad7cd,0,teachingPaint)
   const board=texture(2048,576,(g,w,h)=>{
    g.fillStyle='#931c12';g.fillRect(0,0,w,h)
    g.fillStyle='#ffda52';g.beginPath();g.roundRect(20,82,w-40,h-103,22);g.fill()
@@ -2260,10 +2264,10 @@ for(let s of [-1,1]){
    }
   })
   const notice=(x,y,w,h,map)=>{
-   B(x,y,wall+.095,w+.044,h+.044,.054,0x76271b)
-   panel(x,y,wall+.128,w,h,0xffffff,0,mat({map}))
+   B(x,y,wall+.129,w+.044,h+.044,.054,0x76271b)
+   panel(x,y,wall+.162,w,h,0xffffff,0,mat({map}))
   }
-  notice(-27.71,2.02,4.34,1.48,board)
+  notice(-26.74,2.02,4.34,1.48,board)
   notice(-30.27,2.02,.63,1.48,texture(256,576,(g,w,h)=>{
    g.fillStyle='#bb311c';g.fillRect(0,0,w,h);g.fillStyle='#ffdd93';g.font='bold 30px sans-serif';g.fillText('楼层索引',23,54)
    for(let i=0;i<5;i++){
@@ -2271,7 +2275,7 @@ for(let s of [-1,1]){
     for(let k=0;k<3;k++){g.fillStyle='#e9b45e';g.fillRect(85+51*k,121+i*94,43,46)}
    }
   }))
-  sign('禁止吸烟',-30.95,1.88,wall+.11,.44,.231,'#922013',0,false,'#fff1ca')
+  sign('禁止吸烟',-30.95,1.88,wall+.133,.44,.231,'#922013',0,false,'#fff1ca')
   // Stop the landing behind the notice wall and cut back the east stair bay.
   const {front:backOfWall,split,start:stairStart}=sideStairs
   const landing=(left,right,back,front)=>B((left+right)/2,.245,z+(back+front)/2,right-left,.49,front-back,0x827f79)
@@ -4296,12 +4300,13 @@ for(const [x,z] of hoops){
   line([x+.23*sin(a),3.04,v+.23*cos(a)],[x+r*sin(angle),3.04-drop,v+r*cos(angle)],.008,j%4?0xe7dfcb:0xbfb6a2,twine,netCord)
  }
  }}
+const badmintonTop=.061+(.901+.546+.016)*humanScale
 for(let j=0;j<2;j++)for(let i=2;i<(j?5:9);i++){
  let x=-259+i*13.72,z=-35-j*31
  ground(x,z,11.25,21,0x346697,.07);outline(x,z,9,18);ground(x,z,9,.11,white,.09)
- for(let s of [-1,1])Y(x+s*5, .815,z,.055,1.55,white)
- for(let t=0;t<6;t++)B(x,1.57-t*.135,z,10,.032,.027,t?ink:white)
- for(let i=-40;i<=40;i++)B(x+i*.125,1.23,z,.012,.68,.014,ink);block(x,z,10,.11)}
+ for(let s of [-1,1])Y(x+s*5,(badmintonTop+.07)/2,z,.055,badmintonTop-.07,white)
+ for(let t=0;t<6;t++)B(x,badmintonTop-.016-t*.11,z,10,.032,.027,t?ink:white)
+ for(let i=-40;i<=40;i++)B(x+i*.125,badmintonTop-.291,z,.012,.56,.014,ink);block(x,z,10,.11)}
 area='篮球场 · 菱形围网'
 // Keep fractional wire coverage in mipmaps so distant panels stay see-through.
 const meshScreen=map=>mat({side:T.DoubleSide,map,transparent:true,depthWrite:false,forceSinglePass:true})
@@ -5327,8 +5332,8 @@ seed=4048261035
  }
  seed=hold
 }
-const leaves=texture(768,768,g=>{
- g.translate(384,384);g.lineCap='round';let ls=64197
+const leaves=texture(1536,1536,g=>{
+ g.scale(2,2);g.translate(384,384);g.lineCap='round';let ls=64197
  const lr=(a,b)=>a+((ls=Math.imul(ls,1664525)+1013904223>>>0)/4294967296)*(b-a)
  for(let i=0;i<22;i++){
   g.save();g.rotate(2.399*i+lr(-.14,.14));const L=lr(224,344),bend=lr(-34,34)
@@ -5341,7 +5346,7 @@ const leaves=texture(768,768,g=>{
    g.fillStyle=gr;g.beginPath();g.moveTo(0,0);g.bezierCurveTo(h*.28,-w,h*.71,-w*.86,h,0);g.bezierCurveTo(h*.69,w,h*.27,w*.94,0,0);g.fill()
    g.strokeStyle='rgba(64,64,54,.44)';g.lineWidth=1.15;g.stroke()
    g.strokeStyle='rgba(78,75,64,.48)';g.lineWidth=.95;g.beginPath();g.moveTo(2,0);g.lineTo(h*.91,0);g.stroke()
-   for(let k of [.3,.5,.68]){g.strokeStyle='rgba(75,73,62,.18)';g.lineWidth=.75;g.beginPath();g.moveTo(h*k,0);g.lineTo(h*(k+.18),s<0?w*.43:-w*.43);g.stroke()}
+   for(const s of [-1,1])for(let k of [.24,.4,.56,.72]){g.strokeStyle='rgba(75,73,62,.29)';g.lineWidth=.75;g.beginPath();g.moveTo(h*k,0);g.lineTo(h*(k+.18),s<0?w*.43:-w*.43);g.stroke()}
    g.restore()
   }
   g.restore()

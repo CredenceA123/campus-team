@@ -30,43 +30,61 @@
  drops.frustumCulled=false;drops.visible=false;project.add(drops)
  let wet=false,life=1
  const id=Array.from(crypto.getRandomValues(new Uint8Array(8)),v=>v.toString(16).padStart(2,'0')).join('')
- let roomCode='',pending=false,peer=null,destination=null
- const join=button('双人联机',()=>{
+ const peers=new Map()
+ let roomCode='',pending=false,failures=0,latency=0
+ const join=button('多人联机',()=>{
   if(roomCode){leave();return}
-  const code=prompt('同一局域网内打开同一台校园服务器，输入相同的 4–24 位字母数字房间码。仅同步室外位置。')
+  document.exitPointerLock?.()
+  const code=prompt('输入同一个房间号加入漫游（4–24 位数字或字母，每房最多 12 人）。仅同步室外位置与朝向。')
   if(!code)return
-  if(!/^[a-zA-Z0-9]{4,24}$/.test(code))return alert('房间码格式不正确')
-  roomCode=code;join.textContent='等待同伴 · 退出'
+  if(!/^[a-zA-Z0-9]{4,24}$/.test(code))return alert('房间号格式不正确')
+  roomCode=code;failures=latency=0;join.textContent='连接中 · 退出'
+  sync()
  })
  function leave(){
-  roomCode='';destination=null;join.textContent='双人联机'
-  if(peer)peer.visible=false
+  roomCode='';join.textContent='多人联机';join.title=''
+  for(const peer of peers.values())project.remove(peer)
+  peers.clear();dirty=true
  }
- setInterval(async()=>{
+ async function sync(){
   if(!roomCode||pending||!mode||inside)return
   pending=true
-  const code=roomCode,p=actor.position
+  const code=roomCode,p=actor.position,start=performance.now()
   try{
    const res=await fetch('/api/visit',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({room:code,id,pos:[p.x,p.y+air*humanScale,p.z,actor.rotation.y]}),signal:AbortSignal.timeout(3000)})
-   const data=await res.json()
-   if(!res.ok||!Array.isArray(data.peers))throw Error()
    if(code!==roomCode)return
-   destination=data.peers[0]
-   join.textContent=destination?'已联机 · 退出':'等待同伴 · 退出'
-   if(destination&&!peer){
-    peer=new T.Group();const model=body.clone()
-    model.visible=true;model.position.set(0,.9*humanScale,0);model.rotation.set(0,0,0)
-    peer.add(model);project.add(peer);peer.position.set(...destination.slice(0,3))
+   if(res.status===409){leave();alert('房间已满');return}
+   const data=await res.json()
+   if(code!==roomCode)return
+   if(!res.ok||!Array.isArray(data.peers)||data.peers.some(p=>!Array.isArray(p.pos)))throw Error()
+   failures=0
+   const elapsed=performance.now()-start
+   latency=latency ? .8*latency+.2*elapsed:elapsed
+   join.title='房间 '+code+' · 点击退出 · 平均往返延迟'
+   join.textContent=(1+data.peers.length)+'人 · '+Math.round(latency)+'ms · 退出'
+   for(const [key,peer] of peers)if(!data.peers.some(p=>p.id===key)){project.remove(peer);peers.delete(key)}
+   for(const {id:key,pos} of data.peers){
+    let peer=peers.get(key)
+    if(!peer){
+     peer=new T.Group();peer.name="campusVisitor";const model=body.clone()
+     model.visible=true;model.getObjectByName(studentHead.name).visible=true
+     model.position.set(0,.9*humanScale,0);model.rotation.set(0,0,0)
+     peer.add(model);project.add(peer);peer.position.set(...pos.slice(0,3));peers.set(key,peer)
+    }
+    peer.userData.destination=pos
    }
    dirty=true
-  }catch{if(code===roomCode){leave();alert('当前服务器未提供联机服务或连接超时，请使用新版局域网服务器。')}}
-  finally{pending=false}
- },200)
+  }catch{
+   if(code===roomCode&&++failures>=3){leave();alert('联机服务不可用，请检查服务器版本和网络。')}
+  }finally{pending=false}
+ }
+ setInterval(sync,100)
  window.visitFrame=dt=>{
   if(snap&&mode===2)window.hidePhotoWeapon?.()
-  if(peer){
-   peer.visible=!!destination&&!inside
-   if(peer.visible){peer.position.lerp(V(...destination.slice(0,3)),1-Math.exp(-dt*14));peer.rotation.y=destination[3]}
+  for(const peer of peers.values()){
+   peer.visible=!inside
+   const [x,y,z,a]=peer.userData.destination
+   peer.position.lerp(V(x,y,z),1-Math.exp(-dt*18));peer.rotation.y=a
   }
   const {x,z,y}=actor.position
   const level=abs(x)<2.75&&plazaPools.some(c=>abs(z-c)<8.55)?.62:max(abs(x-pondX),abs(z-pondZ))<6.08?.21:0
