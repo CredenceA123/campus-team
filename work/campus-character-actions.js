@@ -35,7 +35,7 @@
  const teacherNear=[]
  const outfits=[]
  const mat=(color,roughness=.83)=>new T.MeshStandardMaterial({color,roughness})
- const skin=mat(0xc09577),earShade=mat(0xab7c65),earRim=mat(0xbe9276)
+ const skin=mat(0xb78a6e),earShade=mat(0xa77962),earRim=mat(0xb98a70)
  const hair=mat(0x191718,.86)
  const portraitReady={value:0}
  const portraitTexture=new T.TextureLoader().load('TEACHER_FACE_TEXTURE',()=>{
@@ -62,7 +62,7 @@
    float direction=(.012-p.z)/max(.035,length(vec2(p.x,p.z-.012)));
    vec3 portrait=mix(texture2D(teacherPortrait,vec2(sideU,y)).rgb,
     texture2D(teacherPortrait,vec2(frontU,y)).rgb,smoothstep(.44,.94,direction));
-   diffuseColor.rgb=mix(diffuseColor.rgb,portrait,portraitReady*smoothstep(-.30,.33,direction));
+   diffuseColor.rgb=mix(diffuseColor.rgb,portrait,portraitReady*smoothstep(-.30,.33,direction)*smoothstep(-.032,-.009,p.y));
   `)
  }
  const formal=mat(0x696867),shirt=mat(0x201e20),whiteShirt=mat(0xe3e9eb),trousers=mat(0x24262a),shoe=mat(0x232426,.62)
@@ -130,6 +130,15 @@
   casual.visible=false;outfits.push({formal,casual})
   return [formal,casual]
  }
+ function tailoredRows(rows){
+  const dense=[]
+  for(let i=1;i<rows.length;i++){
+   const low=rows[i-1],high=rows[i]
+   for(let j=0;j<4;j++)dense.push(low.map((value,k)=>value+(high[k]-value)*j/4))
+  }
+  dense.push(rows[rows.length-1])
+  return dense
+ }
 
  const contour=(x,y,z,front)=>{
   const bump=(bx,by,wx,wy)=>Math.exp(-(((x-bx)/wx)**2+((y-by)/wy)**2))
@@ -177,13 +186,19 @@
   ellipsoid(head,skin,side*.094,.068,.001,.006,.008,.009)
  }
  surface(chest,skin,[[.470,.060,.045,-.001],[.487,.055,.046,.002],[.521,.049,.043,.005],[.554,.044,.044,.008]])
- ellipsoid(person,trousers,0,-.031,-.005,.158,.104,.122)
- surface(person,trousers,[[-.099,.15,.084],[-.067,.174,.091],[.027,.177,.105],[.074,.139,.090]])
+ surface(person,trousers,[[-.102,.143,.085,-.013,.73],[-.060,.170,.098,-.013,.78],
+  [-.013,.176,.103,-.009,.81],[.027,.174,.104,-.005,.86],[.074,.139,.090]])
  const [jacket,tee]=outfitsAt(chest)
  const torso=[[-.049,.149,.096],[-.013,.164,.107],[.142,.173,.107],[.318,.196,.108],
   [.421,.219,.096],[.448,.177,.081],[.464,.115,.069],[.482,.053,.049]]
- const casualTorso=torso.map(([y,x,z])=>[max(y,-.010),x*.967,z*.947])
- teacherNear.push(surface(jacket,formal,torso),surface(tee,whiteShirt,casualTorso))
+ const casualTorso=torso.slice(1).map(([y,x,z])=>[y,x*.967,z*.947])
+ const drape=(x,y,z,front)=>{
+  const lowFold=Math.exp(-((y-.065-x*.22)**2)/.0022)
+  const highFold=Math.exp(-((y-.36+abs(x)*.25)**2)/.0019)
+  return z-(.005*sin(x*72+y*30)*lowFold+.004*cos(x*32-y*15)*highFold)*front
+ }
+ teacherNear.push(surface(jacket,formal,tailoredRows(torso),40,drape),
+  surface(tee,whiteShirt,tailoredRows(casualTorso),40,drape))
  shirt.side=T.DoubleSide
  teacherNear.push(shape(jacket,shirt,[-.070,.457,-.061,.070,.457,-.061,.101,.27,-.102,.027,.09,-.106,-.027,.09,-.106,-.101,.27,-.102],
   [0,5,4,0,4,1,1,4,3,1,3,2]))
