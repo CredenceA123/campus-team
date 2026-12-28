@@ -35,8 +35,8 @@
  const teacherNear=[]
  const outfits=[]
  const mat=(color,roughness=.83)=>new T.MeshStandardMaterial({color,roughness})
- const skin=mat(0xc09577),earShade=mat(0xa97463)
- const hair=mat(0x191718,.86),hairGlint=mat(0x211e1e)
+ const skin=mat(0xc09577),earShade=mat(0xab7c65),earRim=mat(0xbe9276)
+ const hair=mat(0x191718,.86)
  const portraitReady={value:0}
  const portraitTexture=new T.TextureLoader().load('TEACHER_FACE_TEXTURE',()=>{
   portraitReady.value=1
@@ -98,7 +98,15 @@
     }
    }
   }
-  return shape(node,material,xyz,indices,uv)
+  const mesh=shape(node,material,xyz,indices,uv)
+  const normals=mesh.geometry.attributes.normal
+  for(let r=0;r<rows.length;r++){
+   const first=r*(n+1),last=first+n
+   const seam=V().fromBufferAttribute(normals,first).add(V().fromBufferAttribute(normals,last)).normalize()
+   normals.setXYZ(first,seam.x,seam.y,seam.z)
+   normals.setXYZ(last,seam.x,seam.y,seam.z)
+  }
+  return mesh
  }
  function shape(node,material,xyz,index,uv){
   const g=new T.BufferGeometry()
@@ -124,10 +132,13 @@
  }
 
  const contour=(x,y,z,front)=>{
-  if(front<.65)return z
   const bump=(bx,by,wx,wy)=>Math.exp(-(((x-bx)/wx)**2+((y-by)/wy)**2))
-  return z-.032*bump(0,.103,.020,.023)-.012*bump(0,.139,.014,.038)
-   -.010*bump(0,.064,.037,.014)+.007*(bump(.038,.151,.021,.018)+bump(-.038,.151,.021,.018))
+  const shape=-.030*bump(0,.106,.017,.019)-.013*bump(0,.140,.012,.035)
+   -.010*(bump(.015,.096,.013,.009)+bump(-.015,.096,.013,.009))
+   -.009*bump(0,.064,.033,.010)-.006*bump(0,.044,.039,.011)
+   +.008*(bump(.038,.150,.021,.017)+bump(-.038,.150,.021,.017))
+   -.006*(bump(.057,.101,.021,.028)+bump(-.057,.101,.021,.028))
+  return z+shape*clamp((front-.53)/.29,0,1)
  }
  const faceRows=[
   [-.026,.045,.047,.014],[-.010,.048,.055,.012],[.006,.057,.070,.010,.84],
@@ -157,17 +168,16 @@
   }
  }
  shape(head,hair,hairPoints,hairTriangles)
- for(let i=0;i<10;i++){
-  const x=(i-4.5)*.014
-  ribbon(head,hairGlint,[[x,.206+.56*x,-.082],[x+.010,.233+.30*x,-.059],
-   [x+.026,.251+.12*x,-.025],[x+.034,.252-.17*x,.020]],.0013)
- }
  for(const side of [-1,1]){
-  ellipsoid(head,skin,side*.087,.088,.002,.013,.030,.016,side*.12)
-  ellipsoid(head,earShade,side*.093,.091,-.008,.006,.017,.004,side*.14)
+  ellipsoid(head,skin,side*.090,.093,.006,.013,.031,.018,side*.15)
+  ellipsoid(head,earShade,side*.100,.093,-.003,.004,.016,.009,side*.14)
+  ribbon(head,earRim,[[side*.094,.116,-.001],[side*.100,.122,.007],[side*.105,.109,.014],
+   [side*.105,.090,.012],[side*.100,.073,.008],[side*.094,.066,.001]],.0027)
+  ribbon(head,skin,[[side*.098,.108,.006],[side*.103,.099,.009],[side*.102,.084,.004]],.0022)
+  ellipsoid(head,skin,side*.094,.068,.001,.006,.008,.009)
  }
- ellipsoid(chest,skin,0,.522,.002,.053,.059,.044)
- ellipsoid(person,trousers,0,-.035,.002,.151,.104,.102)
+ surface(chest,skin,[[.470,.060,.045,-.001],[.487,.055,.046,.002],[.521,.049,.043,.005],[.554,.044,.044,.008]])
+ ellipsoid(person,trousers,0,-.031,-.005,.158,.104,.122)
  surface(person,trousers,[[-.099,.15,.084],[-.067,.174,.091],[.027,.177,.105],[.074,.139,.090]])
  const [jacket,tee]=outfitsAt(chest)
  const torso=[[-.049,.149,.096],[-.013,.164,.107],[.142,.173,.107],[.318,.196,.108],
@@ -178,12 +188,16 @@
  teacherNear.push(shape(jacket,shirt,[-.070,.457,-.061,.070,.457,-.061,.101,.27,-.102,.027,.09,-.106,-.027,.09,-.106,-.101,.27,-.102],
   [0,5,4,0,4,1,1,4,3,1,3,2]))
  const lapel=mat(0x5b5a59);lapel.side=T.DoubleSide
+ const tailoring=mat(0x505051),welt=mat(0x767371)
  for(const side of [-1,1]){
   teacherNear.push(shape(jacket,lapel,[side*.069,.46,-.073,side*.130,.42,-.087,side*.096,.358,-.110,
    side*.134,.335,-.111,side*.018,.107,-.113], [0,1,2,0,2,4,2,3,4]))
-  teacherNear.push(ribbon(jacket,lapel,[[side*.105,.146,-.090],[side*.145,.139,-.069]],.003))
+  teacherNear.push(ribbon(jacket,welt,[[side*.070,.455,-.076],[side*.096,.357,-.112],[side*.018,.110,-.116]],.0026))
+  teacherNear.push(ribbon(jacket,tailoring,[[side*.078,.147,-.103],[side*.115,.144,-.089],[side*.152,.141,-.064]],.004))
  }
- teacherNear.push(ribbon(tee,whiteShirt,[[-.066,.469,-.041],[-.038,.449,-.060],[0,.440,-.067],[.038,.449,-.060],[.066,.469,-.041]],.005))
+ teacherNear.push(ribbon(jacket,tailoring,[[-.162,.317,-.066],[-.127,.315,-.080],[-.095,.314,-.094]],.0028))
+ const collar=mat(0xd3dadd)
+ teacherNear.push(ribbon(tee,collar,[[-.066,.470,-.041],[-.040,.457,-.058],[0,.451,-.067],[.040,.457,-.058],[.066,.470,-.041]],.0048))
  teacherNear.push(ellipsoid(tee,trousers,-.109,.344,-.100,.017,.011,.003))
  for(const y of [.053,.125])teacherNear.push(ellipsoid(jacket,shirt,.014,y,-.108,.0064,.0064,.0032))
 
@@ -191,7 +205,8 @@
   const thigh=joint(person,t*.094,0,0),shin=joint(thigh,0,-.428,0),foot=joint(shin,0,-.397,0)
   const arm=joint(chest,t*.204,.434,0),fore=joint(arm,0,-.303,0),wrist=joint(fore,0,-.274,0),fingers=joint(wrist,0,-.07,-.006)
   teacherRig.legNodes.push({t,thigh,shin,foot,arm,fore,wrist,fingers})
-  surface(thigh,trousers,[[-.457,.054,.053],[-.423,.067,.072],[-.24,.077,.084],[-.074,.093,.103],[.017,.089,.101]])
+  surface(thigh,trousers,[[-.457,.054,.053],[-.423,.067,.072],[-.24,.077,.084],[-.074,.093,.103],[.017,.089,.101]],40,
+   (x,y,z,front)=>z-.006*Math.exp(-(x*x)/.00040)*max(0,front))
   surface(shin,trousers,[[-.374,.050,.059],[-.308,.056,.063],[-.141,.065,.074],[.022,.066,.071]])
   surface(foot,shoe,[[-.080,.056,.125,-.059],[-.061,.060,.133,-.059],[-.036,.057,.131,-.059],[.017,.053,.088,-.019],[.046,.040,.057,-.003]])
   const [coat,sleeve]=outfitsAt(arm)
@@ -205,8 +220,13 @@
   for(let f=0;f<4;f++)ellipsoid(fingers,skin,t*(f-1.5)*.011,-.028+abs(f-1)*.004,-.007,.0064,.031,.010)
   ellipsoid(wrist,skin,-t*.027,-.039,-.013,.010,.027,.011,-t*.35)
   if(t<0){
-   ellipsoid(bare,shirt,0,-.250,0,.034,.015,.034)
-   ellipsoid(bare,shoe,0,-.247,-.031,.022,.022,.008)
+   surface(bare,shirt,[[-.264,.030,.032],[-.238,.032,.032]],24)
+   const outer=new T.Mesh(new T.CylinderGeometry(.022,.022,.008,24),shoe)
+   outer.position.set(0,-.251,-.035);outer.rotation.x=pi/2
+   bare.add(outer)
+   const glass=new T.Mesh(new T.CircleGeometry(.018,24),mat(0x202529,.24))
+   glass.position.set(0,-.251,-.040);glass.rotation.y=pi
+   bare.add(glass)
   }
  }
 
