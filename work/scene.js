@@ -63,7 +63,7 @@ const detailFns={
  detail:`float rtwH(vec3 p,vec3 wn){return 0.;}`
 }
 function surface(code,kind='basic'){
- let m=mat();m.roughness=kind==='paving'?.9:kind==='asphalt'?.95:kind==='grass'?.94:.79
+ let m=mat();m.roughness=kind==='paving'?.62:kind==='asphalt'?.84:kind==='grass'?.94:.79
  m.customProgramCacheKey=()=>'rt-max-v2-'+kind+'-'+code;m.onBeforeCompile=s=>{
  s.uniforms.dusk=dusk;s.uniforms.uTime=uTime;s.uniforms.uNight=uNight;s.uniforms.uSunDir=uSunDir;s.uniforms.contactMap={value:occlusion};
  s.vertexShader='varying vec3 wp;\n'+s.vertexShader.replace('#include <worldpos_vertex>',`#include <worldpos_vertex>
@@ -736,7 +736,7 @@ const leafPrint=mat({alphaTest:.42,side:T.DoubleSide,map:texture(128,128,g=>{
  for(let j=-6;j<=6;j++){g.beginPath();g.moveTo(64,91);g.lineTo(64+52*sin(j*.14),91-54*cos(j*.14));g.stroke()}
  g.fillStyle='#c99650';g.fillRect(62,88,4,38)
 })})
-const wetStone=new T.MeshPhysicalMaterial({clearcoat:.24,clearcoatRoughness:.4,roughness:.52,metalness:0,envMapIntensity:.48,transparent:true,opacity:.38,depthWrite:false,map:texture(256,256,g=>{
+const wetStone=new T.MeshPhysicalMaterial({clearcoat:1,clearcoatRoughness:.035,roughness:.07,metalness:.06,envMapIntensity:1.2,transparent:true,opacity:.70,depthWrite:false,map:texture(256,256,g=>{
  g.fillStyle='#c5d9e2';g.beginPath()
  for(let i=0;i<100;i++){const a=tau*i/100,r=92+13*sin(3*a)+8*sin(7*a)+5*cos(19*a);g.lineTo(128+r*cos(a),128+r*sin(a))}
  g.fill();g.strokeStyle='#ffffff';g.lineWidth=2;g.stroke()

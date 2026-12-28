@@ -21,7 +21,12 @@ const body=new T.Group(),legs=[],studentChest=new T.Group(),studentHead=new T.Gr
 actor.name='学生 · 春秋校服';body.name='骨盆';studentChest.name='躯干';studentHead.name='头'
 body.scale.setScalar(humanScale);actor.add(body);body.add(studentChest);studentChest.add(studentHead)
 studentHead.position.set(0,.546,-.013)
-function animateStudent(dt,run){
+const ponytail=new T.Group()
+function animateStudent(dt,run,lateral=0,forward=1){
+ if(ponytail.visible){
+  ponytail.rotation.x+=(-.22-.18*moving*sin(steps*2)-.05*clamp(vy,-5,5)-ponytail.rotation.x)*min(1,dt*10)
+  ponytail.rotation.z=.17*moving*sin(steps)
+ }
  for(const {foot,wrist,fingers} of legs){
   foot.rotation.set(0,0,0);wrist.rotation.set(0,0,0);fingers.rotation.set(0,0,0)
  }
@@ -93,14 +98,22 @@ function animateStudent(dt,run){
    const p=phase+(t<0?pi:0),front=cos(p),swing=max(0,-sin(p)),lift=(sprint?.263:.136)*swing**1.6*v
    const roll=v*(.11*max(0,front)**6-(sprint?.97:.489)*swing*max(0,-front+.5))
    const ay=.08+lift+max(0,-.188*roll)+max(0,.072*roll)
-   const dy=pelvis-ay,dz=front*span-lift*.71
-   const d=clamp(Math.hypot(dy,dz),.14,.824999),a=.428,b=.397
+   const dy=pelvis-ay,dz=(front*span-lift*.71)*forward
+   const dx=clamp(front*span*.61*lateral,t<0?-.22:-.078,t<0?.078:.22)
+   const d=clamp(Math.hypot(dy,dz,dx),.14,.824999),a=.428,b=.397
    const knee=-Math.acos(clamp((d*d-a*a-b*b)/(2*a*b),-1,1))
-   const hip=atan2(dz,dy)+Math.acos(clamp((d*d+a*a-b*b)/(2*d*a),-1,1))
-   thigh.rotation.set(hip,0,0)
+   const hip=atan2(dz,Math.hypot(dy,dx))+Math.acos(clamp((d*d+a*a-b*b)/(2*d*a),-1,1))
+   const hipSide=atan2(dx,dy)
+   thigh.rotation.set(hip,0,hipSide,lateral?'ZXY':'XYZ')
    shin.rotation.x=knee;foot.rotation.x=roll-hip-knee
+   foot.rotation.z=-hipSide
    arm.rotation.set(-.079-v*(front*(sprint?.85:.51)+(sprint?.34:.075)),t*.03,t*(.099+.028*v))
    fore.rotation.set(.175+v*(sprint?1.28:.384)+.116*front*v,0,-t*.163)
+   if(mode===2&&sprint){
+    const pump=max(0,-front)*v
+    arm.rotation.x+=.18*pump
+    fore.rotation.x+=.12*pump
+   }
    if(air>1.8){
     let fl=sin(uTime.value*14+(t<0?0:pi))*.55
     thigh.rotation.x=.38+fl;shin.rotation.x=-.62-abs(fl)*.35;foot.rotation.x=.2
@@ -113,7 +126,7 @@ function animateStudent(dt,run){
  }
 }
 function sqStudent(a){return a*a}
-;(()=>{
+const studentVariants=(()=>{
  const navy=0x172339,wrinkle=0x101b2d,trim=0xf7f6ed,scarlet=0xce2038,hemRed=0xab1829,
    skin=0xefbd9d,lip=0x9e4b44,hair=0x191927,shadow=0x0e1320,hair2=0x272734,
    sneaker=0xe9eff4,sole=0xccd1d4,skyBlue=0x6b9aba,
@@ -124,12 +137,14 @@ function sqStudent(a){return a*a}
  function putPiece(p,g,c,x=0,y=0,z=0,sx=1,sy=1,sz=1,q=null){
    if(!parts.has(p))parts.set(p,{xyz:[],normal:[],color:[],index:[]})
    const {xyz,normal,color,index}=parts.get(p),count=xyz.length/3,col=C(c)
-   const {position:pos,normal:n}=g.attributes,r=V()
+   const {position:pos,normal:n,color:pigment}=g.attributes,r=V()
    for(let i=0;i<pos.count;i++){
      r.fromBufferAttribute(pos,i).multiply(V(sx,sy,sz));if(q)r.applyQuaternion(q)
      xyz.push(x+r.x,y+r.y,z+r.z)
      r.fromBufferAttribute(n,i).divide(V(sx,sy,sz));if(q)r.applyQuaternion(q)
-     r.normalize();normal.push(r.x,r.y,r.z);color.push(col.r,col.g,col.b)
+     r.normalize();normal.push(r.x,r.y,r.z)
+     if(pigment)color.push(col.r*pigment.getX(i),col.g*pigment.getY(i),col.b*pigment.getZ(i))
+     else color.push(col.r,col.g,col.b)
    }
    for(let i=0;i<(g.index?g.index.count:pos.count);i++)index.push(count+(g.index?g.index.getX(i):i))
  }
@@ -167,7 +182,7 @@ function sqStudent(a){return a*a}
  }
  const h=studentHead,m=studentChest
  oval(body,navy,0,.006,.012,.183,.106,.11)
- oval(m,skin,0,.525,-.009,.066,.116,.067)
+ oval(m,skin,0,.509,-.012,.059,.108,.061)
  const split=[.298,.2,.128,-.004,.071]
  shell(m,wrinkle,[[-.042,.154,.1],[-.025,.18,.108],[.02,.182,.109]])
  shell(m,navy,[[.015,.18,.108],[.036,.197,.121],[.058,.192,.12],[.095,.202,.122],[.18,.194,.116,-.003],split])
@@ -210,21 +225,94 @@ function sqStudent(a){return a*a}
  label.setAttribute('color',new T.Float32BufferAttribute(shades,3))
  const badge=new T.Mesh(label,new T.MeshBasicMaterial({map:print,vertexColors:true,transparent:true,depthWrite:false,alphaTest:.09}))
  badge.name='左胸 · 介休一中';m.add(badge)
- // 头部轮廓、耳廓、眉眼、嘴唇和分层发束，无人物照片贴图。
- shell(h,skin,[[.016,.009,.014,-.052],[.022,.04,.055,-.035],[.039,.062,.078,-.023],[.07,.086,.09,-.016],[.111,.098,.104,-.008],[.157,.099,.107,-.003],[.197,.095,.104],[.243,.066,.074],[.26,.006,.008]],32)
- oval(h,skin,0,.094,-.111,.012,.021,.01,.3)
- oval(h,0xd8987c,0,.083,-.115,.011,.005,.008)
- wire(h,lip,.0025,[-.021,.061,-.102],[-.011,.058,-.105],[0,.057,-.105],[.011,.058,-.105],[.021,.061,-.102])
- for(let t of [-1,1]){
-   oval(h,skin,t*.097,.101,-.004,.018,.027,.016)
-   oval(h,0xda9880,t*.106,.102,-.014,.008,.013,.006)
-   oval(h,trim,t*.037,.113,-.104,.019,.009,.005,0,-t*.3)
-   oval(h,0x3b2c2a,t*.036,.113,-.107,.009,.009,.005)
-   oval(h,shadow,t*.036,.113,-.111,.005,.007,.003)
-   oval(h,trim,t*.036-.002,.117,-.114,.0024,.0022,.0012)
-   wire(h,hair,.0032,[t*.019,.117,-.11],[t*.036,.123,-.109],[t*.054,.12,-.1],[t*.06,.12,-.094])
-   wire(h,hair,.004,[t*.018,.139,-.111],[t*.043,.144,-.105],[t*.061,.142,-.094])
+ // 两张脸共用眼线与颈部基准。鼻梁、眼窝和颊部在同一张连续皮肤网格上成形。
+ const femaleFace=pivot(h,'女生面部',0,0,0),maleFace=pivot(h,'男生面部',0,0,0)
+ function portrait(face,girl){
+   const rows=girl?[
+    [.019,.008,.016,-.045],[.032,.041,.053,-.034],[.055,.069,.081,-.020],[.083,.087,.093,-.012],
+    [.114,.095,.104,-.008],[.151,.098,.106,-.003],[.188,.096,.105,0],[.223,.083,.089,.003],
+    [.250,.047,.062,.005],[.264,.006,.012,.008]
+   ]:[
+    [.015,.009,.016,-.049],[.030,.045,.052,-.033],[.053,.075,.078,-.021],[.082,.090,.094,-.013],
+    [.113,.098,.105,-.007],[.152,.101,.107,-.003],[.189,.098,.106,.001],[.223,.086,.090,.004],
+    [.250,.049,.062,.006],[.264,.006,.012,.008]
+   ]
+   function section(y){
+    const i=Math.min(rows.length-2,Math.max(0,rows.findLastIndex(row=>row[0]<=y)))
+    const a=rows[i],b=rows[i+1],p=rows[Math.max(0,i-1)],q=rows[Math.min(rows.length-1,i+2)]
+    const dy=b[0]-a[0],t=clamp((y-a[0])/dy,0,1),t2=t*t,t3=t2*t
+    return [1,2,3].map(k=>clamp(
+     (2*t3-3*t2+1)*a[k]+(t3-2*t2+t)*dy*(b[k]-p[k])/(b[0]-p[0])+
+     (-2*t3+3*t2)*b[k]+(t3-t2)*dy*(q[k]-a[k])/(q[0]-a[0]),
+     Math.min(a[k],b[k]),Math.max(a[k],b[k])
+    ))
+   }
+   const ovalWeight=(x,y,cx,cy,w,d)=>Math.exp(-(((x-cx)/w)**2+((y-cy)/d)**2))
+   const nose=(x,y)=>
+    (girl?.0135:.0165)*ovalWeight(x,y,0,.089,.014,.018)+.008*ovalWeight(x,y,0,.116,.012,.029)
+   function detail(x,y){
+    return nose(x,y)+.0049*ovalWeight(abs(x),y,.054,.092,.026,.025)
+     -.0031*ovalWeight(abs(x),y,.038,.118,.020,.013)
+     +.004*ovalWeight(x,y,0,.053,.034,.012)
+   }
+   function frontZ(x,y){
+    const [w,d,z]=section(y)
+    return z-d*sqrt(Math.max(0,1-(x/w)**2))-detail(x,y)
+   }
+   const points=[],tones=[],index=[],radial=64,height=39
+   for(let j=0;j<=height;j++){
+    const y=rows[0][0]+(rows.at(-1)[0]-rows[0][0])*j/height
+    const [w,d,z]=section(y)
+    for(let i=0;i<radial;i++){
+     const t=i*tau/radial,x=w*sin(t),front=max(0,cos(t))
+     points.push(x,y,z-d*cos(t)-detail(x,y)*front**4)
+     const cheek=ovalWeight(abs(x),y,.051,.090,.022,.021)*front**5
+     const underJaw=Math.exp(-(((y-.037)/.020)**2))
+     const temple=ovalWeight(abs(x),y,.093,.151,.018,.043)*front
+     const noseShade=ovalWeight(abs(x),y,.008,.081,.007,.003)*front**5
+     tones.push(1+.025*cheek-.045*underJaw-.027*temple-.08*noseShade,
+      1-.048*cheek-.073*underJaw-.029*temple-.13*noseShade,
+      1-.055*cheek-.085*underJaw-.024*temple-.14*noseShade)
+     if(j){
+      const a=(j-1)*radial+i,b=(j-1)*radial+(i+1)%radial
+      index.push(a,a+radial,b+radial,a,b+radial,b)
+     }
+    }
+   }
+   const shape=new T.BufferGeometry()
+   shape.setAttribute('position',new T.Float32BufferAttribute(points,3))
+   shape.setAttribute('color',new T.Float32BufferAttribute(tones,3))
+   shape.setIndex(index);shape.computeVertexNormals()
+   putPiece(face,shape,girl?0xf0bfa5:skin)
+   shape.dispose()
+
+   const eyeY=girl?.115:.113,irisR=girl?.0074:.0069
+   const mouthWidth=girl?.021:.023,mouthY=girl?.061:.059
+   const mouth=[
+    [-mouthWidth,mouthY+.001],[-mouthWidth*.46,mouthY-.0005],
+    [0,mouthY-.0018],[mouthWidth*.46,mouthY-.0005],[mouthWidth,mouthY+.0018]
+   ].map(([x,y])=>[x,y,frontZ(x,y)-.0017])
+   wire(face,girl?0xa85e60:0xa26760,.0012,...mouth)
+   oval(face,girl?0xd08b82:0xc89485,0,mouthY-.004,frontZ(0,mouthY-.004)-.0005,mouthWidth*.63,.0032,.002)
+   for(const t of [-1,1]){
+    const x=t*.037,z=frontZ(x,eyeY)-.0017
+    oval(face,skin,t*.096,.102,-.005,girl?.015:.018,.024,.015,0,0,t*.24)
+    oval(face,0xda9880,t*.103,.103,-.015,.006,.013,.004,0,0,t*.24)
+    oval(face,0xf1e9de,x,eyeY,z,girl?.0185:.0175,girl?.0078:.0071,.006,0,-t*.24)
+    oval(face,0x392824,x-t*.001,eyeY,z-.0048,irisR,irisR,.003)
+    oval(face,0x684736,x-t*.001,eyeY-.0007,z-.0062,irisR*.73,irisR*.72,.0021)
+    oval(face,0x201918,x-t*.001,eyeY+.0004,z-.0072,irisR*.49,irisR*.55,.0017)
+    oval(face,trim,x-.0019,eyeY+.0028,z-.0083,.0016,.0015,.001)
+    const upper=[t*.019,eyeY+.0015,frontZ(t*.019,eyeY)-.004]
+    const lid=[x,eyeY+.0067,z-.0032],tip=[t*.055,eyeY+.0026,frontZ(t*.055,eyeY)-.0036]
+    wire(face,0x4a302b,girl?.00165:.00145,upper,lid,tip)
+    const brow=[[.019,eyeY+.025],[.031,eyeY+.027],[.044,eyeY+.026],[.059,eyeY+.021]]
+     .map(([px,py])=>[t*px,py,frontZ(t*px,py)-.001])
+    wire(face,hair,.0019,brow[0],brow[1],brow[2])
+    wire(face,hair,.00125,brow[2],brow[3])
+   }
  }
+ portrait(femaleFace,true);portrait(maleFace,false)
  oval(h,hair,0,.185,.011,.115,.103,.125)
  oval(h,shadow,0,.134,.052,.103,.109,.079)
  for(let t of [-1,1]){
@@ -245,7 +333,7 @@ function sqStudent(a){return a*a}
    const pant=[[-.461,.056,.06],[-.431,.08,.084],[-.379,.079,.091,-.002],[-.311,.084,.092],[-.18,.088,.102],[-.041,.095,.109],[.035,.087,.096],[.07,.06,.08]]
    shell(thigh,navy,pant);stripes(thigh,pant,t,.105)
    const leg=[[-.361,.055,.057],[-.335,.076,.076],[-.319,.073,.077],[-.283,.068,.072],[-.26,.073,.078,.004],[-.131,.078,.08,.005],[-.06,.079,.081],[-.012,.082,.084],[.022,.066,.075]]
-   shell(shin,navy,leg);stripes(shin,leg,t,.115)
+   oval(shin,navy,0,0,0,.081,.091,.089);shell(shin,navy,leg);stripes(shin,leg,t,.115)
    shell(shin,wrinkle,[[-.379,.054,.061],[-.341,.063,.062]])
    // 标高由鞋底的平面确定，脚踝枢轴距地面 8 cm。
    shell(foot,sole,[[-.08,.01,.01,-.04],[-.08,.057,.124,-.061],[-.071,.061,.133,-.06],[-.054,.061,.134,-.06]])
@@ -256,8 +344,8 @@ function sqStudent(a){return a*a}
    const sleeve=[[-.343,.044,.055],[-.302,.066,.071],[-.236,.066,.074],[-.178,.07,.076],[-.086,.071,.082],[-.007,.072,.084],[.029,.061,.078,0,0,-t*.014],[.047,.052,.069,0,0,-t*.051],[.062,.03,.054,0,0,-t*.112]]
    shell(arm,scarlet,sleeve);stripes(arm,sleeve,t,.225)
    const elbow=[[-.247,.048,.05],[-.231,.06,.061],[-.207,.055,.056],[-.18,.061,.06],[-.131,.062,.064],[-.078,.063,.068],[-.028,.065,.071],[.011,.065,.066],[.049,.05,.054]]
-   shell(fore,scarlet,elbow);stripes(fore,elbow,t,.205)
-   shell(fore,navy,[[-.286,.037,.042],[-.266,.047,.048],[-.239,.051,.053]])
+   oval(fore,scarlet,0,0,0,.066,.071,.072);shell(fore,scarlet,elbow);stripes(fore,elbow,t,.205)
+   shell(fore,navy,[[-.297,.045,.052],[-.266,.047,.048],[-.239,.051,.053]])
    const wrist=pivot(fore,side+'手腕',0,-.274,0),fingers=pivot(wrist,side+'指节',0,-.076,0)
    oval(wrist,skin,0,-.044,-.001,.029,.055,.046)
    oval(wrist,skin,-t*.018,-.043,-.04,.016,.038,.018,.34)
@@ -268,12 +356,39 @@ function sqStudent(a){return a*a}
    }
    legs.push({t,thigh,shin,foot,arm,fore,wrist,fingers})
  }
+ ponytail.position.set(0,.204,.124);h.add(ponytail)
+ oval(ponytail,hair,0,.008,.022,.055,.052,.058)
+ oval(ponytail,0xb62236,0,-.022,.054,.043,.024,.043)
+ for(let i=-3;i<=3;i++){
+  oval(ponytail,i%2?hair:hair2,.009*i,-.122,.073,.022,.122-.003*i*i,.03,-.14,0,.045*i)
+  oval(ponytail,hair,.014*i,-.257+.004*i*i,.076,.013,.082,.019,.22,0,-.04*i)
+ }
+ let profile=''
+ function chooseStudent(girl){
+  const next=girl?'girl':'boy'
+  if(profile===next)return
+  profile=next
+  ponytail.visible=girl
+  if($('quickAvatar'))$('quickAvatar').textContent=girl?'切换男生':'切换女生'
+  studentChest.scale.x=girl?.92:1
+  femaleFace.visible=girl;maleFace.visible=!girl
+  h.scale.x=girl?1.04:1
+  body.scale.y=humanScale*(girl?.955:1)
+  $('studentBoy').classList.toggle('on',!girl)
+  $('studentGirl').classList.toggle('on',girl)
+  dirty=true
+  document.dispatchEvent(new CustomEvent('campus:student-variant',{detail:profile}))
+ }
+ if($('quickAvatar'))$('quickAvatar').onclick=e=>{chooseStudent(profile!=='girl');e.currentTarget.blur()}
+ $('studentBoy').onclick=()=>chooseStudent(false)
+ $('studentGirl').onclick=()=>chooseStudent(true)
+ chooseStudent(false)
  for(const [joint,data] of parts){
     const g=new T.BufferGeometry();g.setIndex(data.index)
     for(const name of ['position','color','normal'])g.setAttribute(name,new T.Float32BufferAttribute(data[name==='position'?'xyz':name],3))
     const mesh=new T.Mesh(g,uniforms);mesh.receiveShadow=true;mesh.name=joint.name+' · 校服人物';joint.add(mesh)
  }
-
+ return {maleFace,femaleFace,ponytail,get profile(){return profile},chooseStudent}
 })()
 
 const contact=new T.Mesh(plane,ao);contact.rotation.x=-pi/2;contact.scale.set(1.6,1.2,1);contact.position.y=.023;actor.add(contact)
@@ -869,7 +984,7 @@ function move(dx,dz){
   let [xx,zz,a]=dormReturn;dormReturn=null;home(true);p.set(xx,walkY(xx,zz),zz);yaw=a;pitch=0;switchMode(2,false);return true
  }
  if(!inside&&p.distanceTo(sun.target.position)>34)light()
- let a=atan2(-x,-z)-actor.rotation.y;actor.rotation.y+=atan2(sin(a),cos(a))*.34
+ if(mode!==2){let a=atan2(-x,-z)-actor.rotation.y;actor.rotation.y+=atan2(sin(a),cos(a))*.34}
  if(Math.hypot(p.x-ox,p.z-oz)<.00001){dirty=true;return false}
  }
  dirty=true;return true
@@ -925,7 +1040,15 @@ screen3.onlostpointercapture=e=>pointers.delete(e.pointerId)
 screen3.onwheel=e=>{if(!mode)dist=clamp(dist*Math.exp(e.deltaY*.0012),10,1100);else if(!inside&&e.deltaY!==0)switchMode(e.deltaY>0?1:2);dirty=true}
 let joy=$('joy')
 joy.onpointerdown=e=>{if(capture(joy,e))joy.onpointermove(e)}
-joy.onpointermove=e=>{if(!joy.hasPointerCapture(e.pointerId))return;let r=joy.getBoundingClientRect(),x=e.clientX-r.x-56,y=e.clientY-r.y-56,d=max(41,Math.hypot(x,y));joyX=x/d;joyY=y/d;$('stick').style.transform='translate('+41*joyX+'px,'+41*joyY+'px)'}
+joy.onpointermove=e=>{
+ if(!joy.hasPointerCapture(e.pointerId))return
+ const r=joy.getBoundingClientRect()
+ if(!r.width||!r.height)return
+ const x=(e.clientX-r.left-r.width/2)*112/r.width,y=(e.clientY-r.top-r.height/2)*112/r.height
+ const travel=max(41,Math.hypot(x,y))
+ joyX=x/travel;joyY=y/travel
+ $('stick').style.transform='translate('+41*joyX+'px,'+41*joyY+'px)'
+}
 function stop(){speed=0;keys={};joyX=joyY=0;$('stick').style.transform=''}
 joy.onlostpointercapture=onblur=stop
 function cycleClassDoor(){
@@ -1036,7 +1159,14 @@ function chart(){
  let rc=$('radar').getContext('2d');rc.fillStyle='#ebeadc';rc.fillRect(0,0,256,256);rc.drawImage(atlas,128-x,128-y)
  for(let c of [mc,rc]){c.save();c.translate(c===mc?x:128,c===mc?y:128);c.rotate(-yaw);c.fillStyle='#d64b27';c.lineWidth=3;c.strokeStyle='white';c.beginPath();c.moveTo(0,-19);c.lineTo(12,12);c.lineTo(0,7);c.lineTo(-12,12);c.closePath();c.fill();c.stroke();c.restore()}}
 spots.forEach(([name],i)=>{let b=document.createElement('button');b.innerHTML='<b>'+(i+1)+'</b>'+name;b.onclick=()=>go(i);$('places').append(b)})
-$('map').onclick=e=>{let r=$('map').getBoundingClientRect(),x=e.offsetX*920/r.width,y=e.offsetY*960/r.height;let k=marks.find(m=>Math.hypot(x-m.x,y-m.y)<22);if(k)go(k.i)}
+$('map').onclick=e=>{
+ const map=e.currentTarget,r=map.getBoundingClientRect(),scale=min(r.width/map.width,r.height/map.height)
+ if(!scale)return
+ const x=(e.clientX-r.left-(r.width-map.width*scale)/2)/scale
+ const y=(e.clientY-r.top-(r.height-map.height*scale)/2)/scale
+ const spot=marks.find(m=>Math.hypot(x-m.x,y-m.y)<22)
+ if(spot)go(spot.i)
+}
 function overview(){if(!home())return;dist=max(cam.aspect<.8?443:578, (cam.aspect<.8?397:530)/cam.aspect);pitch=1.49;target.set(-65,0,-207);yaw=0;dirty=true}
 function north(){if(!home())return;dist=max(308,(cam.aspect<.8?295:388)/cam.aspect);pitch=1.12;target.set(-24,0,-310);yaw=0;dirty=true}
 $('north').onclick=north
@@ -1403,7 +1533,49 @@ for(const [slider,label] of [[leafAmount,'amountText'],[leafSpeed,'speedText']])
  }
  slider.oninput()
 }
-let bobStrength=0
+const firstPersonView={stride:0,sprint:0,glance:0,crouch:0,landing:0}
+const hiddenFirstPersonParts=[]
+function hideCameraSide(parts){
+ for(const part of parts){
+  if(part.visible&&(part.isMesh||part.userData.jxOwned)){
+   hiddenFirstPersonParts.push(part)
+   part.visible=false
+  }
+ }
+}
+function renderCampusView(onFootView){
+ if(!onFootView){render.render(scene,cam);return}
+ // Crop camera-side shoulders and collar while keeping forearms and the lower body.
+ hideCameraSide(studentChest.children)
+ for(const {arm} of legs)if(arm.visible)hideCameraSide(arm.children)
+ try{render.render(scene,cam)}
+ finally{
+  for(const part of hiddenFirstPersonParts)part.visible=true
+  hiddenFirstPersonParts.length=0
+ }
+}
+function firstPersonStep(dt,run,lateral,landed,back,position){
+ const walking=!air&&!vy&&!basketball.busy
+ const motion=firstPersonView
+ motion.stride+=(moving*Number(walking)-motion.stride)*(1-Math.exp(-dt*15))
+ motion.sprint+=(Number(!!run&&walking&&!inside)-motion.sprint)*(1-Math.exp(-dt*9))
+ motion.landing=Math.max(motion.landing*Math.exp(-dt*15),min(.045,landed*.008))
+ const stride=steps*(inside?.97:1)
+ const roll=motion.stride*(.005*sin(stride)-.010*lateral)
+ const sway=motion.stride*(.014+.009*motion.sprint)*sin(stride)
+ const dribbling=basketball.dribbling&&!air&&!vy
+ const glance=dribbling?(.148-.045*motion.sprint)*(1-clamp(abs(pitch-.16)/.72,0,1)):0
+ motion.glance+=(glance-motion.glance)*(1-Math.exp(-dt*8))
+ const dip=dribbling?min(.105,.59*basketball.bend())*humanScale:0
+ motion.crouch+=(dip-motion.crouch)*(1-Math.exp(-dt*13))
+ const headPitch=clamp(pitch+motion.glance+.036*motion.sprint*motion.stride+
+   .006*motion.stride*sin(2*stride),-1.14,1.29)
+ back.set(sin(yaw)*cos(headPitch),sin(headPitch),cos(yaw)*cos(headPitch))
+ position.y-=motion.landing+motion.crouch+motion.stride*((.020+.018*motion.sprint)*cos(2*stride)+.004*cos(4*stride))
+ position.x+=cos(yaw)*sway
+ position.z-=sin(yaw)*sway
+ return roll
+}
 function frame(now){
  if(failed)return
  if(document.hidden||classGate.open||$('dlg').open){last=now;fpsFrames=0;fpsLast=now;requestAnimationFrame(frame);return}
@@ -1434,6 +1606,7 @@ function frame(now){
  const gait=paces[walking&&!run?pace:0]
  let spd=gait[1]*(mode?humanScale*(inside?(run?3.65:2.5):run?8:3.5):max(14,dist*.48)*(run?2:1))*dt/max(1,len)
  if(window.heliTick)heliTick(dt)
+ let landed=0
  if(!flying&&(vy||air)){
   air+=vy*dt-6.5*dt*dt;vy=max(-38,vy-13*dt)
   if(air>0&&hit(actor.position.x,actor.position.z)){
@@ -1441,7 +1614,7 @@ function frame(now){
    actor.position.x+=(sx-actor.position.x)*min(1,dt*8)
    actor.position.z+=(sz-actor.position.z)*min(1,dt*8)
   }
-  if(air<=0){if(vy< -2.4&&!riding)stepSound(0,true);air=vy=0;if(typeof heliFall!=='undefined')heliFall=false;if(!inside)actor.position.y=walkY(actor.position.x,actor.position.z);actions()}
+  if(air<=0){landed=max(0,-vy);if(vy< -2.4&&!riding)stepSound(0,true);air=vy=0;if(typeof heliFall!=='undefined')heliFall=false;if(!inside)actor.position.y=walkY(actor.position.x,actor.position.z);actions()}
   dirty=true
  }
  if(flying)flyHeli(dt,dx,dz)
@@ -1457,17 +1630,29 @@ function frame(now){
  if(mode&&inside&&$('pcBtn')){const showPc=nearClassPc();if($('pcBtn').hidden===showPc){$('pcBtn').hidden=!showPc;actions()}}
  if(mode&&!inside&&!riding&&!flying){let label=nearby()?'上车 · E':'召车 · E';if($('ride').textContent!==label)$('ride').textContent=label;if($('heliBtn')&&typeof heliNear==='function'){let hl=heliNear()?'登机 · F':'直升机 · F';if($('heliBtn').textContent!==hl)$('heliBtn').textContent=hl}}
  basketball.advance(dt,run)
- animateStudent(dt,basketball.busy||run)
+ const onFootView=mode===2&&walking
+ const steerView=onFootView&&!basketball.busy
+ const lateral=steerView&&len>.05?dx/len:0,forward=steerView&&len>.05?-dz/len:1
+ if(steerView){
+  const difference=yaw-.16*lateral*moving-actor.rotation.y
+  actor.rotation.y+=atan2(sin(difference),cos(difference))*(1-Math.exp(-dt*17))
+ }
+ animateStudent(dt,basketball.busy||run,lateral,forward)
+ if(studentVariants.profile==='girl'&&!riding&&!flying)body.position.y-=.04*humanScale
  basketball.pose(dt)
- let back=V(sin(yaw)*cos(pitch),sin(pitch),cos(yaw)*cos(pitch))
+ let back=V(sin(yaw)*cos(pitch),sin(pitch),cos(yaw)*cos(pitch)),viewRoll=0
+ if(!onFootView||basketball.busy){
+  firstPersonView.stride=firstPersonView.sprint=firstPersonView.glance=firstPersonView.crouch=firstPersonView.landing=0
+ }
  if(!mode){cam.position.copy(target).addScaledVector(back,dist);cam.position.y=max(2.1,cam.position.y);cam.lookAt(target)}
- else{let p=actor.position.clone();p.y+=humanScale*(air+(mode===2?1.63:1.36))+(riding?.17:flying?.28:0);let d=0
+ else{let p=actor.position.clone();if(studentVariants.profile==='girl'&&!riding&&!flying)p.y-=.07*humanScale;p.y+=humanScale*(air+(mode===2?1.63:1.36))+(riding?.17:flying?.28:0);let d=0
  basketball.camera(p,back)
  cockpit.visible=riding&&mode===2&&rideType!==2
  // First-person equipment and the ball are siblings of the avatar.
  actor.visible=true
  studentHead.visible=mode!==2
- body.visible=mode!==2&&!(riding&&rideType===2)
+ body.visible=(mode!==2||onFootView)&&!(riding&&rideType===2)
+ for(const {arm} of legs)arm.visible=!onFootView||!basketball.showingHands
  for(const panel of cockpitTrim)panel.visible=!(flying&&mode===2)
  if(flying&&mode===2){
   p.copy(actor.position).add(V(0,1.365,-.06).multiplyScalar(humanScale).applyQuaternion(actor.quaternion))
@@ -1484,26 +1669,25 @@ function frame(now){
  }else if(mode===1){let lim=flying?8.6:riding?5.05:humanScale*(inside?2.35:5.45);for(let r=.2;r<lim;r+=.19){let v=p.clone().addScaledVector(back,r);if(!flying&&(hit(v.x,v.z,true,v.y)||(!inside&&abs(v.x-cx)<2.98&&abs(v.z-cz)<2.98)))break;d=r}
  actor.visible=flying||d>humanScale*(inside?1.65:2.85);if(!actor.visible)d=0}
  cam.position.copy(p).addScaledVector(back,d);cam.position.y=clamp(cam.position.y,inside?.56:walkY(cam.position.x,cam.position.z)+.63,inside?(p.x<-10?8:3.36):flying?240:200)
- if(mode===2&&walking&&!basketball.busy&&!air&&!vy){
-  const intensity=moving*(run?1.35:clamp(gait[1],.64,1))*(snowy?1.09:1)
-  bobStrength+=(intensity-bobStrength)*(1-Math.exp(-dt*17))
-  const stride=steps-.23
-  cam.position.y+=bobStrength*(-.048*cos(2*stride)-.007*cos(4*stride))
-  const sway=.033*sin(stride)*bobStrength
-  cam.position.x+=cos(yaw)*sway;cam.position.z-=sin(yaw)*sway
+ if(onFootView&&!basketball.busy){
+  viewRoll=firstPersonStep(dt,run,lateral,landed,back,cam.position)
   p.copy(cam.position)
-  back.y+=.006*bobStrength*sin(2*stride)
- }else bobStrength=0
+ }
  if(window.heliCamShake)heliCamShake(cam.position)
  if(flying&&mode===2)cam.position.copy(p)
- cam.lookAt(d?p.add(V(0,max(0,-pitch-.12)*3.1,0)):p.sub(back))}
- cam.far=max(2050,dist+1280);cam.near=mode===2&&basketball.showingHands?.035*humanScale:mode?.16*humanScale:clamp(cam.position.y*.03,.23,14);cam.fov=mode?69:(cam.aspect<.8?63:50);cam.near*=siteScale;cam.far*=siteScale;cam.updateProjectionMatrix();sky.position.copy(cam.position).multiplyScalar(siteScale)
+ cam.lookAt(d?p.add(V(0,max(0,-pitch-.12)*3.1,0)):p.sub(back))
+ if(viewRoll)cam.rotateZ(viewRoll)}
+ cam.far=max(2050,dist+1280)
+ cam.near=mode===2&&basketball.showingHands?.035*humanScale:onFootView?.060*humanScale:mode?.16*humanScale:clamp(cam.position.y*.03,.23,14)
+ const onFootFov=clamp(2*atan2(.40,cam.aspect)*180/pi,71,86)
+ cam.fov=onFootView?onFootFov+3*firstPersonView.sprint*firstPersonView.stride+2*firstPersonView.glance/.148:mode?69:(cam.aspect<.8?63:50)
+ cam.near*=siteScale;cam.far*=siteScale;cam.updateProjectionMatrix();sky.position.copy(cam.position).multiplyScalar(siteScale)
  world.visible=!inside&&(mode!==0||cam.position.y>76||(cam.position.z<111&&cam.position.z>-376&&cam.position.x>-286))
  if(now-lastMap>120){chart();lastMap=now;let p=mode?actor.position:target,best=1e6,name='';for(let s of outdoor){let l=Math.hypot(s[1]-p.x,s[2]-p.z);if(l<best){name=s[0];best=l}}
  $('mini').style.display=inside?'none':'block';$('loc').textContent=inside?roomName:!mode&&dist>176?(p.z<-220?'北区鸟瞰':'校园全景'):!mode&&abs(p.x)<11&&p.z>-142?'银杏广场':name}
  scene.fog.density=inside?.013:mode?.0023:clamp(.245/dist,.00034,.00212)
  scene.fog.density/=siteScale;if(!inside)for(const part of staticParts)part.o.visible=!mode||flying||part.center.distanceToSquared(cam.position)<part.limit*part.limit
  for(const tile of meadowTiles)tile.o.visible=!inside&&!snowy&&tile.center.distanceToSquared(cam.position)<max(tile.limit,grassRadius.value+16)**2
- fillGrass(cam.position);fillDistantGrass(cam.position);drift(cam.position);blowLeaves(cam.position,dt);cam.position.multiplyScalar(siteScale);winterFrame(dt);updateDriveAudio();captureClassroom();window.updateCampusFX?.(dt);render.render(scene,cam);renderedWinterFrames++;dirty=false}
+ fillGrass(cam.position);fillDistantGrass(cam.position);drift(cam.position);blowLeaves(cam.position,dt);cam.position.multiplyScalar(siteScale);winterFrame(dt);updateDriveAudio();captureClassroom();renderCampusView(onFootView);renderedWinterFrames++;dirty=false}
  requestAnimationFrame(frame)}
 window.__startCampus=()=>Promise.all(jxMaps).then(()=>{home(true);actor.position.set(0,walkY(0,14),14);yaw=0;pitch=.08;switchMode(1,false);last=fpsLast=performance.now();frame(last);$('load').style.display='none';window.ready=true})

@@ -215,14 +215,17 @@ const basketball=(()=>{
   })
   netMesh.instanceMatrix.needsUpdate=shot.deformed=true
  }
+ function palmPose(side,normal,direction){
+  const x=normal.normalize().multiplyScalar(side)
+  const y=direction.addScaledVector(x,-direction.dot(x)).normalize().negate()
+  return {y,rotation:new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(x,y,x.clone().cross(y)))}
+ }
  // Solve two arm segments, then orient the palm independently around the ball.
  function reach(l,center,normal,direction,curl,weight){
   if(weight<=0)return
   const {t,arm,fore,wrist,fingers}=l
   const inv=body.quaternion.clone().multiply(studentChest.quaternion).invert()
-  const x=normal.normalize().multiplyScalar(t)
-  const y=direction.addScaledVector(x,-direction.dot(x)).normalize().negate()
-  const hand=new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(x,y,x.clone().cross(y)))
+  const {y,rotation:hand}=palmPose(t,normal,direction)
   const ray=center.addScaledVector(y,.045).sub(body.position.clone().divideScalar(humanScale))
     .applyQuaternion(inv).sub(arm.position)
   const a=.303,b=.274,d=clamp(ray.length(),.05,a+b-.0001)
@@ -400,10 +403,10 @@ const basketball=(()=>{
   return mesh
  }
  const rigs=legs.map(l=>{
-  const upper=copyPart(l.arm,hands),lower=copyPart(l.fore,hands)
+  const lower=copyPart(l.fore,hands)
   const hand=copyPart(l.wrist,hands),tips=copyPart(l.fingers,hand)
   tips.position.copy(l.fingers.position)
-  return {l,upper,lower,hand,tips}
+  return {l,lower,hand,tips}
  })
  function sleeve(mesh,a,b,len){
   const axis=b.clone().sub(a)
@@ -431,14 +434,42 @@ const basketball=(()=>{
   if(changed||mesh.userData.pressed)pos.needsUpdate=true
   mesh.userData.pressed=changed
  }
+ function followBounce(side,ballPosition,bouncePose,shoulder,elbow,hand,tips){
+  const {f,shift}=bouncePose
+  const handoff=fade(side*shift,.10,.60)
+  const contactWindow=max(1-fade(f,.075,.22),fade(f,.79,.97))
+  const weight=handoff*contactWindow*fade(ballPosition.y,.73,1.04)
+  if(weight<.002)return
+  const up=V(side*.14,1,.12+.13*sin(tau*f)).normalize()
+  const {y,rotation}=palmPose(side,up.clone(),V(-side*.17,-.18*sin(tau*f),-1))
+  const wrist=ballPosition.clone().addScaledVector(up,radius/humanScale+.018).addScaledVector(y,.045*hand.scale.y)
+  const reachLimit=.567
+  const ray=wrist.clone().sub(shoulder)
+  if(ray.lengthSq()>reachLimit*reachLimit)wrist.copy(shoulder).add(ray.setLength(reachLimit))
+  hand.position.lerp(wrist,weight)
+  hand.quaternion.slerp(rotation,weight)
+  tips.rotation.z+=(-side*(.27+.18*sin(tau*f))-tips.rotation.z)*weight
+
+  const aim=hand.position.clone().sub(shoulder),distance=aim.length()
+  if(distance<.035)return
+  aim.multiplyScalar(1/distance)
+  const a=.303,b=.274,d=min(distance,reachLimit),projection=(d*d+a*a-b*b)/(2*d)
+  const pole=elbow.clone().sub(shoulder)
+  pole.addScaledVector(aim,-pole.dot(aim))
+  if(pole.lengthSq()<.00001){
+   pole.set(side,-.5,.25)
+   pole.addScaledVector(aim,-pole.dot(aim))
+  }
+  elbow.copy(shoulder).addScaledVector(aim,projection).addScaledVector(pole.normalize(),sqrt(max(0,a*a-projection*projection)))
+ }
  function viewHands(){
   hands.visible=mode===2&&active&&!riding&&!flying
   if(!hands.visible)return
   const q=ball.position.clone().divideScalar(humanScale)
   const local=hands.matrixWorld.clone().invert()
   const joint=j=>new T.Matrix4().multiplyMatrices(local,j.matrixWorld)
-  const t=shot?.t??-1,shoot=shot&&shot.kind!=='dunk'
-  for(const {l,upper,lower,hand,tips} of rigs){
+  const t=shot?.t??-1,shoot=shot&&shot.kind!=='dunk',bouncePose=!shot&&!air&&!vy?rhythm():null
+  for(const {l,lower,hand,tips} of rigs){
    const side=l.t,main=side===shot?.hand
    const shoulder=V().setFromMatrixPosition(joint(l.arm))
    const elbow=V().setFromMatrixPosition(joint(l.fore))
@@ -469,11 +500,10 @@ const basketball=(()=>{
     hand.quaternion.slerp(grip,hold)
     tips.rotation.z+=(-side*(.29+(main?.35*snap:0))-tips.rotation.z)*hold
    }
-   // Keep the sleeve outside the eye line, including when looking down.
-   elbow.x=side*max(.23,side*elbow.x)
-   sleeve(upper,shoulder,elbow,.303)
+   if(bouncePose)followBounce(side,q,bouncePose,shoulder,elbow,hand,tips)
+   else if(shot)elbow.x=side*max(.23,side*elbow.x)
    sleeve(lower,elbow,hand.position,.274)
-   contactSkin(upper,q);contactSkin(lower,q);contactSkin(hand,q);contactSkin(tips,q,hand)
+   contactSkin(lower,q);contactSkin(hand,q);contactSkin(tips,q,hand)
   }
  }
  function pose(dt){
@@ -621,5 +651,5 @@ const basketball=(()=>{
   p.y+=blend*.32+4*u*(1-u)*shot.rise*.65
   back.applyAxisAngle(V(0,1,0),-1.34*blend)
  }
- return {keys:{KeyB:toggle,KeyJ:dunk,KeyU:()=>dunk('jump'),KeyL:()=>dunk('lay'),KeyX:cycleHandle,KeyK:cycleDunk},toggle,dunk,cycleDunk,advance,pose,bend,camera,stop,get showingHands(){return hands.visible},get busy(){return !!shot}}
+ return {keys:{KeyB:toggle,KeyJ:dunk,KeyU:()=>dunk('jump'),KeyL:()=>dunk('lay'),KeyX:cycleHandle,KeyK:cycleDunk},toggle,dunk,cycleDunk,advance,pose,bend,camera,stop,get showingHands(){return hands.visible},get dribbling(){return active&&!shot},get busy(){return !!shot}}
 })()

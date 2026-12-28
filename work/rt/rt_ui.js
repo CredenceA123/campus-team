@@ -437,6 +437,31 @@ window.__rtKeyFilter = e => {
 };
 
 /* ----------------------------- event bindings ----------------------------- */
+const uiScaleSlider = rt$('rtUiScale');
+const uiScalePanel = rt$('rtPanel');
+const uiScaleStorageKey = 'jxyz.campus.uiScale.v1';
+function rtSetUiScale(value, persist) {
+  uiScaleSlider.value = rtClamp(Number(value) || 100, Number(uiScaleSlider.min), Number(uiScaleSlider.max));
+  const scale = uiScaleSlider.valueAsNumber;
+  rt$('rtUiScaleVal').value = scale + '%';
+  document.documentElement.style.setProperty('--campus-ui-scale', String(scale / 100));
+  if (persist) {
+    try { localStorage.setItem(uiScaleStorageKey, String(scale)); } catch (error) { }
+  }
+}
+let savedUiScale;
+try { savedUiScale = localStorage.getItem(uiScaleStorageKey); } catch (error) { }
+rtSetUiScale(savedUiScale, false);
+uiScaleSlider.addEventListener('input', e => rtSetUiScale(e.target.value, true));
+uiScaleSlider.addEventListener('pointerdown', () => {
+  uiScalePanel.style.setProperty('--settings-scale', String(uiScaleSlider.valueAsNumber / 100));
+});
+function rtReleaseUiScale() { uiScalePanel.style.removeProperty('--settings-scale'); }
+window.addEventListener('pointerup', rtReleaseUiScale);
+window.addEventListener('pointercancel', rtReleaseUiScale);
+window.addEventListener('blur', rtReleaseUiScale);
+rt$('rtUiScaleReset').addEventListener('click', () => rtSetUiScale(100, true));
+
 document.querySelectorAll('[data-q]').forEach(b => b.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); rtSetQuality(+b.dataset.q, rtState.intro); }));
 document.querySelectorAll('.rt-presets [data-hour]').forEach(b => b.addEventListener('click', e => { e.preventDefault(); rtSetTime(+b.dataset.hour, true); }));
 document.querySelectorAll('[data-ao]').forEach(b => b.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); rtSetAOMode(+b.dataset.ao); }));
