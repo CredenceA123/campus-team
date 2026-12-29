@@ -182,7 +182,7 @@ function heliGroundY(x,z){
 // Allow clearance for the rotor disk around the drum and roof lip.
 function hallFlightFloor(x,z){
  const r=Math.hypot(x,z-tz)-4.2
- return r<blueRoof?15.55:r<hallRadius+.39?12.98:0
+ return r<hallRoof?15.55:r<hallRadius+.39?12.98:0
 }
 function heliFloorY(x,z,curY){
  initHeliBuckets()

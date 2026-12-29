@@ -675,13 +675,22 @@ function flagTexture(school){
  fabric.onBeforeCompile=shader=>{
   shader.uniforms.uTime=uTime
   shader.vertexShader='uniform float uTime;\n'+shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
-   float fly=position.x;
-   transformed.z+=.048*fly*sin(11.*fly-3.2*uTime+2.*position.y);
-   transformed.y+=.018*fly*sin(7.*fly-2.4*uTime);`)
+   // A common breeze with a local phase for each mast. Keep the hoist fixed.
+   float fly=uv.x;
+   float phase=0.;
+   #ifdef USE_INSTANCING
+    phase=dot(instanceMatrix[3].xz,vec2(.063,.081));
+   #endif
+   float gust=.86+.14*sin(1.34*uTime+phase);
+   float wave=7.6*fly-3.85*uTime+phase+1.35*position.y;
+   float ripple=15.4*fly-6.1*uTime+phase-2.6*position.y;
+   transformed.z=fly*gust*(.148*sin(wave)+.034*sin(ripple));
+   transformed.y+=fly*(.044*sin(wave*.78-.5)+.013*cos(ripple));
+   transformed.x-=fly*fly*(.028+.022*cos(wave*2.));`)
  }
  return flagMats[+school]=fabric
 }
-const cloth=new T.PlaneGeometry(1,2/3,24,7)
+const cloth=new T.PlaneGeometry(1,2/3,36,10)
 for(let i=0;i<cloth.attributes.position.count;i++){
  let a=cloth.attributes.position,u=a.getX(i)+.5,v=a.getY(i)-1/3
  a.setXYZ(i,u*.97,v-u*.092+.014*u*cos(u*9-v*3),u*(.078*sin(10*u+2*v)+.03*sin(19*u-2*v)))
@@ -2611,20 +2620,20 @@ area='综合楼北门'
 }
 
 area='礼堂 · 剧场'
-const hallRadius=25.2, hallPlaza=hallRadius+7.4, drum=hallRadius-2, blueRoof=drum+.24
+const hallRadius=25.2, hallPlaza=hallRadius+7.4, drum=hallRadius-2, hallRoof=drum+.24
 Y(0,.046,tz,hallPlaza,.046,0xd8c9b7,cyl64)
 const statueFront=tz+hallRadius-15.85+22.15+.157
 for(let r of [hallRadius+1.5,hallRadius+3,hallRadius+5.9])ring(0,tz,r,.38,grey,.098,0,tau,160)
 const auditoriumTile=texture(512,256,g=>{
  for(let j=0;j<8;j++)for(let i=-1;i<8;i++){
   const x=i*64+(j%2)*32,y=j*32
-  g.fillStyle='#6d93ac';g.fillRect(x,y,64,32)
-  g.fillStyle=['#326894','#336c98','#306590'][(i+1+j*j)%3];g.fillRect(x+1,y+1,62,30)
+  g.fillStyle='#8c887f';g.fillRect(x,y,64,32)
+  g.fillStyle=['#afa99e','#aba699','#ada89d'][(i+1+j*j)%3];g.fillRect(x+1,y+1,62,30)
  }
 })
 auditoriumTile.repeat.set(65,10)
-const blueCeramic=mat({map:auditoriumTile,roughness:.36})
-Y(0,6.3,tz,hallRadius,12.6,white,cyl64,blueCeramic);Y(0,12.64,tz,hallRadius+.39,.48,roof,cyl64);Y(0,14,tz,drum,2.52,white,cyl64,blueCeramic);Y(0,15.33,tz,blueRoof,.24,0x4387bd,cyl64)
+const hallMasonry=mat({map:auditoriumTile,roughness:.86,envMapIntensity:.24})
+Y(0,6.3,tz,hallRadius,12.6,white,cyl64,hallMasonry);Y(0,12.64,tz,hallRadius+.39,.48,roof,cyl64);Y(0,14,tz,drum,2.52,white,cyl64,hallMasonry);Y(0,15.33,tz,hallRoof,.24,0x787873,cyl64)
 
 const jxMaps=[]
 function jxPhoto(data){
@@ -2709,7 +2718,7 @@ function crop647(l,t,r,b){return [l,t,r,b,l,t,r,b]}
 blocks.push({x:0,z:tz,w:hallRadius+.03,d:hallRadius+.03,c:1,s:0,round:true})
 for(let y of [2.6,5.9,9.4,11.86])Y(0,y,tz,hallRadius+.024,.185,0xd2d2ce,cyl64)
 
-for(let i=-Math.floor(blueRoof/.42);i<=Math.floor(blueRoof/.42);i++){let x=i*.42;B(x,15.47,tz,.044,.081,2*sqrt(blueRoof**2-x*x),0x91c7dd)}
+for(let i=-Math.floor(hallRoof/.42);i<=Math.floor(hallRoof/.42);i++){let x=i*.42;B(x,15.47,tz,.044,.081,2*sqrt(hallRoof**2-x*x),0x999992)}
 for(let t of [-1,1])for(let i=0;i<5;i++){
  let a=t*(.61+i*.13);B(hallRadius*sin(a),6,tz+hallRadius*cos(a),.95,8.5,.22,0x283947,a,pane)
 }

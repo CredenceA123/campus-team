@@ -219,16 +219,25 @@ const rtMatAo = new T.ShaderMaterial({
   uniforms: { tDepth: { value: null }, uProjInv: { value: new T.Matrix4() }, uProj: { value: new T.Matrix4() }, uTexel: { value: new T.Vector2() }, uRadius: { value: 2.5 }, uBias: { value: .03 }, uIntensity: { value: 1.0 } },
   fragmentShader: `${RT_FS_UV}
 uniform sampler2D tDepth;uniform mat4 uProjInv,uProj;uniform vec2 uTexel;uniform float uRadius,uBias,uIntensity;
-vec3 rtv(vec2 uv){float d=texture2D(tDepth,uv).x;vec4 c=vec4(uv*2.-1.,d*2.-1.,1.);vec4 v=uProjInv*c;return v.xyz/v.w;}
+// The AO pass runs at half resolution. Unproject the actual depth texel centre.
+vec3 rtv(vec2 uv){
+ uv=(floor(uv/uTexel)+.5)*uTexel;
+ float d=texture2D(tDepth,uv).x;
+ vec4 v=uProjInv*vec4(uv*2.-1.,d*2.-1.,1.);return v.xyz/v.w;
+}
 vec3 rtnm(vec2 uv,vec3 p){
  vec3 pr=rtv(uv+vec2(uTexel.x,0.)),pl=rtv(uv-vec2(uTexel.x,0.)),pu=rtv(uv+vec2(0.,uTexel.y)),pd=rtv(uv-vec2(0.,uTexel.y));
- vec3 n=normalize(cross(pr-pl,pu-pd));return n.z<0.?-n:n;
+ // Use the nearer neighbour at door edges instead of spanning a depth jump.
+ vec3 dx=abs(pr.z-p.z)<abs(p.z-pl.z)?pr-p:p-pl;
+ vec3 dy=abs(pu.z-p.z)<abs(p.z-pd.z)?pu-p:p-pd;
+ vec3 n=normalize(cross(dx,dy));return dot(n,p)>0.?-n:n;
 }
 float ign(vec2 p){return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715))));}
 void main(){
  float d=texture2D(tDepth,vUv).x;
  if(d>=.999999){gl_FragColor=vec4(1.);return;}
- vec3 p=rtv(vUv);vec3 n=rtnm(vUv,p);
+ vec2 centre=(floor(vUv/uTexel)+.5)*uTexel;
+ vec3 p=rtv(centre);vec3 n=rtnm(centre,p);
  float rot=ign(gl_FragCoord.xy)*6.2831853;
  vec3 t=normalize(cross(abs(n.z)<.92?vec3(0.,0.,1.):vec3(1.,0.,0.),n)),b=cross(n,t);
  float occ=0.;
@@ -237,12 +246,15 @@ void main(){
   float zz=sqrt(1.-q*.9),ss=sqrt(max(0.,1.-zz*zz));
   vec3 dir=t*cos(a)*ss+b*sin(a)*ss+n*zz;
   vec3 sp=p+dir*(uRadius*sqrt(q));
-  vec4 cp=uProj*vec4(sp,1.);vec2 uv=cp.xy/cp.w*.5+.5;
+  vec4 cp=uProj*vec4(sp,1.);if(cp.w<=0.)continue;vec2 uv=cp.xy/cp.w*.5+.5;
   if(uv.x<=.001||uv.x>=.999||uv.y<=.001||uv.y>=.999)continue;
   float sd=texture2D(tDepth,uv).x;if(sd>=.999999)continue;
   vec3 sv=rtv(uv);float dist=length(sv-p);
   float ww=1.-smoothstep(uRadius*.12,uRadius*1.25,dist);
-  occ+=clamp((sv.z-sp.z-uBias)*6.,0.,1.)*ww;
+  // A sloping flat wall can be closer in Z without occluding itself.
+  float height=dot(sv-p,n);
+  float horizon=smoothstep(uBias,uBias+.10*dist,height);
+  occ+=clamp((sv.z-sp.z-uBias)*6.,0.,1.)*ww*horizon;
  }
  float ao=1.-clamp(occ/16.*uIntensity,0.,.90);
  gl_FragColor=vec4(ao,ao,ao,1.);
