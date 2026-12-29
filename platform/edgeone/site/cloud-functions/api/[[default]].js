@@ -142,7 +142,7 @@ async function handle(req) {
   const u = new URL(req.url), p = u.pathname, m = req.method;
   if (m === 'OPTIONS') return preflight();
   if (m === 'POST' && p === '/api/visit') {
-    const { room, id, pos, leave } = await bodyJson(req) || {};
+    const { room, id, pos, leave, tick, signals } = await bodyJson(req) || {};
     if (typeof room !== 'string' || !/^[a-zA-Z0-9]{4,24}$/.test(room) ||
         typeof id !== 'string' || !/^[0-9a-f]{16}$/.test(id)) return json({error:'invalid'},400);
     const prefix = 'visits/' + room + '/', key = prefix + id + '.json';
@@ -162,10 +162,10 @@ async function handle(req) {
         await del(k);
         return null;
       }
-      return {id:other.id,pos:other.pos};
+      return visitPeer(other,id);
     }))).filter(Boolean);
     if (peers.length >= 12) return json({error:'full'},409);
-    await setJson(key,{id,pos,time:now});
+    await setJson(key,{id,pos,time:now,tick:Number.isFinite(tick)?tick:undefined,signals:visitSignals(signals)});
     return json({peers});
   }
   if (m === 'GET' && p === '/api/health') {
@@ -332,4 +332,18 @@ export async function onRequest(context) {
     const status = (e && e.status) || 500;
     return json({ error: status === 500 ? '服务器内部错误' : String(e.message || '请求失败') }, status);
   }
+}
+
+// Forward only this recipient's WebRTC handshake. Older clients use positions alone.
+function visitPeer(p,id){
+  const peer={id:p.id,pos:p.pos}
+  if(Number.isFinite(p.tick))peer.tick=p.tick
+  const offer=p.signals?.[id]
+  if(typeof offer==='string'&&offer.length<=2500)peer.signal=offer
+  return peer
+}
+function visitSignals(signals){
+  if(!signals||typeof signals!=='object')return
+  const entries=Object.entries(signals).filter(([k,v])=>/^[a-f0-9]{16}$/.test(k)&&typeof v==='string'&&v.length<=2500)
+  return entries.length?Object.fromEntries(entries.slice(0,11)):undefined
 }

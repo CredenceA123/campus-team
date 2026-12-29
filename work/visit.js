@@ -29,68 +29,187 @@
  const drop=new T.Object3D()
  drops.frustumCulled=false;drops.visible=false;project.add(drops)
  let wet=false,life=1
- const id=Array.from(crypto.getRandomValues(new Uint8Array(8)),v=>v.toString(16).padStart(2,'0')).join('')
  const peers=new Map()
- let roomCode='',pending=false,failures=0,latency=0
+ const cloudVisit=!['localhost','127.0.0.1','[::1]'].includes(location.hostname)
+ let id='',roomCode='',failures=0,latency=0,timer,request,session=0
  const join=button('多人联机',()=>{
   if(roomCode){leave();return}
   document.exitPointerLock?.()
-  const code=prompt('输入同一个房间号加入漫游（4–24 位数字或字母，每房最多 12 人）。仅同步室外位置与朝向。')
+  const code=prompt('输入房间号（4–24 位数字或字母，最多 12 人）。仅同步室外移动。优先直连，同房玩家可能看到你的网络地址，请只和信任的人分享房间号。')
   if(!code)return
   if(!/^[a-zA-Z0-9]{4,24}$/.test(code))return alert('房间号格式不正确')
+  id=Array.from(crypto.getRandomValues(new Uint8Array(8)),v=>v.toString(16).padStart(2,'0')).join('')
   roomCode=code;failures=latency=0;join.textContent='连接中 · 退出'
-  sync()
+  sync(++session)
  })
- const cloudVisit=!['localhost','127.0.0.1','[::1]'].includes(location.hostname)
- function detach(){
-  if(cloudVisit&&roomCode)navigator.sendBeacon('/api/visit',JSON.stringify({room:roomCode,id,leave:true}))
+ const pose=()=>[actor.position.x,actor.position.y+air*humanScale,actor.position.z,actor.rotation.y]
+ const valid=p=>Array.isArray(p)&&p.length===4&&p.every(n=>Number.isFinite(n)&&Math.abs(n)<5000)
+ const angle=x=>Math.atan2(Math.sin(x),Math.cos(x))
+ function remove(key){
+  const p=peers.get(key)
+  peers.delete(key);p.pc?.close();project.remove(p.group)
  }
- window.addEventListener('pagehide',detach)
  function leave(){
-  detach()
+  session++;clearTimeout(timer);request?.abort()
+  if(roomCode)navigator.sendBeacon?.('/api/visit',JSON.stringify({room:roomCode,id,leave:true}))
   roomCode='';join.textContent='多人联机';join.title=''
-  for(const peer of peers.values())project.remove(peer)
-  peers.clear();dirty=true
+  for(const key of peers.keys())remove(key)
+  dirty=true
  }
- async function sync(){
-  if(!roomCode||pending||!mode||inside)return
-  pending=true
-  const code=roomCode,p=actor.position,start=performance.now()
+ window.addEventListener('pagehide',leave)
+ function createPeer(key,pos){
+  const group=new T.Group(),model=body.clone()
+  group.name='campusVisitor'
+  model.visible=true;model.getObjectByName(studentHead.name).visible=true
+  model.position.set(0,.9*humanScale,0);model.rotation.set(0,0,0)
+  group.add(model);project.add(group);group.position.set(...pos.slice(0,3));group.rotation.y=pos[3]
+  const nodes=new Map()
+  function pair(a,b){nodes.set(a,b);a.children.forEach((c,i)=>pair(c,b.children[i]))}
+  pair(body,model)
+  const limbs=legs.map(l=>({t:l.t,thigh:nodes.get(l.thigh),shin:nodes.get(l.shin),arm:nodes.get(l.arm)}))
+  const p={key,group,limbs,samples:[],last:-Infinity,heard:-Infinity,phase:0,rtt:0,interval:65}
+  peers.set(key,p)
+  return p
+ }
+ function receive(p,pos,tick,direct){
+  if(!valid(pos)||!Number.isFinite(tick)||tick<=p.last)return
+  const now=performance.now(),q=p.samples,prev=q.at(-1)
+  if(prev&&(tick-p.last>1000||Math.hypot(pos[0]-prev.pos[0],pos[2]-prev.pos[2])>12)){
+   q.length=0;p.group.position.set(...pos.slice(0,3));p.group.rotation.y=pos[3]
+  }
+  if(q.length)p.interval=.8*p.interval+.2*clamp(tick-p.last,15,500)
+  p.last=tick
+  // Keep timestamps in this browser's monotonic clock, never subtract remote wall clocks.
+  const at=q.length?clamp(prev.at+tick-prev.tick,Math.max(prev.at+.1,now-35),now+35):now
+  q.push({at,tick,pos});if(q.length>18)q.shift()
+  if(direct)p.heard=now
+  dirty=true
+ }
+ function attach(p,ch){
+  p.ch=ch
+  ch.onmessage=e=>{
+   if(peers.get(p.key)!==p||typeof e.data!=='string'||e.data.length>384)return
+   let msg
+   try{msg=JSON.parse(e.data)}catch{return}
+   if(!msg)return
+   if(msg.echo===p.ping&&Number.isFinite(msg.echo)){
+    const ms=performance.now()-p.ping
+    p.rtt=p.rtt ? .8*p.rtt+.2*ms : ms;p.ping=null
+   }
+   if(Number.isFinite(msg.ping)&&ch.readyState==='open')ch.send(JSON.stringify({echo:msg.ping}))
+   receive(p,msg.pos,msg.tick,true)
+  }
+ }
+ async function negotiate(p,signal){
+  if(!window.RTCPeerConnection||p.busy||p.failed||p.ch?.readyState==='open')return
+  const caller=id<p.key
+  if(!caller&&!signal||p.pc&&(!signal||p.received))return
+  p.busy=true
   try{
-   const res=await fetch('/api/visit',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({room:code,id,pos:[p.x,p.y+air*humanScale,p.z,actor.rotation.y]}),signal:AbortSignal.timeout(3000)})
-   if(code!==roomCode)return
+   if(!p.pc){
+    const pc=p.pc=new RTCPeerConnection({iceServers:cloudVisit?[{urls:'stun:stun.cloudflare.com:3478'}]:[]})
+    pc.ondatachannel=e=>attach(p,e.channel)
+    if(caller)attach(p,pc.createDataChannel('pose',{ordered:false,maxRetransmits:0}))
+   }
+   const pc=p.pc
+   if(signal){
+    await pc.setRemoteDescription({type:caller?'answer':'offer',sdp:signal})
+    p.received=true
+    if(caller)return
+   }
+   await pc.setLocalDescription(caller?await pc.createOffer():await pc.createAnswer())
+   if(pc.iceGatheringState!=='complete')await new Promise(resolve=>{
+    const timeout=setTimeout(resolve,1900)
+    pc.onicegatheringstatechange=()=>{if(pc.iceGatheringState==='complete'){clearTimeout(timeout);resolve()}}
+   })
+   if(pc.localDescription?.sdp.length<=2500)p.signal=pc.localDescription.sdp
+  }catch{p.failed=true;p.pc?.close()}
+  finally{p.busy=false}
+ }
+ const connected=p=>p.ch?.readyState==='open'&&performance.now()-p.heard<750
+ function sendDirect(){
+  if(!roomCode||!mode||inside)return
+  const tick=performance.now()
+  for(const p of peers.values()){
+   if(p.ch?.readyState!=='open'||p.ch.bufferedAmount>2048)continue
+   const msg={tick,pos:pose()}
+   if(!p.pingAt||tick-p.pingAt>800){msg.ping=p.ping=p.pingAt=tick}
+   p.ch.send(JSON.stringify(msg))
+  }
+ }
+ setInterval(sendDirect,1000/30)
+ function showStatus(){
+  const list=[...peers.values()],live=list.filter(connected)
+  const direct=live.length&&live.length===list.length
+  const times=live.map(p=>p.rtt).filter(Boolean)
+  const value=direct?(times.length?Math.max(...times):null):latency
+  const kind=direct?'直连':live.length?'混合':list.length?'中转':'房间'
+  join.title='房间 '+roomCode+' · '+(direct?'玩家直连往返时间（最慢一路）':'服务器往返时间，不含玩家同步等待')+' · 点击退出'
+  join.textContent=(1+list.length)+'人·'+kind+(value==null?'测量中':Math.max(1,Math.round(value))+'ms')+'·退出'
+ }
+ async function sync(s){
+  if(s!==session||!roomCode)return
+  if(!mode||inside){timer=setTimeout(()=>sync(s),250);return}
+  const tick=performance.now(),signals={}
+  for(const p of peers.values())if(p.signal&&!connected(p))signals[p.key]=p.signal
+  request=new AbortController()
+  const controller=request,timeout=setTimeout(()=>controller.abort(),3500)
+  try{
+   const res=await fetch('/api/visit',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({room:roomCode,id,pos:pose(),tick,signals}),signal:controller.signal})
+   if(s!==session)return
    if(res.status===409){leave();alert('房间已满');return}
    const data=await res.json()
-   if(code!==roomCode)return
-   if(!res.ok||!Array.isArray(data.peers)||data.peers.some(p=>!Array.isArray(p.pos)))throw Error()
+   if(s!==session)return
+   if(!res.ok||!Array.isArray(data.peers))throw Error()
    failures=0
-   const elapsed=performance.now()-start
-   latency=latency ? .8*latency+.2*elapsed:elapsed
-   join.title='房间 '+code+' · 点击退出 · 平均往返延迟'
-   join.textContent=(1+data.peers.length)+'人 · '+Math.round(latency)+'ms · 退出'
-   for(const [key,peer] of peers)if(!data.peers.some(p=>p.id===key)){project.remove(peer);peers.delete(key)}
-   for(const {id:key,pos} of data.peers){
-    let peer=peers.get(key)
-    if(!peer){
-     peer=new T.Group();peer.name="campusVisitor";const model=body.clone()
-     model.visible=true;model.getObjectByName(studentHead.name).visible=true
-     model.position.set(0,.9*humanScale,0);model.rotation.set(0,0,0)
-     peer.add(model);project.add(peer);peer.position.set(...pos.slice(0,3));peers.set(key,peer)
-    }
-    peer.userData.destination=pos
+   const elapsed=performance.now()-tick
+   latency=latency ? .8*latency+.2*elapsed : elapsed
+   for(const [key,p] of peers)if(!connected(p)&&!data.peers.some(v=>v.id===key))remove(key)
+   for(const {id:key,pos,tick:stamp,signal} of data.peers){
+    if(!valid(pos)||!(/^[a-f0-9]{16}$/).test(key)||key===id)continue
+    const p=peers.get(key)||createPeer(key,pos)
+    if(!connected(p))receive(p,pos,stamp??performance.now(),false)
+    negotiate(p,signal)
    }
-   dirty=true
+   showStatus()
   }catch{
-   if(code===roomCode&&++failures>=3){leave();alert('联机服务不可用，请检查服务器版本和网络。')}
-  }finally{pending=false}
+   if(s===session&&++failures>=3&&![...peers.values()].some(connected)){leave();alert('联机服务不可用，请检查服务器版本和网络。')}
+  }finally{
+   clearTimeout(timeout)
+   if(s===session){
+    const direct=peers.size&&[...peers.values()].every(connected)
+    const period=failures?800:direct?1050:cloudVisit?180:50
+    timer=setTimeout(()=>sync(s),Math.max(12,period-(performance.now()-tick)))
+   }
+  }
  }
- setInterval(sync,cloudVisit?450:100)
+ function animatePeer(p,dt,now){
+  const g=p.group,q=p.samples
+  g.visible=!inside
+  if(!q.length||inside)return
+  const live=connected(p),time=now-(live?42:clamp(p.interval*.84,40,230))
+  while(q.length>2&&q[1].at<=time)q.shift()
+  const a=q[0],b=q[1]||a
+  const ahead=live?45:Math.min(130,p.interval*.6)
+  const k=a===b?0:clamp((time-a.at)/Math.max(1,b.at-a.at),0,1+Math.min(.65,ahead/Math.max(1,b.at-a.at)))
+  const position=i=>a.pos[i]+(b.pos[i]-a.pos[i])*k
+  const x=g.position.x,z=g.position.z,alpha=1-Math.exp(-dt*(live?48:20))
+  g.position.lerp(V(position(0),position(1),position(2)),alpha)
+  g.rotation.y+=angle(a.pos[3]+angle(b.pos[3]-a.pos[3])*Math.min(k,1)-g.rotation.y)*alpha
+  const distance=Math.hypot(g.position.x-x,g.position.z-z)
+  p.phase+=distance*4.1
+  const stride=clamp(distance/Math.max(.001,dt)/3,0,1)
+  for(const {t,thigh,shin,arm} of p.limbs){
+   const swing=t*Math.sin(p.phase)*stride
+   thigh.rotation.x=.49*swing;shin.rotation.x=-.55*Math.max(0,-swing)
+   arm.rotation.x=-.37*swing
+  }
+ }
  window.visitFrame=dt=>{
   if(snap&&mode===2)window.hidePhotoWeapon?.()
-  for(const peer of peers.values()){
-   peer.visible=!inside
-   const [x,y,z,a]=peer.userData.destination
-   peer.position.lerp(V(x,y,z),1-Math.exp(-dt*18));peer.rotation.y=a
+  if(peers.size){
+   const now=performance.now()
+   for(const p of peers.values())animatePeer(p,dt,now)
   }
   const {x,z,y}=actor.position
   const level=abs(x)<2.75&&plazaPools.some(c=>abs(z-c)<8.55)?.62:max(abs(x-pondX),abs(z-pondZ))<6.08?.21:0

@@ -195,15 +195,17 @@ async function route(req, res) {
   const m = req.method;
   // Anonymous, short-lived LAN position relay. No names or persistent records.
   if(p==='/api/visit' && m==='POST'){
-    const {room,id,pos}=await readBody(req,1024)
-    if(typeof room!=='string'||!/^[a-zA-Z0-9]{4,24}$/.test(room)||typeof id!=='string'||!/^[0-9a-f]{16}$/.test(id)||!Array.isArray(pos)||pos.length!==4||!pos.every(v=>Number.isFinite(v)&&Math.abs(v)<5000))return json(res,400,{error:'invalid'})
+    const {room,id,pos,leave,tick,signals}=await readBody(req,32768)
+    if(typeof room!=='string'||!/^[a-zA-Z0-9]{4,24}$/.test(room)||typeof id!=='string'||!/^[0-9a-f]{16}$/.test(id))return json(res,400,{error:'invalid'})
+    if(leave===true){if(visitors.get(id)?.room===room)visitors.delete(id);return json(res,200,{peers:[]})}
+    if(!Array.isArray(pos)||pos.length!==4||!pos.every(v=>Number.isFinite(v)&&Math.abs(v)<5000))return json(res,400,{error:'invalid'})
     const now=Date.now()
     for(const [key,p] of visitors)if(now-p.time>3500)visitors.delete(key)
     if(visitors.size>=128&&!visitors.has(id))return json(res,429,{error:'busy'})
     const peers=[]
-    for(const [key,p] of visitors)if(key!==id&&p.room===room)peers.push({id:key,pos:p.pos})
+    for(const [key,p] of visitors)if(key!==id&&p.room===room)peers.push(visitPeer(p,id))
     if(peers.length>=12)return json(res,409,{error:'full'})
-    visitors.set(id,{room,time:now,pos})
+    visitors.set(id,{id,room,time:now,pos,tick:Number.isFinite(tick)?tick:undefined,signals:visitSignals(signals)})
     return json(res,200,{peers})
   }
 
@@ -412,3 +414,17 @@ server.listen(PORT, HOST, () => {
   console.log('首次打开管理员后台时需要创建管理员姓名和密码。');
   console.log('==============================================================');
 });
+
+// Forward only this recipient's WebRTC handshake. Older clients use positions alone.
+function visitPeer(p,id){
+  const peer={id:p.id,pos:p.pos}
+  if(Number.isFinite(p.tick))peer.tick=p.tick
+  const offer=p.signals?.[id]
+  if(typeof offer==='string'&&offer.length<=2500)peer.signal=offer
+  return peer
+}
+function visitSignals(signals){
+  if(!signals||typeof signals!=='object')return
+  const entries=Object.entries(signals).filter(([k,v])=>/^[a-f0-9]{16}$/.test(k)&&typeof v==='string'&&v.length<=2500)
+  return entries.length?Object.fromEntries(entries.slice(0,11)):undefined
+}

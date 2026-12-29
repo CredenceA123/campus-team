@@ -1099,6 +1099,10 @@ const pitchGateBox=new T.Box3(V(-241.2,0,-22.8).multiplyScalar(siteScale),V(-238
 const gateRay=new T.Raycaster()
 screen3.onpointerdown=e=>{
  if(document.pointerLockElement)return
+ if(mode&&e.pointerType==='touch'&&joyPointer===null&&joy.getClientRects().length&&
+    e.clientX<innerWidth*.44&&e.clientY>innerHeight*.42&&e.clientY<innerHeight*.96){
+  beginJoy(e,true);return
+ }
  downX=e.clientX;downY=e.clientY
  capture(screen3,e);pointers.set(e.pointerId,e);gap=0
 }
@@ -1132,10 +1136,62 @@ screen3.onwheel=e=>{
  dirty=true
 }
 let joy=$('joy')
-joy.onpointerdown=e=>{if(capture(joy,e))joy.onpointermove(e)}
-joy.onpointermove=e=>{if(!joy.hasPointerCapture(e.pointerId))return;let r=joy.getBoundingClientRect(),x=e.clientX-r.x-56,y=e.clientY-r.y-56,d=max(41,Math.hypot(x,y));joyX=x/d;joyY=y/d;$('stick').style.transform='translate('+41*joyX+'px,'+41*joyY+'px)'}
-function stop(){speed=0;keys={};joyX=joyY=0;$('stick').style.transform=''}
-joy.onlostpointercapture=onblur=stop
+let joyPointer=null,joyOrigin=null
+function beginJoy(e,floating=false){
+ if(joyPointer!==null||!capture(joy,e))return
+ e.preventDefault()
+ joyPointer=e.pointerId
+ if(floating){
+  joyOrigin={x:e.clientX,y:e.clientY}
+  const half=joy.offsetWidth/2
+  joy.style.left=clamp(e.clientX-half,0,innerWidth-2*half)+'px'
+  joy.style.top=clamp(e.clientY-half,0,innerHeight-2*half)+'px'
+  joy.style.bottom='auto'
+ }
+ joy.classList.add('engaged')
+ moveJoy(e)
+}
+function moveJoy(e){
+ if(e.pointerId!==joyPointer)return
+ const r=joy.getBoundingClientRect(),x=e.clientX-(joyOrigin?.x??(r.left+r.width/2)),y=e.clientY-(joyOrigin?.y??(r.top+r.height/2))
+ const reach=r.width*.365,d=Math.hypot(x,y),scale=clamp((d-4)/(reach-4),0,1)/Math.max(1,d)
+ joyX=x*scale;joyY=y*scale
+ $('stick').style.transform='translate('+reach*joyX+'px,'+reach*joyY+'px)'
+}
+function resetJoy(){
+ joyPointer=joyOrigin=null;joyX=joyY=0
+ joy.classList.remove('engaged')
+ joy.style.left=joy.style.top=joy.style.bottom=$('stick').style.transform=''
+}
+joy.onpointerdown=e=>beginJoy(e)
+joy.onpointermove=moveJoy
+for(const type of ['pointerup','pointercancel','lostpointercapture'])
+ joy.addEventListener(type,e=>{if(e.pointerId===joyPointer)resetJoy()})
+function stop(){speed=0;keys={};resetJoy()}
+window.addEventListener('blur',stop)
+window.addEventListener('resize',resetJoy)
+// Secondary touches do not reliably generate click while another finger steers.
+const heldButtons=new Map(),activatedTouches=new WeakMap()
+document.addEventListener('pointerdown',e=>{
+ if(e.pointerType!=='touch'||e.isPrimary||joyPointer===null)return
+ const button=e.target.closest('button')
+ if(!button||button.disabled||!capture(button,e))return
+ e.preventDefault();heldButtons.set(e.pointerId,button)
+ button.classList.add('touch-held')
+},true)
+for(const type of ['pointerup','pointercancel','lostpointercapture']){
+ document.addEventListener(type,e=>{
+  const b=heldButtons.get(e.pointerId)
+  if(!b)return
+  heldButtons.delete(e.pointerId);b.classList.remove('touch-held')
+  if(type!=='pointerup'||!b.contains(document.elementFromPoint(e.clientX,e.clientY)))return
+  e.preventDefault();activatedTouches.set(b,performance.now());b.click()
+ },true)
+}
+document.addEventListener('click',e=>{
+ const b=e.target.closest('button')
+ if(e.pointerType==='touch'&&performance.now()-activatedTouches.get(b)<400)e.stopImmediatePropagation()
+},true)
 function cycleClassDoor(){
  const {x,z}=actor.position
  const d=classroomDoors.find(d=>Math.hypot(x-4.01,z-d.z-d.s*(-.633))<2.35)
