@@ -128,8 +128,8 @@ function rtTick(now) {
   hem.color.setRGB(hemiSky[0], hemiSky[1], hemiSky[2]); hem.groundColor.setRGB(hemiGround[0], hemiGround[1], hemiGround[2]); hem.intensity = hemiPower * (inside ? 1.09 : 1.22 + .05 * atm.nightW);
   if (scene.fog) scene.fog.color.setRGB(...(inside ? rtMix([.55, .5, .44], [.06, .07, .10], atm.nightW) : atm.fog));
 
-  const focusKey = Math.round(focusLocal.x * 4) + ',' + Math.round(focusLocal.y * 4) + ',' + Math.round(focusLocal.z * 4) + '|' + Math.round(atm.sun[0] * 4000) + ',' + Math.round(atm.sun[1] * 4000) + ',' + Math.round(atm.sun[2] * 4000) + '|' + (inside ? 1 : 0);
-  const interval = [180, 110, 80, 70][rtState.q];
+  const focusKey = Math.round(focusLocal.x * 0.5) + ',' + Math.round(focusLocal.y * 0.5) + ',' + Math.round(focusLocal.z * 0.5) + '|' + Math.round(atm.sun[0] * 500) + ',' + Math.round(atm.sun[1] * 500) + ',' + Math.round(atm.sun[2] * 500) + '|' + (inside ? 1 : 0);
+  const interval = [260, 200, 160, 150][rtState.q];
   const shadowChanged = rtState.shadowDirty || rtState.shadowKey !== focusKey;
   if (shadowChanged && (rtState.shadowDirty || now - rtState.shadowAt > interval)) { rtState.shadowAt = now; rtState.shadowKey = focusKey; rtState.shadowNow = true; rtState.shadowDirty = false; }
   else rtState.shadowNow = false;
@@ -375,7 +375,12 @@ function rtRequestLock() {
   const donate = rt$('donateDlg'); if (donate && donate.open) return;
   const checkin = rt$('checkinDlg'); if (checkin && checkin.open) return;
   const c = render.domElement;
-  try { const p = c.requestPointerLock && c.requestPointerLock(); if (p && p.catch) p.catch(() => { }); } catch (e) { }
+  try {
+    const p = c.requestPointerLock && c.requestPointerLock({ unadjustedMovement: true });
+    if (p && p.catch) p.catch(() => { try { const q = c.requestPointerLock && c.requestPointerLock(); if (q && q.catch) q.catch(() => { }); } catch (e) { } });
+  } catch (e) {
+    try { const q = c.requestPointerLock && c.requestPointerLock(); if (q && q.catch) q.catch(() => { }); } catch (_) { }
+  }
 }
 document.addEventListener('pointerlockchange', () => {
   rtState.locked = document.pointerLockElement === render.domElement;

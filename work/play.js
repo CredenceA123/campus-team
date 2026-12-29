@@ -1075,11 +1075,32 @@ function move(dx,dz){
 }
 
 
-let pointers=new Map(),gap=0
-document.addEventListener('pointerlockchange',()=>{pointers.clear();gap=0;document.body.classList.toggle('locked',document.pointerLockElement===screen3)})
+let pointers=new Map(),gap=0,lockAt=0,lastMoveAt=0,moveAvg=0
+function requestLockSafe(el){
+ if(!el?.requestPointerLock)return
+ try{
+  const p=el.requestPointerLock({unadjustedMovement:true})
+  if(p&&p.catch)p.catch(()=>{try{const q=el.requestPointerLock();if(q&&q.catch)q.catch(()=>{})}catch{}})
+ }catch{
+  try{const q=el.requestPointerLock();if(q&&q.catch)q.catch(()=>{})}catch{}
+ }
+}
+document.addEventListener('pointerlockchange',()=>{
+ pointers.clear();gap=0;lookX=lookY=0;moveAvg=0;lastMoveAt=0
+ const locked=document.pointerLockElement===screen3
+ if(locked)lockAt=performance.now()
+ document.body.classList.toggle('locked',locked)
+})
 document.addEventListener('mousemove',e=>{
  if(document.pointerLockElement!==screen3||!mode)return
+ const now=performance.now()
+ if(now-lockAt<60)return
  let dx=e.movementX||0,dy=e.movementY||0
+ const mag=Math.hypot(dx,dy)
+ if(!Number.isFinite(dx)||!Number.isFinite(dy)||Math.abs(dx)>220||Math.abs(dy)>220||mag>260)return
+ if(now-lastMoveAt<50&&mag>120&&moveAvg<22)return
+ moveAvg=now-lastMoveAt>80?Math.min(80,mag):moveAvg*.7+Math.min(80,mag)*.3
+ lastMoveAt=now
  if(mode===2&&!riding&&!flying){lookX-=dx*.0028;lookY+=dy*.0024;return}
  if(!riding||rideClear(actor.position.x,actor.position.z,yaw-dx*.0028))yaw-=dx*.0028
  pitch=clamp(pitch+dy*.0024,-1.14,1.22);dirty=true
@@ -1091,7 +1112,7 @@ function capture(el,e){
 screen3.onclick=e=>{
  if(window.__classroomActivities?.click(e))return
  if(mode&&e.button===0&&e.pointerType!=='touch'&&!document.pointerLockElement){
-  try{screen3.requestPointerLock?.()?.catch?.(()=>{})}catch{}
+  requestLockSafe(screen3)
  }
 }
 let downX=0,downY=0
@@ -1116,8 +1137,10 @@ for(const type of ['pointerup','pointercancel'])window.addEventListener(type,e=>
 })
 window.addEventListener('blur',()=>pointers.clear())
 screen3.onpointermove=e=>{
+ if(document.pointerLockElement)return
  let last=pointers.get(e.pointerId);if(!last)return;pointers.set(e.pointerId,e)
  let dx=e.clientX-last.clientX,dy=e.clientY-last.clientY
+ if(Math.abs(dx)>240||Math.abs(dy)>240)return
  if(!mode&&pointers.size===2){let [a,b]=[...pointers.values()],l=Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY)
  if(gap&&l)dist=clamp(dist*gap/l,10,1100);gap=l;move(-dx*dist*.0017,-dy*dist*.0017)}
  else if(!mode&&(e.buttons===2||e.shiftKey))move(-dx*dist/innerHeight,-dy*dist/innerHeight)
@@ -1739,7 +1762,6 @@ function firstPersonStep(dt,run,lateral,landed,back,position){
 function frame(now){
  if(failed)return
  if(document.hidden||$('dlg').open){last=now;fpsFrames=0;fpsLast=now;requestAnimationFrame(frame);return}
- if(now-last<15.5&&now>last){requestAnimationFrame(frame);return}
  uTime.value=now*.001
  if(room.visible&&abs(actor.position.x)<9){
   for(const {rotor,axis,speed} of roomFans)rotor.rotation[axis]=speed*uTime.value
@@ -1817,6 +1839,7 @@ function frame(now){
  if(!onFootView||basketball.busy||classActivities?.busy){
   firstPersonView.stride=firstPersonView.sprint=firstPersonView.glance=firstPersonView.crouch=firstPersonView.landing=0
  }
+ const hideFpArms=basketball.showingHands||(typeof campusFX!=='undefined'&&campusFX.showingView)
  if(!mode){cam.position.copy(target).addScaledVector(back,dist);cam.position.y=max(2.1,cam.position.y);cam.lookAt(target)}
  else{let p=actor.position.clone();if(studentVariants.profile==='girl'&&!riding&&!flying)p.y-=.07*humanScale;p.y+=humanScale*(air+(mode===2?1.63:1.36))+(riding?.17:flying?.28:0)+(characterActions?.eyeOffset??0)+(mode===2?(classActivities?.eyeRise??0):0);let d=0
  basketball.camera(p,back)
@@ -1826,7 +1849,7 @@ function frame(now){
  studentHead.visible=mode!==2
  body.visible=!characterActions?.teacher&&(mode!==2||onFootView)&&!(riding&&rideType===2)
  characterActions?.visibility(onFootView)
- for(const {arm} of legs)arm.visible=!onFootView||!basketball.showingHands
+ for(const {arm} of legs)arm.visible=!onFootView||!hideFpArms
  for(const panel of cockpitTrim)panel.visible=!(flying&&mode===2)
  if(flying&&mode===2){
   p.copy(actor.position).add(V(0,1.365,-.06).multiplyScalar(humanScale).applyQuaternion(actor.quaternion))
@@ -1852,7 +1875,7 @@ function frame(now){
  cam.lookAt(d?p.add(V(0,max(0,-pitch-.12)*3.1,0)):p.sub(back))
  if(viewRoll)cam.rotateZ(viewRoll)}
  cam.far=max(2050,dist+1280)
- cam.near=mode===2&&basketball.showingHands?.035*humanScale:onFootView?.060*humanScale:mode?.16*humanScale:clamp(cam.position.y*.12,.23,32)
+ cam.near=mode===2&&hideFpArms?.035*humanScale:onFootView?.060*humanScale:mode?.16*humanScale:clamp(cam.position.y*.12,.23,32)
  const onFootFov=clamp(2*atan2(.40,cam.aspect)*180/pi,71,86)
  cam.fov=onFootView?onFootFov+3*firstPersonView.sprint*firstPersonView.stride+2*firstPersonView.glance/.148:mode?69:(cam.aspect<.8?63:50)
  cam.near*=siteScale;cam.far*=siteScale;cam.updateProjectionMatrix();sky.position.copy(cam.position).multiplyScalar(siteScale)

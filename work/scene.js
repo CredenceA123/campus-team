@@ -4088,7 +4088,7 @@ function outline(x,z,w,d,y=.086,c=white){for(let s of [-1,1]){ground(x+s*w/2,z,.
   panel(fx-55.54,3.79,fz+(i-4.5)*1.531,1.45,2.16,0xffffff,-pi/2,inkMat)
  }
  // Faint marker strokes on adjacent west-facing panes, below the photo inscriptions.
- for(const [i,words,height,angle] of [[4,'表白墙double L',2.975,-.052],[5,'lkr ❤lhj',2.915,.037]]){
+ for(const [i,words,height,angle] of [[4,'double L',2.975,-.052],[5,'lkr ❤lhj',2.915,.037]]){
   const note=texture(768,160,(g,w,h)=>{
    g.translate(w*.5,h*.49);g.rotate(angle);g.transform(1,0,-.13,1,0,0)
    g.textBaseline='middle';g.textAlign='center'
