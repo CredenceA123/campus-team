@@ -1,0 +1,13 @@
+// Offline inspection of the same geometry, materials and morphs used in both games.
+const fs = require('node:fs')
+const path = require('node:path')
+const read = file => fs.readFileSync(path.join(__dirname,file),'utf8')
+const output = path.resolve(__dirname,'../outputs/647老师·三维查看.html')
+const atlas = fs.readFileSync(path.join(__dirname,'teacher647.jpg')).toString('base64')
+const html = read('teacher647-view.html')
+ .replace('/*THREE*/',()=> '/*'+read('license.txt')+'*/\n'+read('three.js'))
+ .replace('/*MODEL*/',()=> read('teacher647.js'))
+ .replace('TEACHER_FACE_TEXTURE',()=> 'data:image/jpeg;base64,'+atlas)
+fs.mkdirSync(path.dirname(output),{recursive:true})
+fs.writeFileSync(output,html)
+console.log(output)

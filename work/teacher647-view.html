@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>647 教室 · 教师模型</title>
+<style>
+*{box-sizing:border-box}
+:root{color:#213739;--a:#12665c;--soft:rgba(255,255,255,.77);--t:rgba(35,52,54,.65);font-family:"Microsoft YaHei UI","PingFang SC",system-ui,sans-serif}
+body{margin:0;overflow:hidden;user-select:none}
+main{position:fixed;inset:0;background:radial-gradient(ellipse at 43% 40%,#fffdf6 2%,#e7eae6 59%,#c4cfce)}
+canvas{width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+canvas:active{cursor:grabbing}
+header{position:absolute;top:30px;left:36px;right:36px;display:flex;align-items:flex-start;justify-content:space-between;pointer-events:none}
+.brand{display:flex;align-items:center;gap:11px;letter-spacing:.1em;color:var(--a);font-size:14px;font-weight:650}
+.brand svg{width:28px;height:28px;stroke:currentColor;stroke-width:1.6;fill:none;stroke-linecap:round;stroke-linejoin:round}
+h1{margin:12px 0 5px;font-size:clamp(24px,3vw,42px);letter-spacing:.07em;font-weight:600}
+.notes{font-size:13px;letter-spacing:.02em;color:var(--t)}
+.params,.options,nav,.zoom{display:flex;gap:8px}
+.params{align-items:center;gap:10px;pointer-events:auto}
+.options,.zoom,nav{padding:5px;gap:3px;align-items:center;background:var(--soft);backdrop-filter:blur(16px);box-shadow:0 6px 22px #13383709;border:1px solid #fff9;border-radius:16px}
+button{font:inherit;font-size:14px;color:inherit;line-height:1;height:38px;padding:0 16px;white-space:nowrap;cursor:pointer;background:transparent;border:none;border-radius:11px;transition:color .18s,background .18s}
+button:hover{background:#e8f1ed}
+button:focus-visible{outline:2px solid var(--a);outline-offset:2px}
+button[aria-pressed=true]{background:var(--a);color:white;font-weight:600}
+.zoom{position:absolute;right:36px;top:50%;transform:translateY(-50%);flex-direction:column}
+.zoom button{height:40px;padding:0 12px}
+footer{position:absolute;bottom:26px;left:50%;transform:translateX(-50%);text-align:center}
+nav button{height:44px;padding:0 20px}
+#help{margin:0 auto 12px;color:#233f41;font-size:12px;letter-spacing:.09em;display:inline-block;background:#ffffffb8;padding:6px 13px;border-radius:30px;white-space:nowrap}
+#error{position:absolute;top:48%;text-align:center;left:0;right:0;color:var(--t)}
+@media(max-width:900px){
+ header{top:18px;left:20px;right:20px}.params{gap:6px}.zoom{right:16px}
+ button{padding:0 12px}nav button{padding:0 14px}.notes{font-size:12px}
+}
+@media(max-width:650px){
+ header{top:max(12px,env(safe-area-inset-top));left:14px;right:14px}
+ .brand{font-size:12px;gap:5px}.brand svg{width:21px;height:21px}
+ h1{font-size:19px;margin:4px 0}.notes{font-size:11px}
+ .options,.zoom,nav{gap:2px;padding:3px;border-radius:13px}
+ .params{flex-direction:column;gap:4px}
+ button{font-size:12px;height:30px;padding:0 12px;border-radius:10px}
+ .zoom{right:50%;top:auto;transform:translateX(50%);bottom:calc(71px + env(safe-area-inset-bottom));flex-direction:row}
+ .zoom button{height:30px;padding:0 14px}
+ footer{bottom:calc(14px + env(safe-area-inset-bottom));width:calc(100% - 24px)}
+ nav{justify-content:space-between;max-width:440px;margin:auto}
+ nav button{font-size:12px;flex:1;height:36px;padding:0 4px}
+ #help{display:none}
+}
+@media(max-height:530px) and (min-width:651px){
+ header{top:12px;left:15px;right:15px}h1{font-size:20px;margin:4px 0}
+ button,nav button,.zoom button{height:29px;padding:0 11px;font-size:12px}.notes,#help{display:none}
+ footer{bottom:10px}
+}
+</style>
+</head>
+<body>
+<main>
+ <canvas aria-label="三维教师模型，可拖动旋转，使用方向键调整角度"></canvas>
+ <header>
+  <div>
+   <div class="brand"><svg viewBox="0 0 28 28" aria-hidden="true"><path d="M2 25h24M4 23V10l7-2m6 0 7 2v13M10 23V5l4-2 4 2v18m-4 0v-8M7 13v7m14-7v7"/><circle cx="14" cy="9" r="1.6"/></svg>647 教室</div>
+   <h1>教师模型</h1><div class="notes">介休一中 · 约 1.68 米</div>
+  </div>
+  <div class="params">
+   <div class="options" role="group" aria-label="服装"><button data-outfit="0">西装</button><button data-outfit="1">短袖</button></div>
+   <div class="options" role="group" aria-label="材质"><button data-material="0">原色</button><button data-material="1">灰模</button></div>
+  </div>
+ </header>
+ <div class="zoom" role="group" aria-label="取景"><button data-zoom="0">头像</button><button data-zoom="1">半身</button><button data-zoom="2">全身</button></div>
+ <footer>
+  <div id="help">拖动旋转 · 滚轮或双指缩放 · 双击复位</div>
+  <nav aria-label="观察角度">
+   <button data-view="0">正面</button><button data-view="1">课堂</button><button data-view="2">斜侧</button>
+   <button data-view="3">照片侧脸</button><button data-view="4">正侧</button><button data-view="5">背面</button>
+  </nav>
+ </footer>
+ <div id="error" role="status">正在加载模型…</div>
+</main>
+<script>/*THREE*/</script>
+<script>/*MODEL*/</script>
+<script>
+'use strict'
+const T=THREE, canvas=document.querySelector('canvas'),statusText=document.querySelector('#error')
+const d=Math.PI/180, clamp=T.MathUtils.clamp
+function texture(w,h,paint){
+ const c=document.createElement('canvas')
+ c.width=w;c.height=h;paint(c.getContext('2d'))
+ const t=new T.CanvasTexture(c)
+ t.colorSpace=T.SRGBColorSpace
+ t.wrapS=t.wrapT=T.RepeatWrapping
+ return t
+}
+async function start(){
+ const renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:true})
+ renderer.outputColorSpace=T.SRGBColorSpace
+ renderer.toneMapping=T.ACESFilmicToneMapping
+ renderer.toneMappingExposure=1.06
+ const atlas=await new T.TextureLoader().loadAsync('TEACHER_FACE_TEXTURE')
+ atlas.colorSpace=T.SRGBColorSpace
+ atlas.anisotropy=4
+ const scene=new T.Scene(),cam=new T.PerspectiveCamera(16,1,.05,20)
+ const teacher=new T.Group()
+ scene.add(teacher)
+ teacher.scale.setScalar(makeTeacher647.scale)
+ const {teacherRig:rig,head,outfits}=makeTeacher647(T,teacher,atlas,texture)
+ teacher.position.y=rig.restBodyY
+ const V=(...args)=>new T.Vector3(...args)
+ function posture(){
+  const heading=rig.referencePose(reference>=1&&reference<=3?reference:0)
+  teacher.rotation.y=((heading||yaw)+orbit)*d
+ }
+ // A contact shadow is only needed when both shoes are in the composition.
+ const contact=texture(256,256,g=>{
+  const fall=g.createRadialGradient(128,128,0,128,128,128)
+  fall.addColorStop(0,'#23312e80');fall.addColorStop(.36,'#24332e46');fall.addColorStop(1,'#37453e00')
+  g.fillStyle=fall;g.fillRect(0,0,256,256)
+ })
+ const floor=new T.Mesh(new T.PlaneGeometry(1.1,.8),new T.MeshBasicMaterial({map:contact,transparent:true,depthWrite:false}))
+ floor.rotation.x=-Math.PI/2
+ floor.position.set(0,-.002,-.06)
+ scene.add(floor)
+ const clay=new T.MeshStandardMaterial({color:0xb3afa5,roughness:.91,side:T.DoubleSide})
+ const ambient=new T.HemisphereLight(0xebf4ff,0xfad5bf,1.84)
+ const main=new T.DirectionalLight(0xfff5ec,1.42),rim=new T.DirectionalLight(0xe6f1ff,2.65)
+ main.position.set(4,6,-4)
+ rim.position.set(-4,3,3)
+ scene.add(ambient,main,rim)
+ const views=[0,0,0,0,90,180]
+ const framing=[[.358,1.529],[1.07,1.226],[1.946,.845]]
+ let yaw=0,pitch=0,orbit=0,reference=3,view=3,zoom=0,casual=1,grey=0,scale=1
+ const pressed=(key,value)=>{
+  for(const b of document.querySelectorAll('[data-'+key+']'))b.setAttribute('aria-pressed',Number(b.dataset[key])===value)
+ }
+ function paint(){
+  const width=canvas.clientWidth,height=canvas.clientHeight,aspect=width/height
+  const small=width<=650,short=height<=530
+  const [span,base]=framing[zoom]
+  const visible=span*scale*Math.max(1,[.555,.57,.37][zoom]/aspect)
+  const bottom=small?116:short?58:111,top=small?89:short?22:31
+  const distance=zoom===0?3.30:5.2
+  const room=Math.max(.42,1-(bottom+top)/height)
+  const fov=2*Math.atan(visible/(room*2*distance))/d
+  cam.aspect=aspect;cam.fov=fov
+  cam.setViewOffset(width,height,0,(bottom-top)*.5,width,height)
+  cam.updateProjectionMatrix()
+  posture()
+  const target=zoom===0?head.localToWorld(V(0,.036,0)):V(0,base,0)
+  const actualPitch=view<0?pitch:0
+  cam.position.copy(target)
+  cam.position.y+=distance*Math.sin(actualPitch*d)
+  cam.position.z-=distance*Math.cos(actualPitch*d)
+  cam.lookAt(target)
+  rig.expression(0,casual?1:.2)
+  floor.visible=zoom===2&&!grey
+  scene.overrideMaterial=grey?clay:null
+  for(const outfit of outfits){outfit.formal.visible=!casual;outfit.casual.visible=!!casual}
+  renderer.render(scene,cam)
+ }
+ function update(){
+  pressed('view',view);pressed('zoom',zoom);pressed('outfit',casual);pressed('material',grey)
+  paint()
+ }
+ function preset(value){
+  view=reference=value
+  yaw=views[value];orbit=pitch=0
+  if(value>=1&&value<=3)casual=Number(value!==1)
+  scale=1
+  update()
+ }
+ document.querySelectorAll('button').forEach(button=>button.onclick=()=>{
+  const data=button.dataset
+  if(data.view!==undefined)return preset(+data.view)
+  if(data.zoom!==undefined){zoom=+data.zoom;scale=1}
+  if(data.material!==undefined)grey=+data.material
+  if(data.outfit!==undefined)casual=+data.outfit
+  update()
+ })
+ const points=new Map()
+ function rotate(x,y){
+  orbit+=x;pitch=clamp(pitch+y,-58,58)
+  view=-1
+  update()
+ }
+ function magnify(f){
+  scale=clamp(scale*f,.47,1.6)
+  paint()
+ }
+ canvas.onpointerdown=e=>{
+  canvas.setPointerCapture(e.pointerId)
+  points.set(e.pointerId,{x:e.clientX,y:e.clientY})
+ }
+ canvas.onpointermove=e=>{
+  const last=points.get(e.pointerId)
+  if(!last)return
+  if(points.size===1)rotate((e.clientX-last.x)*.43,(e.clientY-last.y)*.28)
+  if(points.size===2){
+   const other=[...points.values()].find(p=>p!==last)
+   const old=Math.hypot(other.x-last.x,other.y-last.y)
+   const length=Math.hypot(other.x-e.clientX,other.y-e.clientY)
+   if(old>0&&length>0)magnify(old/length)
+  }
+  points.set(e.pointerId,{x:e.clientX,y:e.clientY})
+ }
+ canvas.onpointerup=canvas.onlostpointercapture=canvas.onpointercancel=e=>points.delete(e.pointerId)
+ canvas.onwheel=e=>{e.preventDefault();magnify(Math.exp(clamp(e.deltaY,-200,200)*.001))}
+ canvas.ondblclick=()=>{zoom=0;grey=0;preset(3)}
+ window.onkeydown=e=>{
+  if(e.key==='ArrowLeft')rotate(-5,0)
+  if(e.key==='ArrowRight')rotate(5,0)
+  if(e.key==='ArrowUp')rotate(0,5)
+  if(e.key==='ArrowDown')rotate(0,-5)
+  if(e.key==='Home')canvas.ondblclick()
+ }
+ function resize(){
+  renderer.setPixelRatio(Math.min(2,devicePixelRatio))
+  renderer.setSize(canvas.clientWidth,canvas.clientHeight,false)
+  paint()
+ }
+ window.addEventListener('resize',resize)
+ resize();preset(3)
+ statusText.hidden=true
+}
+start().catch(e=>{statusText.textContent='模型加载失败，请检查浏览器的 WebGL 支持。';console.error(e)})
+</script>
+</body>
+</html>

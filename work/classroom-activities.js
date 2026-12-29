@@ -127,9 +127,14 @@
  function forward(y=0){
   return V(-sin(yaw)*cos(y),-sin(y),-cos(yaw)*cos(y))
  }
- const hand=()=>actor.position.clone().add(V(0,1.13*humanScale+air,0))
-  .addScaledVector(forward(clamp(pitch,-.46,.60)),.52)
-  .addScaledVector(V(cos(yaw),0,-sin(yaw)),.18)
+ function hand(){
+  const teacher=window.__campusCharacterActions?.teacher
+  const height=teacher?1.22:1.13*humanScale
+  const side=teacher&&held==='ball' ? .045 : .18
+  return actor.position.clone().add(V(0,height+air,0))
+   .addScaledVector(forward(clamp(pitch,-.46,.60)),teacher ? .454 : .52)
+   .addScaledVector(V(cos(yaw),0,-sin(yaw)),side)
+ }
  function release(type,origin,velocity,attempt=null){
   const prop=props[type]
   prop.object.position.copy(origin)
@@ -216,7 +221,10 @@
   if(!shot)return
   const s=shot,t=s.time,style=s.style,rise=shotHeight(s)
   const load=sin(pi*smooth(1+t/style.prepare))
-  const lift=smooth((t+.08)/.22),follow=smooth((t-.21)/.19)
+  const teacher=window.__campusCharacterActions?.teacher
+  const recovery=clamp((t-.20)/(style.time-.20),0,1)
+  const lift=smooth((t+.08)/.22)*(teacher?1-smooth((recovery-.42)/.58):1)
+  const follow=smooth((t-.21)/.19)
   const lean=style.drift>.4?.32:style.step?.12:.015
   body.position.y+=rise-.16*load
   studentChest.rotation.x+=lean*lift-.28*load
@@ -228,9 +236,13 @@
    limb.fore.rotation.x=.96-.68*lift+.20*follow
    limb.wrist.rotation.x=.31*follow
   }
-  if(s.released)return
-  const origin=actor.position.clone().add(V(.12*humanScale,1.17*humanScale+.36*lift+rise-.15*load,-.38)
+  if(s.released&&!teacher)return
+  const y=teacher?1.22+.41*lift:1.17*humanScale+.36*lift
+  const origin=actor.position.clone().add(V(.12*humanScale,y+rise-.15*load,-.38)
    .applyAxisAngle(axis,s.angle))
+  // Keep a moving hand target separate from the free ball after release.
+  if(teacher&&t>=.20)s.followThrough={origin,progress:recovery}
+  if(s.released)return
   props.ball.object.position.copy(origin)
   if(t<.20)return
   const target=hoop.clone()
@@ -346,6 +358,9 @@
   get active(){return !!inClassroom()},
   get lightsOn(){return lightsOn},
   get busy(){return !!shot},
+  get heldType(){return held},
+  get heldObject(){return held?props[held].object:null},
+  get followThrough(){return shot?.followThrough},
   get eyeRise(){return shot?shotHeight(shot):0},
   advance,pose,reset,dropProp:drop,
   key(event){
