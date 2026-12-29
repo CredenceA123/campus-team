@@ -331,14 +331,19 @@ void main(){
  vec3 pr=rv(vUv+vec2(uTexel.x,0.)),pl=rv(vUv-vec2(uTexel.x,0.)),pu=rv(vUv+vec2(0.,uTexel.y)),pd=rv(vUv-vec2(0.,uTexel.y));
  vec3 n=normalize(cross(pr-pl,pu-pd));if(dot(n,p0)>0.)n=-n;
  vec4 w4=uCamWorld*vec4(p0,1.);vec3 wn=normalize(mat3(uCamWorld)*n);float wh=w4.y/uScale;
- if(wn.y<.60||wh>.92||wh<-.7){gl_FragColor=vec4(0.);return;}
  vec2 wx=w4.xz/uScale;
+ // The sunken track is below campus grade. Fade rain reflections before the first terrace.
+ vec2 offset=abs(wx-vec2(-198.,-330.));
+ float fieldRadius=length(vec2(offset.x,max(0.,offset.y-42.18)));
+ float aboveDeck=wh-(-2.-1./uScale+.04);
+ bool stadium=fieldRadius<51.62 && aboveDeck>=-.05 && aboveDeck<.56;
+ if(wn.y<.60||(!stadium&&(wh>.92||wh<-.7))){gl_FragColor=vec4(0.);return;}
  float p1=rsf(wx*vec2(.047,.063)+vec2(7.2,1.8));
  float p2=rsf(wx*vec2(.131,.107)+vec2(1.3,5.4));
  float wet=clamp(smoothstep(.47,.67,p1)*.86+smoothstep(.57,.74,p2)*.32,0.,1.);
  if(wet<.025){gl_FragColor=vec4(0.);return;}
  vec3 baseC=texture2D(tScene,vUv).rgb;float bmx=max(baseC.r,max(baseC.g,baseC.b)),bmn=min(baseC.r,min(baseC.g,baseC.b));float bsat=(bmx-bmn)/max(bmx,.001);
- wet*=1.-smoothstep(.30,.56,bsat);if(wet<.025){gl_FragColor=vec4(0.);return;}
+ wet*=stadium ? (.75-.42*smoothstep(.4,.85,bsat))*(1.-smoothstep(.44,.56,aboveDeck)) : 1.-smoothstep(.30,.56,bsat);if(wet<.025){gl_FragColor=vec4(0.);return;}
  vec3 R=reflect(normalize(p0),n);vec3 org=p0+n*(.05*uScale);vec3 pos=org;float tt=0.;bool hit=false;vec2 huv=vUv;
  for(int i=0;i<32;i++){
   tt+=uScale*(.17+float(i)*.19);pos=org+R*tt;
