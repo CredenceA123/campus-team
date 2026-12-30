@@ -3,7 +3,11 @@
 const memoryAtlas=jxPhoto('ATLAS_desk647memories')
 memoryAtlas.roughness=.72
 memoryAtlas.color.setRGB(1.34,1.36,1.38)
+const cardAtlas=jxPhoto('ATLAS_desk647cards')
+cardAtlas.roughness=.58
+cardAtlas.color.copy(memoryAtlas.color)
 function memorySeat(i,j){
+ if(i===3&&j===0)return 4
  if(i===3&&j===2)return 1
  if(i===8&&j===classRows[2]-1)return 2
  if(i===0&&j===3)return 3
@@ -31,14 +35,15 @@ function memoryDesk(id,x,z){
   g.setAttribute('normal',new T.Float32BufferAttribute(normals,3))
   g.setAttribute('uv',new T.Float32BufferAttribute(texcoords,2))
   g.setIndex(indices)
-  put(g,memoryAtlas,white,x,y,z,1,1,1)
+  put(g,id===4?cardAtlas:memoryAtlas,white,x,y,z,1,1,1)
  }
  // Atlas islands use source pixel coordinates, measured from top left.
  function uv(g,sample){
   const a=g.attributes.uv
   for(let k=0;k<a.count;k++){
    const [s,t]=sample(a.getX(k),1-a.getY(k))
-   a.setXY(k,(id===1?1344+s:id===2?s:s*.75)/3072,1-(id===3?1320+t*.75:t)/2304)
+   if(id===4)a.setXY(k,s/1280,1-t/553)
+   else a.setXY(k,(id===1?1344+s:id===2?s:s*.75)/3072,1-(id===3?1320+t*.75:t)/2304)
   }
   return g
  }
@@ -57,6 +62,32 @@ function memoryDesk(id,x,z){
   const g=new T.CylinderGeometry(r,r,t,24,1,true,-1.31,2.62)
   uv(g,(a,b)=>[l+(right-l)*(.5+.5*sin((a-.5)*2.62)),top+b*(bottom-top)])
   printMesh(g,u,h,v)
+ }
+ if(id===4){
+  // Project the card grid back onto the desktop, widening toward the viewer.
+  patch(0,.001,0,.578,.436,(a,b)=>{
+   const t=b/(1.59-.59*b)
+   return [285-427*t+a*(607+763*t),144+388*t]
+  },true)
+  card(-.089,-.205,.112,.086,[444,26,528,136],ivory)
+  card(.062,-.205,.186,.091,[545,23,865,137],0x967153)
+  card(.198,-.205,.066,.098,[870,3,891,126],ivory)
+  const sign=uv(new T.PlaneGeometry(.247,.112,24,12),(a,b)=>[911+259*a-42*b,24+151*a+b*(113+37*a)])
+  sign.rotateY(-pi/2)
+  box(.283,.056,-.085,.005,.112,.247,0xbd8a32)
+  printMesh(sign,.2801,.056,-.085)
+  box(-.216,.025,-.143,.12,.05,.129,0x302328)
+  patch(-.216,.025,-.078,.119,.049,[222,185,300,231])
+  cyl(-.212,.07,-.147,.021,.06,ivory)
+  cyl(-.212,.087,-.147,.022,.013,0x5aa1c0)
+  cyl(-.125,.033,-.155,.032,.064,ivory)
+  label(-.125,.033,-.155,.0325,.059,[376,94,445,160])
+  cyl(-.125,.067,-.155,.035,.009,0xf5ce25)
+  dot(-.125,.086,-.155,.021,.017,.018,0x398dc7)
+  dot(-.125,.108,-.155,.024,.022,.021,0xffcd97)
+  for(const s of [-1,1])dot(-.125+s*.009,.112,-.136,.003,.004,.003,0x301d22)
+  box(-.114,.005,-.087,.122,.007,.008,0x5e8174,-.24)
+  return finish()
  }
  if(id===2){
   // Correct the receding right edge of the sticker board in the photograph.
