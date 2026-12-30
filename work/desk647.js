@@ -10,6 +10,7 @@ const sixAtlas=jxPhoto('ATLAS_desk647six')
 sixAtlas.roughness=.68
 sixAtlas.color.copy(memoryAtlas.color)
 function memorySeat(i,j){
+ if(i===5&&j===5)return 11
  if(i===4&&j===3)return 5
  if(i===6&&j===1)return 6
  if(i===3&&j===1)return 7
@@ -47,8 +48,9 @@ function memoryDesk(id,x,z){
   put(g,id>=5?sixAtlas:id===4?cardAtlas:memoryAtlas,white,x,y,z,1,1,1)
  }
  // Atlas islands use source pixel coordinates, measured from top left.
- function uv(g,sample,tile=id-5){
-  const size=[[1279,1706],[3669,2752],[1616,1080],[1440,1118],[1937,1280],[1706,1280],[1216,2640]][tile]
+ // Tile 6 is the second toy on desk 10.
+ function uv(g,sample,tile=id===11?7:id-5){
+  const size=[[1279,1706],[3669,2752],[1616,1080],[1440,1118],[1937,1280],[1706,1280],[1216,2640],[1870,1197]][tile]
   const a=g.attributes.uv
   for(let k=0;k<a.count;k++){
    const [s,t]=sample(a.getX(k),1-a.getY(k))
@@ -77,6 +79,43 @@ function memoryDesk(id,x,z){
  // Photograph coordinates, clockwise from upper left.
  function quad(l,t,r,q,R,Q,L,T){
   return (a,b)=>[(l+(r-l)*a)*(1-b)+(L+(R-L)*a)*b,(t+(q-t)*a)*(1-b)+(T+(Q-T)*a)*b]
+ }
+ if(id===11){
+  // The source was taken from the lectern. The photo faces the aisle.
+  const paper=0xe3ded2
+  box(.139,.003,.035,.252,.006,.327,paper)
+  patch(.139,.0064,.035,.25,.325,quad(1050,847,723,1022,352,665,742,540),true)
+  box(-.143,.012,.081,.242,.024,.241,0xb3a79b)
+  for(let n=0;n<4;n++)box(-.143,.024+n*.002,.081,.239,.0018,.24,paper,.012*n)
+  patch(-.143,.0316,.081,.232,.235,quad(1256,569,906,400,1128,310,1280,375),true)
+  // Translucent pink organiser, notebooks, tape, metal tubes and pens.
+  box(-.151,.036,-.137,.236,.072,.126,0xc18985)
+  patch(-.151,.037,-.0736,.234,.068,quad(1302,491,1448,553,1441,626,1303,607))
+  box(-.151,.073,-.137,.232,.002,.121,0x82685b)
+  card(-.211,-.187,.101,.158,quad(1606,222,1750,253,1743,301,1600,272),0x36465e)
+  card(-.098,-.142,.076,.126,quad(1385,345,1486,365,1484,477,1385,442),ivory)
+  for(const u of [-.242,-.202]){
+   cyl(u,.103,-.116,.018,.072,0xaaa6a2)
+   label(u,.104,-.116,.0183,.068,[1649,344,1691,440])
+   cyl(u,.141,-.116,.018,.005,0xd2c9b9)
+   cyl(u,.144,-.116,.013,.002,0x6a6765)
+  }
+  cyl(-.156,.088,-.106,.026,.03,0xe1d7bc)
+  cyl(-.156,.103,-.106,.019,.001,0x988665)
+  for(let k=0;k<5;k++){
+   const h=.052+.015*(k%3),u=-.05-.012*k
+   cyl(u,.073+h/2,-.099,.004,h,[0x9a9dbe,ivory,0x343443,0xafd372,0x738caa][k])
+   cyl(u,.074+h,-.099,.004,.004,0xeeeeeb)
+  }
+  function rear(u,w,src){
+   box(u,.044,-.217,w,.094,.002,0xe6dbc6)
+   const panel=uv(new T.PlaneGeometry(w,.091,16,12),src)
+   panel.rotateY(pi)
+   printMesh(panel,u,.0455,-.2183)
+  }
+  rear(.097,.185,quad(1057,811,1352,681,1336,838,986,992))
+  rear(-.153,.169,quad(1517,604,1753,518,1685,661,1446,772))
+  return finish()
  }
  if(id===5){
   patch(0,.001,0,.578,.436,quad(918,278,947,1473,132,1657,115,147),true)
