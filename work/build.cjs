@@ -16,7 +16,14 @@ const studio = classic.match(/;\(function jxyzCharacterCustomization\(T\)[\s\S]*
 if (!studio) throw Error('Missing character studio in classic.html');
 // The white edition shares student actions and has no guest avatar or portrait.
 const characterActions = read('campus-character-actions.js');
-const fireworks = fs.existsSync('work/fireworks.js') ? read('fireworks.js') : '';
+const fireworks = fs.existsSync('work/fireworks.js')
+  ? read('fireworks.js').replace(/FW_SFX_(boom|whistle|barrage|reverb)/g, (_, id) => {
+      const ext = id === 'reverb' ? 'ogg' : 'mp3';
+      const mime = id === 'reverb' ? 'audio/ogg' : 'audio/mpeg';
+      const name = 'fw' + id + '.' + ext;
+      return edgeAssets ? '/assets/' + name : 'data:' + mime + ';base64,' + fs.readFileSync('work/' + name).toString('base64');
+    })
+  : '';
 const code = [
   noExplosions ? 'window.__campusNoExplosions=true;' : '',
   scene, read('play.js').replace('/*STUDENT_MOTION*/', () => read('student-motion.js')),

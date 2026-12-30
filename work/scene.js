@@ -2672,7 +2672,7 @@ const statueFront=tz+hallRadius-15.85+22.15+.157
 // Outer circular road paving rings (Image 6: paved rings outside, lawn hugging auditorium inside).
 for(let r of [hallRadius+4.9,hallRadius+6.3,hallRadius+7.8])ring(0,tz,r,.34,0x6d7276,.098,0,tau,160)
 // Two symmetric curved inner lawn crescents hugging left & right flanks of the auditorium.
-for(const [a0,a1] of [[-2.35,-.58],[.58,2.35]]){
+for(const [a0,a1] of [[-2.35,-1.24],[.58,2.35]]){
  const lawnArc=new T.RingGeometry(hallRadius+.12,hallRadius+3.35,40,1,pi/2-a1,a1-a0)
  put(lawnArc,campusLawn,0x496832,0,.118,tz,1,1,1,0,-pi/2)
  ring(0,tz,hallRadius+3.42,.18,0xc7bfb2,.125,a0,a1,40)
@@ -2797,30 +2797,73 @@ blocks.push({x:0,z:tz,w:hallRadius+.03,d:hallRadius+.03,c:1,s:0,round:true})
 for(let y of [2.6,5.9,9.4,11.86])Y(0,y,tz,hallRadius+.024,.185,0x72767a,cyl64)
 
 for(let i=-Math.floor(hallRoof/.42);i<=Math.floor(hallRoof/.42);i++){let x=i*.42;B(x,15.47,tz,.044,.081,2*sqrt(hallRoof**2-x*x),0x539ef5)}
-// Curved south-facing two-story glass curtain wall matching aerial reference (Image 6).
+// Curved glass curtain wall shifted west/southwest of Confucius matching aerial reference (Image 2).
 {
- const cwSegs=10,aMin=-.46,aMax=.46,daCw=(aMax-aMin)/cwSegs
+ const cwSegs=12,aMin=-1.18,aMax=-.30,daCw=(aMax-aMin)/cwSegs,aMid=(aMin+aMax)/2
+ const rBox=(a,r,y,offT,w,h,d,col,m=basic)=>B(r*sin(a)+offT*cos(a),y,tz+r*cos(a)-offT*sin(a),w,h,d,col,a,m)
  for(let i=0;i<cwSegs;i++){
-  const a=aMin+(i+.5)*daCw,w=hallRadius*daCw+.06
-  B((hallRadius+.05)*sin(a),5.65,tz+(hallRadius+.05)*cos(a),w,10.9,.08,0x24383a,a)
-  B((hallRadius+.11)*sin(a),5.65,tz+(hallRadius+.11)*cos(a),w*.96,10.7,.06,0x5d8d8a,a,pane)
-  const ma=aMin+i*daCw
-  B((hallRadius+.16)*sin(ma),5.65,tz+(hallRadius+.16)*cos(ma),.11,11.0,.14,0xd7dedc,ma)
- }
- B((hallRadius+.16)*sin(aMax),5.65,tz+(hallRadius+.16)*cos(aMax),.11,11.0,.14,0xd7dedc,aMax)
- for(const ty of [.35,3.8,7.4,11.0]){
-  for(let i=0;i<cwSegs;i++){
-   const a=aMin+(i+.5)*daCw,w=hallRadius*daCw+.08
-   B((hallRadius+.16)*sin(a),ty,tz+(hallRadius+.16)*cos(a),w,.14,.15,0xd7dedc,a)
+  const a=aMin+(i+.5)*daCw
+  rBox(a,hallRadius+.05,5.625,0,(hallRadius+.05)*daCw+.08,10.8,.08,0x24383a)
+  rBox(a,hallRadius+.11,5.625,0,(hallRadius+.11)*daCw*.96,10.65,.06,0x6f9ea0,pane)
+  if(i>0 && i!==4 && i!==8){
+   const ma=aMin+i*daCw
+   rBox(ma,hallRadius+.17,5.625,0,.10,11.0,.15,0xd7dedc)
   }
  }
- // Sleek entrance glass canopy protruding from the center bays.
- B(0,3.55,tz+hallRadius+1.85,8.2,.12,3.5,0x7aa6ab,0,pane)
- B(0,3.55,tz+hallRadius+3.6,8.3,.16,.14,0xd7dedc)
- for(const s of [-1,1])B(s*4.1,3.55,tz+hallRadius+1.85,.14,.16,3.5,0xd7dedc)
+ // End piers at aMin/aMax and 2 prominent white vertical structural columns at 1/3 and 2/3 bays.
+ for(const ea of [aMin,aMax])rBox(ea,hallRadius+.20,5.58,0,.42,11.05,.42,0xe1e3df)
+ for(const idx of [4,8])rBox(aMin+idx*daCw,hallRadius+.26,5.58,0,.56,11.05,.52,0xe6e8e4)
+ // Horizontal floor-slab spandrel bands.
+ for(const [ty,th,td] of [[.25,.22,.20],[3.75,.24,.20],[7.45,.24,.20],[11.0,.24,.22]]){
+  for(let i=0;i<cwSegs;i++){
+   const a=aMin+(i+.5)*daCw
+   rBox(a,hallRadius+.16,ty,0,(hallRadius+.16)*daCw+.08,th,td,0xd7dedc)
+  }
+ }
+ // Ground-floor recessed entrance & glazed double doors centered at aMid.
+ rBox(aMid,hallRadius+.24,1.71,0,3.12,3.18,.10,0x121b1e)
+ rBox(aMid,hallRadius+.25,3.26,0,3.38,.14,.22,0xd7dedc)
+ rBox(aMid,hallRadius+.27,2.48,0,3.14,.09,.18,0xd7dedc)
+ for(const s of [-1,1])rBox(aMid,hallRadius+.25,1.72,s*1.62,.14,3.20,.22,0xd7dedc)
+ // Transom glass above doors and side-lite glazing.
+ rBox(aMid,hallRadius+.29,2.86,0,3.06,.66,.05,0x5b8a8e,pane)
+ for(const s of [-1,1])rBox(aMid,hallRadius+.29,1.41,s*1.35,.38,2.06,.05,0x5b8a8e,pane)
+ // Glazed double door leaves, thin silver frames, and vertical door handles.
+ rBox(aMid,hallRadius+.285,1.42,0,.04,2.08,.06,0x10181a)
+ for(const s of [-1,1]){
+  rBox(aMid,hallRadius+.29,1.41,s*.58,1.06,2.04,.05,0x5b8a8e,pane)
+  for(const st of [.04,1.12])rBox(aMid,hallRadius+.30,1.42,s*st,.06,2.08,.08,0xd7dedc)
+  for(const ry of [.42,2.42])rBox(aMid,hallRadius+.30,ry,s*.58,1.14,.06,.08,0xd7dedc)
+  rBox(aMid,hallRadius+.36,1.32,s*.14,.035,.62,.04,0xe2e6e4)
+  for(const hy of [1.06,1.58])rBox(aMid,hallRadius+.33,hy,s*.14,.03,.03,.06,0xe2e6e4)
+ }
+ // Glass entrance canopy protruding radially outward from the center bay at aMid.
+ rBox(aMid,hallRadius+1.55,3.45,0,6.26,.09,2.58,0x86b2b6,pane)
+ rBox(aMid,hallRadius+2.88,3.45,0,6.44,.16,.14,0xd7dedc)
+ rBox(aMid,hallRadius+0.24,3.45,0,6.44,.16,.14,0xd7dedc)
+ for(const s of [-1,1]){
+  rBox(aMid,hallRadius+1.55,3.45,s*3.15,.14,.16,2.74,0xd7dedc)
+  rBox(aMid,hallRadius+1.55,3.40,s*1.12,.08,.10,2.58,0xcfd6d4)
+  // Outer corner slim vertical steel support posts down to plaza level.
+  const pr=hallRadius+2.76,po=s*3.02
+  Y(pr*sin(aMid)+po*cos(aMid),1.74,tz+pr*cos(aMid)-po*sin(aMid),.065,3.36,0xcfd6d4)
+  rBox(aMid,pr,.09,po,.22,.08,.22,0x8f9694)
+ }
+ // Three wide tangent stone entrance steps leading up from plaza level beneath the canopy.
+ for(const [cr,d,w,h,col,nr] of [
+  [hallRadius+.575,1.65,6.6,.33,0xd2c7b7,hallRadius+1.40],
+  [hallRadius+1.10,1.40,7.0,.22,0xcbc0b0,hallRadius+1.80],
+  [hallRadius+1.30,1.80,7.4,.11,0xc4b9a9,hallRadius+2.20]
+ ]){
+  rBox(aMid,cr,.05+h/2,0,w,h,d,col)
+  rBox(aMid,nr,.05+h-.01,0,w+.02,.028,.06,0xe0d6c6)
+ }
 }
-for(let t of [-1,1])for(let i=0;i<5;i++){
- let a=t*(.58+i*.14);B(hallRadius*sin(a),6,tz+hallRadius*cos(a),.95,8.5,.22,0x283947,a,pane)
+for(let i=0;i<5;i++){
+ let a=.58+i*.14;B(hallRadius*sin(a),6,tz+hallRadius*cos(a),.95,8.5,.22,0x283947,a,pane)
+}
+for(let i=0;i<4;i++){
+ let a=-1.30-i*.14;B(hallRadius*sin(a),6,tz+hallRadius*cos(a),.95,8.5,.22,0x283947,a,pane)
 }
 block(0,tz+hallRadius,13,3)
 

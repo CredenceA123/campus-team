@@ -185,7 +185,7 @@ function requireAdmin(req, res) {
 
 /* ----------------------------- game/static ------------------------------ */
 const ASSETS_DIR = path.join(__dirname, '..', 'work');
-const ASSET_MIME = { '.jpg': 'image/jpeg', '.png': 'image/png', '.mp3': 'audio/mpeg', '.pcm': 'application/octet-stream' };
+const ASSET_MIME = { '.jpg': 'image/jpeg', '.png': 'image/png', '.mp3': 'audio/mpeg', '.ogg': 'audio/ogg', '.pcm': 'application/octet-stream' };
 let gameCache = null, gameGzipCache = null, gameMtime = 0, gamePath = '';
 function getGame() {
   const target = resolveGameFile();
@@ -207,7 +207,7 @@ function serveGame(req, res) {
   return html(res, 200, g.raw);
 }
 function serveAsset(res, name) {
-  if (!/^(?:[a-z0-9]+\.jpg|ink[0-8]\.png|music\.mp3|(?:sneakers|snowsteps|leaves|contacts)\.pcm)$/i.test(name)) {
+  if (!/^(?:[a-z0-9]+\.jpg|ink[0-8]\.png|music\.mp3|fw(?:boom|whistle|barrage)\.mp3|fwreverb\.ogg|(?:sneakers|snowsteps|leaves|contacts)\.pcm)$/i.test(name)) {
     return text(res, 404, 'Not found');
   }
   const siteFp = path.join(SITE_ASSETS, name);
@@ -236,7 +236,7 @@ async function route(req, res) {
   const m = req.method;
   // Anonymous, short-lived LAN position relay. No names or persistent records.
   if(p==='/api/visit' && m==='POST'){
-    const {room,id,pos,leave,tick,signals}=await readBody(req,32768)
+    const {room,id,pos,leave,tick,signals,act}=await readBody(req,32768)
     if(typeof room!=='string'||!/^[a-zA-Z0-9]{4,24}$/.test(room)||typeof id!=='string'||!/^[0-9a-f]{16}$/.test(id))return json(res,400,{error:'invalid'})
     if(leave===true){if(visitors.get(id)?.room===room)visitors.delete(id);return json(res,200,{peers:[]})}
     if(!Array.isArray(pos)||pos.length!==4||!pos.every(v=>Number.isFinite(v)&&Math.abs(v)<5000))return json(res,400,{error:'invalid'})
@@ -251,7 +251,8 @@ async function route(req, res) {
     const kept=prev?.room===room&&prev.signals?Object.fromEntries(Object.entries(prev.signals).filter(([k])=>activeIds.has(k))):undefined
     const incoming=visitSignals(signals)
     const merged=incoming||kept?Object.assign({},kept,incoming):undefined
-    visitors.set(id,{id,room,time:now,pos,tick:Number.isFinite(tick)?tick:undefined,signals:merged})
+    const cleanAct=visitAct(act)
+    visitors.set(id,{id,room,time:now,pos,tick:Number.isFinite(tick)?tick:undefined,signals:merged,act:cleanAct})
     return json(res,200,{peers})
   }
 
@@ -466,9 +467,16 @@ server.listen(PORT, HOST, () => {
 function visitPeer(p,id){
   const peer={id:p.id,pos:p.pos}
   if(Number.isFinite(p.tick))peer.tick=p.tick
+  if(p.act)peer.act=p.act
   const offer=p.signals?.[id]
   if(typeof offer==='string'&&offer.length<=12000)peer.signal=offer
   return peer
+}
+function visitAct(act){
+  if(!Array.isArray(act)||act.length<1||act.length>8)return
+  if(!act.every(v=>Number.isFinite(v)&&Math.abs(v)<1000))return
+  if(!Number.isInteger(act[0])||act[0]<0||act[0]>4)return
+  return act
 }
 function visitSignals(signals){
   if(!signals||typeof signals!=='object')return

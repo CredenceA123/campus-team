@@ -139,13 +139,14 @@ async function requireAdmin(req) {
 async function verifyPassword(password, admin) { return safeEqual(await hashPassword(password, admin.salt), admin.hash); }
 
 const memRooms = new Map();
+const memRoomMeta = new Map();
 const MEM_PEER_TTL = 6000;
 
-async function handle(req) {
+async function handle(req, context) {
   const u = new URL(req.url), p = u.pathname, m = req.method;
   if (m === 'OPTIONS') return preflight();
   if (m === 'POST' && p === '/api/visit') {
-    const { room, id, pos, leave, tick, signals } = await bodyJson(req) || {};
+    const { room, id, pos, leave, tick, signals, act } = await bodyJson(req) || {};
     if (typeof room !== 'string' || !/^[a-zA-Z0-9]{4,24}$/.test(room) ||
         typeof id !== 'string' || !/^[0-9a-f]{16}$/.test(id)) return json({error:'invalid'},400);
     const prefix = 'visits/' + room + '/', key = prefix + id + '.json';
@@ -155,6 +156,11 @@ async function handle(req) {
         roomMap.delete(id);
         if (!roomMap.size) memRooms.delete(room);
       }
+      const meta = memRoomMeta.get(room);
+      if (meta) {
+        meta.lastPush.delete(id);
+        if (!roomMap || !roomMap.size) memRoomMeta.delete(room);
+      }
       await del(key);
       return json({peers:[]});
     }
@@ -163,46 +169,74 @@ async function handle(req) {
     // Separate keys avoid losing concurrent updates from different function instances.
     const now = Date.now();
     if (!roomMap) { roomMap = new Map(); memRooms.set(room, roomMap); }
-    for (const [pid, rec] of roomMap) if (now - rec.time > MEM_PEER_TTL) roomMap.delete(pid);
+    let meta = memRoomMeta.get(room);
+    if (!meta) { meta = { lastPull: 0, lastPush: new Map() }; memRoomMeta.set(room, meta); }
+    for (const [pid, rec] of roomMap) {
+      if (now - rec.time > MEM_PEER_TTL) {
+        roomMap.delete(pid);
+        meta.lastPush.delete(pid);
+      }
+    }
     const prevSelf = roomMap.get(id);
     const incomingSignals = visitSignals(signals);
+    const hasSignals = !!incomingSignals;
     const keptSignals = prevSelf && prevSelf.signals ? prevSelf.signals : undefined;
     const nextSignals = incomingSignals || keptSignals
       ? Object.fromEntries(Object.entries(Object.assign({}, keptSignals, incomingSignals)).slice(-11))
       : undefined;
-    const self = {id,pos,time:now,tick:Number.isFinite(tick)?tick:undefined,signals:nextSignals};
-    // Write our own key in parallel with listing peers to save a Blob round-trip.
-    const [keys] = await Promise.all([
-      listKeys(prefix, { limit: 25, paginate: false }),
-      setJson(key, self)
-    ]);
-    const otherKeys = keys.filter(k => k !== key).slice(0,24);
-    const blobPeers = await Promise.all(otherKeys.map(async k => {
-      const other = await getJson(k);
-      if (!other) return null;
-      if (now - other.time > 8000) {
-        del(k).catch(() => {});
-        if (other.id) roomMap.delete(other.id);
-        return null;
+    const cleanAct = visitAct(act);
+    const self = {id,pos,time:now,tick:Number.isFinite(tick)?tick:undefined,signals:nextSignals,act:cleanAct};
+    roomMap.set(id, self);
+    const needBlobRead = hasSignals || roomMap.size <= 1 || now - meta.lastPull > 450;
+    if (needBlobRead) {
+      // Write our own key in parallel with listing peers to save a Blob round-trip.
+      const [keys] = await Promise.all([
+        listKeys(prefix, { limit: 25, paginate: false }),
+        setJson(key, self)
+      ]);
+      meta.lastPull = now;
+      meta.lastPush.set(id, now);
+      const otherKeys = keys.filter(k => k !== key).slice(0,24);
+      const blobPeers = await Promise.all(otherKeys.map(async k => {
+        const other = await getJson(k);
+        if (!other) return null;
+        if (now - other.time > 8000) {
+          del(k).catch(() => {});
+          if (other.id) {
+            roomMap.delete(other.id);
+            meta.lastPush.delete(other.id);
+          }
+          return null;
+        }
+        return other;
+      }));
+      for (const other of blobPeers) {
+        if (!other || !other.id || other.id === id) continue;
+        const cur = roomMap.get(other.id);
+        if (!cur || other.time >= cur.time) roomMap.set(other.id, other);
       }
-      return other;
-    }));
-    for (const other of blobPeers) {
-      if (!other || !other.id || other.id === id) continue;
-      const cur = roomMap.get(other.id);
-      if (!cur || other.time >= cur.time) roomMap.set(other.id, other);
     }
     const peerRecords = [];
     for (const [pid, rec] of roomMap) {
       if (pid === id) continue;
-      if (now - rec.time > MEM_PEER_TTL) { roomMap.delete(pid); continue; }
+      if (now - rec.time > MEM_PEER_TTL) {
+        roomMap.delete(pid);
+        meta.lastPush.delete(pid);
+        continue;
+      }
       peerRecords.push(rec);
     }
     if (peerRecords.length >= 12) {
+      roomMap.delete(id);
+      meta.lastPush.delete(id);
       del(key).catch(() => {});
       return json({error:'full'},409);
     }
-    roomMap.set(id, self);
+    if (!needBlobRead && now - (meta.lastPush.get(id) || 0) > 280) {
+      const pushPromise = setJson(key, self).catch(() => {});
+      if (context && typeof context.waitUntil === 'function') context.waitUntil(pushPromise);
+      meta.lastPush.set(id, now);
+    }
     const peers = peerRecords.map(other => visitPeer(other, id));
     return json({peers});
   }
@@ -364,7 +398,7 @@ async function handle(req) {
   return new Response('Not found', { status: 404, headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
 }
 export async function onRequest(context) {
-  try { return await handle(context.request); }
+  try { return await handle(context.request, context); }
   catch (e) {
     console.error('[campus-gate-edgeone]', e && (e.stack || e));
     const status = (e && e.status) || 500;
@@ -376,9 +410,16 @@ export async function onRequest(context) {
 function visitPeer(p,id){
   const peer={id:p.id,pos:p.pos}
   if(Number.isFinite(p.tick))peer.tick=p.tick
+  if(p.act)peer.act=p.act
   const offer=p.signals?.[id]
   if(typeof offer==='string'&&offer.length<=12000)peer.signal=offer
   return peer
+}
+function visitAct(act){
+  if(!Array.isArray(act)||act.length<1||act.length>8)return
+  if(!act.every(v=>Number.isFinite(v)&&Math.abs(v)<1000))return
+  if(!Number.isInteger(act[0])||act[0]<0||act[0]>4)return
+  return act
 }
 function visitSignals(signals){
   if(!signals||typeof signals!=='object')return

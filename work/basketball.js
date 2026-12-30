@@ -650,5 +650,5 @@ const basketball=(()=>{
   p.y+=blend*.32+4*u*(1-u)*shot.rise*.65
   back.applyAxisAngle(V(0,1,0),-1.34*blend)
  }
- return {copyBall:()=>{const copy=ball.clone();copy.visible=true;return copy},keys:{KeyB:toggle,KeyJ:dunk,KeyU:()=>dunk('jump'),KeyL:()=>dunk('lay'),KeyX:cycleHandle,KeyK:cycleDunk},toggle,dunk,cycleDunk,advance,pose,bend,camera,stop,get showingHands(){return hands.visible},get dribbling(){return active&&!shot},get busy(){return !!shot}}
+ return {copyBall:()=>{const copy=ball.clone();copy.visible=true;return copy},netState:()=>{if(!active)return null;const b=carrying?2:shot?(shot.kind==='dunk'?4:3):1,r3=v=>Math.round(v*1000)/1000;return [b,r3(ball.position.x),r3(ball.position.y),r3(ball.position.z),side,beat]},keys:{KeyB:toggle,KeyJ:dunk,KeyU:()=>dunk('jump'),KeyL:()=>dunk('lay'),KeyX:cycleHandle,KeyK:cycleDunk},toggle,dunk,cycleDunk,advance,pose,bend,camera,stop,get showingHands(){return hands.visible},get dribbling(){return active&&!shot},get busy(){return !!shot}}
 })()

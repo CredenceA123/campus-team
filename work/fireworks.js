@@ -4,15 +4,13 @@
   // ---------------------------------------------------------------------------
   // Schedule: 2026-12-31 24:00 (2027-01-01 00:00:00) -> 00:30:00 local time
   // ---------------------------------------------------------------------------
-  const DEFAULT_START_MS = new Date(2027, 0, 1, 0, 0, 0, 0).getTime();
-  const DEFAULT_DURATION_MS = 30 * 60 * 1000;
-  let scheduleStartMs = DEFAULT_START_MS;
-  let scheduleEndMs = DEFAULT_START_MS + DEFAULT_DURATION_MS;
-  let customSchedule = false;
+  const START_MS = new Date(2027, 0, 1, 0, 0, 0, 0).getTime();
+  const DURATION_MS = 30 * 60 * 1000;
+  const END_MS = START_MS + DURATION_MS;
 
   function isInScheduleWindow() {
     const now = Date.now();
-    return now >= scheduleStartMs && now < scheduleEndMs;
+    return now >= START_MS && now < END_MS;
   }
 
   // ---------------------------------------------------------------------------
@@ -46,6 +44,8 @@
     [[3.5, 2.65, 1.15], [3.3, 1.65, 0.5]]   // Pure Golden Willow
   ];
 
+  const PALETTE_2027 = [[3.6, 2.75, 0.95], [3.55, 0.72, 0.58]]; // Golden Champagne & Warm Ruby
+
   const SHAPE_PEONY = 0;
   const SHAPE_WILLOW = 1;
   const SHAPE_RING = 2;
@@ -53,7 +53,8 @@
   const SHAPE_STAR = 4;
   const SHAPE_CROSSETTE = 5;
   const SHAPE_PALM = 6;
-  const SHAPE_COUNT = 7;
+  const SHAPE_2027 = 7;
+  const SHAPE_COUNT = 8;
 
   // ---------------------------------------------------------------------------
   // Math helpers
@@ -131,8 +132,8 @@
   // ---------------------------------------------------------------------------
   // State & Pooled Buffers
   // ---------------------------------------------------------------------------
-  const MAX_PARTICLES = 4800;
-  const TRAIL_RESERVE = 640; // Reserve slots for main stars & shells
+  const MAX_PARTICLES = 14400;
+  const TRAIL_RESERVE = 1800; // Reserve slots for main stars & shells
 
   const pPos = new Float32Array(MAX_PARTICLES * 3);
   const pCol = new Float32Array(MAX_PARTICLES * 3);
@@ -163,7 +164,7 @@
   let activeCount = 0;
   let lastUploadedCount = 0;
 
-  // Ascending shells pool (max 32 concurrent shells)
+  // Ascending shells pool (max 84 concurrent shells)
   const shells = [];
   const pendingLaunches = [];
 
@@ -182,14 +183,14 @@
   let flashPower = 0;
   let flashDecay = 2.6;
 
-  let demoMode = false;
   let active = false;
   let nightTransitioned = false;
   let toastShown = false;
   let audioUnlockTried = false;
   let simTime = 0;
   let salvoTimer = 0.25;
-  let volleyTimer = 11.5;
+  let salvoBarrageTimer = 3.2;
+  let volleyTimer = 9.5;
   let launchCount = 0;
   let burstCount = 0;
   let lastSiteIdx = -1;
@@ -199,6 +200,24 @@
   const launchVoices = [];
   const burstVoices = [];
   const crackleVoices = [];
+  const barrageVoices = [];
+
+  // Real recorded firework SFX (Schemes B + D + E + F)
+  const SFX_URLS = {
+    boom: 'FW_SFX_boom',
+    whistle: 'FW_SFX_whistle',
+    barrage: 'FW_SFX_barrage',
+    reverb: 'FW_SFX_reverb'
+  };
+  const sfxBuffers = { boom: null, whistle: null, barrage: null, reverb: null };
+  const sfxState = { loaded: [], failed: [] };
+  const sfxInFlight = { boom: false, whistle: false, barrage: false, reverb: false };
+  let fwComp = null;
+  let fwMasterGain = null;
+  let fwBusCtx = null;
+  let ambienceNode = null;
+  let ambienceGain = null;
+  let ambienceStopTimer = null;
 
   const tmpListener = { x: 0, y: 2, z: 14 };
   const tmpColor = [0, 0, 0];
@@ -349,18 +368,191 @@
     if (typeof unlockCampusAudio === 'function') {
       try { unlockCampusAudio(); } catch (e) {}
     }
+    ensureSfxLoaded();
+  }
+
+  function ensureFwBus(ac) {
+    if (fwComp && fwMasterGain && fwBusCtx === ac) return fwComp;
+    fwBusCtx = ac;
+    fwComp = ac.createDynamicsCompressor();
+    fwComp.threshold.value = -8;
+    fwComp.knee.value = 16;
+    fwComp.ratio.value = 5;
+    fwComp.attack.value = 0.004;
+    fwComp.release.value = 0.16;
+    fwMasterGain = ac.createGain();
+    fwMasterGain.gain.value = 0.95;
+    fwComp.connect(fwMasterGain);
+    fwMasterGain.connect(master);
+    return fwComp;
+  }
+
+  function decodeBase64Audio(dataUrl) {
+    const comma = dataUrl.indexOf(',');
+    const b64 = comma >= 0 ? dataUrl.slice(comma + 1) : dataUrl;
+    const bin = atob(b64);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return bytes.buffer;
+  }
+
+  function loadSfxSample(key) {
+    if (sfxBuffers[key] || sfxInFlight[key]) return;
+    if (typeof aud === 'undefined' || !aud) return;
+    const url = SFX_URLS[key];
+    if (!url || /^FW_SFX_/.test(url)) return;
+    sfxInFlight[key] = true;
+    const ac = aud;
+    const arrayBufPromise = url.indexOf('data:') === 0
+      ? Promise.resolve().then(function () { return decodeBase64Audio(url); })
+      : fetch(url).then(function (r) {
+          if (!r.ok) throw new Error('HTTP ' + r.status);
+          return r.arrayBuffer();
+        });
+    arrayBufPromise
+      .then(function (ab) { return ac.decodeAudioData(ab); })
+      .then(function (decoded) {
+        sfxBuffers[key] = decoded;
+        sfxInFlight[key] = false;
+        if (sfxState.loaded.indexOf(key) < 0) sfxState.loaded.push(key);
+        const fIdx = sfxState.failed.indexOf(key);
+        if (fIdx >= 0) sfxState.failed.splice(fIdx, 1);
+      })
+      .catch(function () {
+        sfxInFlight[key] = false;
+        if (sfxState.failed.indexOf(key) < 0) sfxState.failed.push(key);
+      });
+  }
+
+  function ensureSfxLoaded() {
+    if (typeof aud === 'undefined' || !aud) return;
+    loadSfxSample('boom');
+    loadSfxSample('whistle');
+    loadSfxSample('barrage');
+    loadSfxSample('reverb');
   }
 
   function createPanner(ac, dx, dz, panJitter) {
+    const dest = (typeof master !== 'undefined' && master) ? ensureFwBus(ac) : ac.destination;
     if (typeof ac.createStereoPanner === 'function') {
       const p = ac.createStereoPanner();
       p.pan.value = clamp(getPanValue(dx, dz) + (panJitter || 0), -0.9, 0.9);
-      p.connect(master);
+      p.connect(dest);
       return p;
     }
     const g = ac.createGain();
-    g.connect(master);
+    g.connect(dest);
     return g;
+  }
+
+  function syncAmbienceAudio(shouldPlay) {
+    const ac = getReadyAudio();
+    const want = !!shouldPlay && !!ac && !!sfxBuffers.reverb;
+    if (want) {
+      if (ambienceStopTimer) { clearTimeout(ambienceStopTimer); ambienceStopTimer = null; }
+      if (ambienceNode) {
+        try {
+          ambienceGain.gain.cancelScheduledValues(ac.currentTime);
+          ambienceGain.gain.setTargetAtTime(0.32, ac.currentTime, 0.4);
+        } catch (e) {}
+        return;
+      }
+      try {
+        const dest = ensureFwBus(ac);
+        const src = ac.createBufferSource();
+        src.buffer = sfxBuffers.reverb;
+        src.loop = true;
+        const lp = ac.createBiquadFilter();
+        lp.type = 'lowpass';
+        lp.frequency.value = 4500;
+        const g = ac.createGain();
+        g.gain.setValueAtTime(0.0001, ac.currentTime);
+        g.gain.linearRampToValueAtTime(0.32, ac.currentTime + 1.6);
+        src.connect(lp).connect(g).connect(dest);
+        const maxOff = Math.max(0, Math.min(30, sfxBuffers.reverb.duration - 2));
+        src.start(ac.currentTime, rand(0, maxOff));
+        ambienceNode = src;
+        ambienceGain = g;
+      } catch (e) {
+        ambienceNode = null;
+        ambienceGain = null;
+      }
+    } else if (ambienceNode) {
+      const node = ambienceNode;
+      const g = ambienceGain;
+      ambienceNode = null;
+      ambienceGain = null;
+      if (ambienceStopTimer) { clearTimeout(ambienceStopTimer); ambienceStopTimer = null; }
+      try {
+        const ctxNow = (typeof aud !== 'undefined' && aud) ? aud.currentTime : 0;
+        if (g) {
+          g.gain.cancelScheduledValues(ctxNow);
+          g.gain.setValueAtTime(Math.max(0.0001, g.gain.value || 0.0001), ctxNow);
+          g.gain.exponentialRampToValueAtTime(0.0001, ctxNow + 0.6);
+        }
+        node.stop(ctxNow + 0.64);
+      } catch (e) {
+        try { node.stop(); } catch (e2) {}
+      }
+      ambienceStopTimer = setTimeout(function () {
+        ambienceStopTimer = null;
+        try { node.disconnect(); } catch (e) {}
+        try { if (g) g.disconnect(); } catch (e) {}
+      }, 720);
+    }
+  }
+
+  function playBarrageLayer(x, z, gainScale) {
+    const ac = getReadyAudio();
+    if (!ac || !sfxBuffers.barrage) return;
+    const now = ac.currentTime;
+    pruneVoices(barrageVoices, now);
+    if (barrageVoices.length >= 2) return;
+
+    const L = getListenerLocal(tmpListener);
+    const dx = x - L.x, dz = z - L.z;
+    const rate = rand(0.92, 1.08);
+    const dur = sfxBuffers.barrage.duration / rate;
+    barrageVoices.push(now + dur);
+
+    const out = createPanner(ac, dx, dz, rand(-0.22, 0.22));
+    const src = ac.createBufferSource();
+    src.buffer = sfxBuffers.barrage;
+    src.playbackRate.value = rate;
+    const g = ac.createGain();
+    g.gain.setValueAtTime(0.0001, now);
+    g.gain.linearRampToValueAtTime(clamp(gainScale || 0.56, 0.12, 0.85), now + 0.04);
+    g.gain.setValueAtTime(clamp(gainScale || 0.56, 0.12, 0.85), now + Math.max(0.1, dur - 0.35));
+    g.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+    src.connect(g).connect(out);
+    src.start(now);
+    src.onended = function () {
+      try { out.disconnect(); } catch (e) {}
+    };
+  }
+
+  function playVolleyWhistle(x, z) {
+    const ac = getReadyAudio();
+    if (!ac || !sfxBuffers.whistle) return;
+    const now = ac.currentTime;
+    const L = getListenerLocal(tmpListener);
+    const dx = x - L.x, dz = z - L.z;
+    const rate = rand(0.94, 1.06);
+    const playDur = Math.min(4.2, sfxBuffers.whistle.duration / rate);
+    const out = createPanner(ac, dx, dz, rand(-0.35, 0.35));
+    const src = ac.createBufferSource();
+    src.buffer = sfxBuffers.whistle;
+    src.playbackRate.value = rate;
+    const g = ac.createGain();
+    g.gain.setValueAtTime(0.0001, now);
+    g.gain.linearRampToValueAtTime(0.55, now + 0.05);
+    g.gain.setValueAtTime(0.55, now + Math.max(0.1, playDur - 0.45));
+    g.gain.exponentialRampToValueAtTime(0.0001, now + playDur);
+    src.connect(g).connect(out);
+    src.start(now, 0, Math.min(sfxBuffers.whistle.duration, playDur * rate));
+    src.onended = function () {
+      try { out.disconnect(); } catch (e) {}
+    };
   }
 
   function playLaunchAudio(x, y, z, ascentDur) {
@@ -368,7 +560,38 @@
     if (!ac) return;
     const now = ac.currentTime;
     pruneVoices(launchVoices, now);
-    if (launchVoices.length >= 4) return;
+
+    // Scheme D real whistle sample when decoded
+    if (sfxBuffers.whistle) {
+      if (launchVoices.length >= 4) return;
+      if (Math.random() > 0.40) return;
+      const L = getListenerLocal(tmpListener);
+      const dx = x - L.x, dy = y - L.y, dz = z - L.z;
+      const dist = Math.hypot(dx, dy, dz);
+      const atten = clamp(1 / (1 + dist * 0.0095), 0.16, 1.0);
+      const rate = rand(0.92, 1.12);
+      const playDur = clamp(ascentDur + 0.55, 1.1, 2.5);
+      const srcDur = Math.min(sfxBuffers.whistle.duration, playDur * rate);
+      launchVoices.push(now + playDur);
+
+      const out = createPanner(ac, dx, dz, 0);
+      const src = ac.createBufferSource();
+      src.buffer = sfxBuffers.whistle;
+      src.playbackRate.value = rate;
+      const g = ac.createGain();
+      g.gain.setValueAtTime(0.0001, now);
+      g.gain.linearRampToValueAtTime(0.48 * atten, now + 0.04);
+      g.gain.setValueAtTime(0.48 * atten, now + Math.max(0.08, playDur - 0.3));
+      g.gain.exponentialRampToValueAtTime(0.0001, now + playDur);
+      src.connect(g).connect(out);
+      src.start(now, 0, srcDur);
+      src.onended = function () {
+        try { out.disconnect(); } catch (e) {}
+      };
+      return;
+    }
+
+    if (launchVoices.length >= 6) return;
 
     const L = getListenerLocal(tmpListener);
     const dx = x - L.x, dy = y - L.y, dz = z - L.z;
@@ -434,11 +657,50 @@
     if (!ac) return;
     const now = ac.currentTime;
     pruneVoices(burstVoices, now);
-    if (burstVoices.length >= 6) return;
+    if (burstVoices.length >= 9) return;
 
     const L = getListenerLocal(tmpListener);
     const dx = x - L.x, dy = y - L.y, dz = z - L.z;
     const dist = Math.hypot(dx, dy, dz);
+
+    // Scheme B real heavy sky-bang sample when decoded
+    if (sfxBuffers.boom) {
+      const is2027 = shape === SHAPE_2027;
+      const delay = clamp(dist / 340, 0.03, 0.48);
+      const t0 = now + delay;
+      const atten = clamp(1 / (1 + dist * 0.0048), 0.24, 1.0) * scaleMul;
+      const rate = is2027 ? rand(0.84, 0.94) : rand(0.88, 1.14);
+      const playDur = sfxBuffers.boom.duration / rate;
+      burstVoices.push(t0 + Math.min(1.6, playDur));
+
+      const out = createPanner(ac, dx, dz, 0);
+      const src = ac.createBufferSource();
+      src.buffer = sfxBuffers.boom;
+      src.playbackRate.value = rate;
+
+      const lp = ac.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.value = clamp(14000 / (1 + dist * 0.025), 2400, 14000);
+
+      const g = ac.createGain();
+      g.gain.value = (is2027 ? 1.18 : 0.92) * atten;
+
+      if (is2027) {
+        const shelf = ac.createBiquadFilter();
+        shelf.type = 'lowshelf';
+        shelf.frequency.value = 120;
+        shelf.gain.value = 3.5;
+        src.connect(shelf).connect(lp).connect(g).connect(out);
+      } else {
+        src.connect(lp).connect(g).connect(out);
+      }
+
+      src.start(t0);
+      src.onended = function () {
+        try { out.disconnect(); } catch (e) {}
+      };
+      return;
+    }
 
     // Speed-of-sound delay (clamped to [0.04, 0.55]s)
     const delay = clamp(dist / 340, 0.04, 0.55);
@@ -502,7 +764,7 @@
       : shape === SHAPE_PEONY || shape === SHAPE_PALM
         ? randInt(4, 7)
         : randInt(2, 4);
-    const avail = Math.max(0, 12 - crackleVoices.length);
+    const avail = Math.max(0, 16 - crackleVoices.length);
     const pops = Math.min(wantPops, avail);
     let lastNode = bSrc;
     let lastEnd = t0 + 0.92;
@@ -541,7 +803,7 @@
     if (!ac) return;
     const now = ac.currentTime;
     pruneVoices(crackleVoices, now);
-    if (crackleVoices.length >= 12) return;
+    if (crackleVoices.length >= 16) return;
 
     const L = getListenerLocal(tmpListener);
     const dx = x - L.x, dy = y - L.y, dz = z - L.z;
@@ -655,8 +917,83 @@
   }
 
   // ---------------------------------------------------------------------------
-  // 7 Burst Shapes
+  // 8 Burst Shapes (including crisp viewer-facing "2027")
   // ---------------------------------------------------------------------------
+  function build2027Offsets() {
+    function sampleArc(cx, cy, rx, ry, a0, a1, count) {
+      const steps = 64;
+      const pts = [];
+      const cum = [0];
+      let total = 0;
+      for (let i = 0; i <= steps; i++) {
+        const a = a0 + (a1 - a0) * (i / steps);
+        const px = cx + Math.cos(a) * rx;
+        const py = cy + Math.sin(a) * ry;
+        pts.push([px, py]);
+        if (i > 0) {
+          total += Math.hypot(px - pts[i - 1][0], py - pts[i - 1][1]);
+          cum.push(total);
+        }
+      }
+      const out = [];
+      for (let k = 0; k < count; k++) {
+        const target = (count > 1 ? (k / (count - 1)) : 0) * total;
+        let lo = 0;
+        while (lo < steps - 1 && cum[lo + 1] < target) lo++;
+        const seg = cum[lo + 1] - cum[lo];
+        const f = seg > 1e-6 ? (target - cum[lo]) / seg : 0;
+        out.push([
+          pts[lo][0] + (pts[lo + 1][0] - pts[lo][0]) * f,
+          pts[lo][1] + (pts[lo + 1][1] - pts[lo][1]) * f
+        ]);
+      }
+      return out;
+    }
+
+    function sampleLine(x0, y0, x1, y1, count, skipFirst) {
+      const out = [];
+      const start = skipFirst ? 1 : 0;
+      const denom = skipFirst ? count : Math.max(1, count - 1);
+      for (let i = start; i <= (skipFirst ? count : count - 1); i++) {
+        const f = i / denom;
+        out.push([x0 + (x1 - x0) * f, y0 + (y1 - y0) * f]);
+      }
+      return out;
+    }
+
+    function makeTwo(cx) {
+      // Semicircular top arch + diagonal to bottom-left + crisp horizontal bottom bar (54 stars)
+      const arch = sampleArc(cx, 0.43, 0.39, 0.41, Math.PI * 0.88, -Math.PI * 0.18, 22);
+      const endArch = arch[arch.length - 1];
+      const diag = sampleLine(endArch[0], endArch[1], cx - 0.39, -0.84, 19, true);
+      const bar = sampleLine(cx - 0.39, -0.84, cx + 0.40, -0.84, 13, true);
+      return arch.concat(diag, bar);
+    }
+
+    function makeZero(cx) {
+      // Evenly arc-length-spaced tall ellipse rx=0.39, ry=0.84 (56 stars)
+      const pts = sampleArc(cx, 0, 0.39, 0.84, 0, Math.PI * 2, 57);
+      pts.pop();
+      return pts;
+    }
+
+    function makeSeven(cx) {
+      // Crisp horizontal top bar + angled diagonal downstroke (46 stars)
+      const top = sampleLine(cx - 0.39, 0.84, cx + 0.40, 0.84, 15, false);
+      const diag = sampleLine(cx + 0.40, 0.84, cx - 0.14, -0.84, 31, true);
+      return top.concat(diag);
+    }
+
+    const centers = [-2.15, -0.72, 0.72, 2.15];
+    return makeTwo(centers[0]).concat(
+      makeZero(centers[1]),
+      makeTwo(centers[2]),
+      makeSeven(centers[3])
+    );
+  }
+
+  const OFFSETS_2027 = build2027Offsets();
+
   function triggerFlash(x, y, z, r, g, b, intensity) {
     if (!flashLight) return;
     flashLight.position.set(x, y, z);
@@ -697,18 +1034,21 @@
     triggerFlash(x, y, z, c1[0], c1[1], c1[2], (shell.grand ? 520 : 340) * scale);
 
     // Core ignition flash puff
-    for (let k = 0; k < 10; k++) {
+    const puffN = shape === SHAPE_2027 ? 6 : 10;
+    for (let k = 0; k < puffN; k++) {
       spawnParticle(
         x + rand(-0.8, 0.8), y + rand(-0.8, 0.8), z + rand(-0.8, 0.8),
         rand(-5, 5), rand(-5, 5), rand(-5, 5),
-        3.6, 3.3, 2.7, rand(1.9, 3.1), rand(0.16, 0.28),
+        3.6, 3.3, 2.7,
+        shape === SHAPE_2027 ? rand(1.4, 2.2) : rand(1.9, 3.1),
+        shape === SHAPE_2027 ? rand(0.12, 0.22) : rand(0.16, 0.28),
         4.5, 0, 0, 1, 0, 2.2
       );
     }
 
     if (shape === SHAPE_PEONY) {
       // 1. Peony / Chrysanthemum sphere with glowing trailing fade & inner core
-      const n = Math.round(138 * scale);
+      const n = Math.round(168 * scale);
       const speed = rand(21, 27) * scale;
       const goldenAngle = Math.PI * (3 - Math.sqrt(5));
       for (let i = 0; i < n; i++) {
@@ -730,7 +1070,7 @@
         );
       }
       // Inner pistil core
-      const innerN = 30;
+      const innerN = 38;
       const innerSp = speed * 0.46;
       for (let i = 0; i < innerN; i++) {
         const u = Math.random() * 2 - 1;
@@ -746,7 +1086,7 @@
       }
     } else if (shape === SHAPE_WILLOW) {
       // 2. Golden weeping willow (slow gravity droop + long sparkling ember trails)
-      const n = Math.round(118 * scale);
+      const n = Math.round(148 * scale);
       const speed = rand(16, 22) * scale;
       const goldenAngle = Math.PI * (3 - Math.sqrt(5));
       for (let i = 0; i < n; i++) {
@@ -771,7 +1111,7 @@
       const ux = basis.rx, uz = basis.rz;
       const vx = -uz * sinT, vy = cosT, vz = ux * sinT;
       const hueBase = Math.random();
-      const outerN = Math.round(76 * scale);
+      const outerN = Math.round(92 * scale);
       const outerSp = rand(21, 26) * scale;
       for (let i = 0; i < outerN; i++) {
         const ang = (i / outerN) * Math.PI * 2;
@@ -789,7 +1129,7 @@
         );
       }
       if (Math.random() < 0.7) {
-        const innerN = Math.round(46 * scale);
+        const innerN = Math.round(56 * scale);
         const innerSp = outerSp * 0.56;
         for (let i = 0; i < innerN; i++) {
           const ang = (i / innerN) * Math.PI * 2;
@@ -811,7 +1151,7 @@
       const basis = makeBurstBasis(x, z);
       const ux = basis.rx, uz = basis.rz;
       const hr = rand(1.25, 1.65) * scale;
-      const n = 96;
+      const n = 118;
       const pinkA = [3.5, 0.58, 1.45];
       const pinkB = [3.6, 1.45, 2.15];
       for (let i = 0; i < n; i++) {
@@ -832,8 +1172,8 @@
         );
       }
       // Sparkling warm inner rim
-      for (let i = 0; i < 32; i++) {
-        const t = (i / 32) * Math.PI * 2;
+      for (let i = 0; i < 40; i++) {
+        const t = (i / 40) * Math.PI * 2;
         const st = Math.sin(t);
         const hx = 16 * st * st * st * 0.62;
         const hy = (13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t)) * 0.62;
@@ -857,7 +1197,7 @@
         const r = i % 2 === 0 ? outerR : innerR;
         verts.push([Math.cos(a) * r, Math.sin(a) * r]);
       }
-      const perEdge = 10;
+      const perEdge = 12;
       const starCol = Math.random() < 0.5 ? [3.55, 2.8, 0.85] : [0.85, 2.75, 3.65];
       for (let e = 0; e < 10; e++) {
         const a = verts[e];
@@ -893,7 +1233,7 @@
       }
     } else if (shape === SHAPE_CROSSETTE) {
       // 6. Crossette multi-stage secondary split + strobe twinkle
-      const n = randInt(13, 17);
+      const n = randInt(16, 20);
       const speed = rand(21, 26) * scale;
       const goldenAngle = Math.PI * (3 - Math.sqrt(5));
       for (let i = 0; i < n; i++) {
@@ -914,10 +1254,10 @@
           sSplitAt[idx] = rand(0.48, 0.72);
         }
       }
-    } else {
+    } else if (shape === SHAPE_PALM) {
       // 7. Palm / spiral streaking bursts
       const spiral = Math.random() < 0.5;
-      const arms = spiral ? randInt(5, 7) : randInt(6, 8);
+      const arms = randInt(7, 9);
       const speed = rand(22, 29) * scale;
       for (let a = 0; a < arms; a++) {
         const baseAz = (a / arms) * Math.PI * 2 + rand(-0.12, 0.12);
@@ -951,6 +1291,40 @@
             1.45
           );
         }
+      }
+    } else if (shape === SHAPE_2027) {
+      // 8. Crisp viewer-facing "2027" text burst (zero random yaw jitter)
+      const L = getListenerLocal(tmpListener);
+      let nx = L.x - x, nz = L.z - z;
+      const len = Math.hypot(nx, nz);
+      const baseYaw = len > 4 ? Math.atan2(nx, nz) : 0;
+      const ux = Math.cos(baseYaw), uz = -Math.sin(baseYaw);
+      const vScale = 7.2 * scale;
+      const gold = [3.6, 2.75, 0.95];
+      const ruby = [3.6, 0.72, 0.58];
+      const white = [3.6, 3.28, 2.48];
+      for (let i = 0; i < OFFSETS_2027.length; i++) {
+        const pt = OFFSETS_2027[i];
+        const gx = pt[0] * vScale;
+        const gy = pt[1] * vScale;
+        const mod = i % 7;
+        const col = mod === 0 ? white : (mod === 3 ? ruby : gold);
+        const shimmer = (mod === 0 || mod === 3) ? (Math.floor(rand(1, 24)) + rand(0.05, 0.25)) : 0;
+        spawnParticle(
+          x, y, z,
+          ux * gx + rand(-0.08, 0.08),
+          gy + rand(-0.08, 0.08),
+          uz * gx + rand(-0.08, 0.08),
+          col[0], col[1], col[2],
+          mod === 0 ? rand(1.05, 1.32) : rand(0.86, 1.15),
+          rand(2.75, 3.35),
+          2.55,
+          1.55,
+          shimmer,
+          0,
+          0,
+          1.35
+        );
       }
     }
   }
@@ -1020,21 +1394,22 @@
   }
 
   function launchShell(site, opts) {
-    if (!site || shells.length >= 28) return;
+    if (!site || shells.length >= 84) return;
     opts = opts || {};
     const shape = typeof opts.shape === 'number' ? opts.shape : pickShape();
     const scale = opts.scale || rand(0.9, 1.25);
-    const palette = opts.palette || pick(PALETTES);
-    const x = site.x + rand(-5.5, 5.5);
-    const z = site.z + rand(-5.5, 5.5);
+    const palette = opts.palette || (shape === SHAPE_2027 ? PALETTE_2027 : pick(PALETTES));
+    const jitter = typeof opts.jitter === 'number' ? opts.jitter : 5.5;
+    const x = site.x + (jitter > 0 ? rand(-jitter, jitter) : 0);
+    const z = site.z + (jitter > 0 ? rand(-jitter, jitter) : 0);
     const y0 = site.y;
-    const targetY = y0 + rand(site.minH, site.maxH);
-    const dur = rand(0.95, 1.48);
+    const targetY = typeof opts.targetY === 'number' ? opts.targetY : (y0 + rand(site.minH, site.maxH));
+    const dur = typeof opts.dur === 'number' ? opts.dur : rand(0.95, 1.48);
     const grav = 14.5;
     // Vertical velocity so shell peaks near targetY right at t = dur
     const vy0 = (targetY - y0 + 0.5 * grav * dur * dur) / dur;
-    const vx0 = rand(-3.2, 3.2);
-    const vz0 = rand(-3.2, 3.2);
+    const vx0 = jitter > 0 ? rand(-3.2, 3.2) * (jitter / 5.5) : 0;
+    const vz0 = jitter > 0 ? rand(-3.2, 3.2) * (jitter / 5.5) : 0;
 
     const shell = {
       x, y: y0, z,
@@ -1051,7 +1426,7 @@
   }
 
   function queueGrandVolley() {
-    const count = randInt(5, 7);
+    const count = randInt(15, 19);
     const pool = LAUNCH_SITES.slice();
     // Shuffle site indices
     for (let i = pool.length - 1; i > 0; i--) {
@@ -1059,26 +1434,49 @@
       const tmp = pool[i]; pool[i] = pool[j]; pool[j] = tmp;
     }
     const basePalette = pick(PALETTES);
+    const want2027 = Math.random() < 0.5 ? 1 : 2;
+    const centerSites = [
+      { name: '心声广场中', x: 0, z: -54, y: 0.2, minH: 50, maxH: 58 },
+      LAUNCH_SITES[2]
+    ];
+    playVolleyWhistle(centerSites[0].x, centerSites[0].z);
+    playBarrageLayer(centerSites[0].x + rand(-18, 18), centerSites[0].z, 0.64);
+    const slot2027A = 0;
+    const slot2027B = Math.floor(count * 0.5);
     for (let i = 0; i < count; i++) {
+      const is2027 = i === slot2027A || (want2027 === 2 && i === slot2027B);
       pendingLaunches.push({
-        delay: i * rand(0.08, 0.18),
-        site: pool[i % pool.length],
-        shape: (i + Math.floor(Math.random() * SHAPE_COUNT)) % SHAPE_COUNT,
-        scale: rand(1.08, 1.38),
-        palette: i % 2 === 0 ? basePalette : pick(PALETTES),
+        delay: i * rand(0.06, 0.14),
+        site: is2027 ? centerSites[i === slot2027A ? 0 : 1] : pool[i % pool.length],
+        shape: is2027 ? SHAPE_2027 : ((i + Math.floor(Math.random() * SHAPE_COUNT)) % SHAPE_COUNT),
+        scale: is2027 ? rand(1.22, 1.38) : rand(1.06, 1.35),
+        palette: is2027 ? PALETTE_2027 : (i % 2 === 0 ? basePalette : pick(PALETTES)),
+        jitter: is2027 ? 1.0 : 5.5,
         grand: true
       });
     }
   }
 
   function queueOpeningShowcase() {
-    // Immediate multi-site showcase visible from default gate / overview camera
+    // Immediate 15-shell sky-wide showcase with prominent "2027" centerpiece over gate/plaza
+    const center2027Site = { name: '心声广场中', x: 0, z: -54, y: 0.2, minH: 50, maxH: 54 };
+    playBarrageLayer(center2027Site.x, center2027Site.z, 0.62);
     const showcase = [
-      { site: LAUNCH_SITES[0], shape: SHAPE_PEONY, delay: 0.0, scale: 1.2 },
-      { site: LAUNCH_SITES[1], shape: SHAPE_HEART, delay: 0.18, scale: 1.18 },
-      { site: LAUNCH_SITES[2], shape: SHAPE_STAR, delay: 0.34, scale: 1.18 },
-      { site: LAUNCH_SITES[3], shape: SHAPE_RING, delay: 0.52, scale: 1.26 },
-      { site: LAUNCH_SITES[6], shape: SHAPE_WILLOW, delay: 0.72, scale: 1.22 }
+      { site: LAUNCH_SITES[0], shape: SHAPE_PEONY, delay: 0.0, scale: 1.22 },
+      { site: center2027Site, shape: SHAPE_2027, delay: 0.15, scale: 1.32, palette: PALETTE_2027, jitter: 0.6 },
+      { site: LAUNCH_SITES[1], shape: SHAPE_HEART, delay: 0.22, scale: 1.18 },
+      { site: LAUNCH_SITES[2], shape: SHAPE_STAR, delay: 0.30, scale: 1.18 },
+      { site: LAUNCH_SITES[3], shape: SHAPE_RING, delay: 0.42, scale: 1.26 },
+      { site: LAUNCH_SITES[4], shape: SHAPE_WILLOW, delay: 0.48, scale: 1.24 },
+      { site: LAUNCH_SITES[5], shape: SHAPE_PALM, delay: 0.56, scale: 1.16 },
+      { site: LAUNCH_SITES[6], shape: SHAPE_WILLOW, delay: 0.64, scale: 1.22 },
+      { site: LAUNCH_SITES[7], shape: SHAPE_CROSSETTE, delay: 0.72, scale: 1.18 },
+      { site: LAUNCH_SITES[8], shape: SHAPE_PEONY, delay: 0.80, scale: 1.18 },
+      { site: LAUNCH_SITES[9], shape: SHAPE_RING, delay: 0.88, scale: 1.25 },
+      { site: LAUNCH_SITES[10], shape: SHAPE_STAR, delay: 0.94, scale: 1.20 },
+      { site: LAUNCH_SITES[11], shape: SHAPE_HEART, delay: 1.02, scale: 1.20 },
+      { site: LAUNCH_SITES[12], shape: SHAPE_PALM, delay: 1.10, scale: 1.20 },
+      { site: LAUNCH_SITES[13], shape: SHAPE_CROSSETTE, delay: 1.18, scale: 1.22 }
     ];
     for (let i = 0; i < showcase.length; i++) {
       pendingLaunches.push({
@@ -1086,7 +1484,8 @@
         site: showcase[i].site,
         shape: showcase[i].shape,
         scale: showcase[i].scale,
-        palette: pick(PALETTES),
+        palette: showcase[i].palette || pick(PALETTES),
+        jitter: typeof showcase[i].jitter === 'number' ? showcase[i].jitter : 5.5,
         grand: true
       });
     }
@@ -1240,6 +1639,7 @@
 
   function handleActivation() {
     tryUnlockAudioOnce();
+    ensureSfxLoaded();
     if (!nightTransitioned) {
       nightTransitioned = true;
       if (typeof rtState !== 'undefined' && rtState.atm && rtState.atm.nightW < 0.7) {
@@ -1261,8 +1661,7 @@
   // ---------------------------------------------------------------------------
   function updateFireworks(dt) {
     const safeDt = clamp(Number.isFinite(dt) ? dt : 0.016, 0.0, 0.08);
-    const scheduled = isInScheduleWindow();
-    const shouldRun = demoMode || scheduled;
+    const shouldRun = isInScheduleWindow();
 
     if (!shouldRun) {
       if (active) {
@@ -1270,6 +1669,7 @@
         nightTransitioned = false;
         toastShown = false;
         audioUnlockTried = false;
+        syncAmbienceAudio(false);
         clearAll();
       }
       return;
@@ -1287,13 +1687,16 @@
       } else {
         salvoTimer = 0.25;
       }
-      volleyTimer = 11.5;
+      salvoBarrageTimer = 3.2;
+      volleyTimer = rand(9.0, 11.5);
     }
 
     // Automatically hide & mute while indoors or tab is hidden
     const isInside = (typeof inside !== 'undefined' && !!inside);
     const hidden = isInside || !!document.hidden;
     group.visible = !hidden;
+    ensureSfxLoaded();
+    syncAmbienceAudio(!hidden && !(typeof muted !== 'undefined' && muted));
     if (hidden) {
       if (flashLight) flashLight.intensity = 0;
       simTime += safeDt;
@@ -1312,25 +1715,39 @@
       }
     }
 
-    // Regular staggered salvos every 0.6 - 1.4s
+    // Regular staggered salvos every 0.26 - 0.54s (~3x total explosion rate)
     salvoTimer -= safeDt;
     if (salvoTimer <= 0) {
-      salvoTimer = rand(0.6, 1.4);
-      const pair = Math.random() < 0.28;
+      salvoTimer = rand(0.26, 0.54);
       launchShell(pickSite(false));
-      if (pair) {
+      if (Math.random() < 0.72) {
         pendingLaunches.push({
-          delay: rand(0.14, 0.34),
+          delay: rand(0.08, 0.22),
           site: pickSite(false),
-          scale: rand(0.88, 1.2)
+          scale: rand(0.88, 1.22)
+        });
+      }
+      if (Math.random() < 0.28) {
+        pendingLaunches.push({
+          delay: rand(0.18, 0.36),
+          site: pickSite(false),
+          scale: rand(0.88, 1.22)
         });
       }
     }
 
-    // Grand synchronized volleys every ~12s
+    // Dense multi-burst barrage background layer (Scheme E) every 2.8 - 4.6s
+    salvoBarrageTimer -= safeDt;
+    if (salvoBarrageTimer <= 0) {
+      salvoBarrageTimer = rand(2.8, 4.6);
+      const bSite = pickSite(false);
+      playBarrageLayer(bSite.x, bSite.z, rand(0.46, 0.62));
+    }
+
+    // Grand synchronized volleys every ~9 - 11.5s
     volleyTimer -= safeDt;
     if (volleyTimer <= 0) {
-      volleyTimer = rand(11.0, 13.5);
+      volleyTimer = rand(9.0, 11.5);
       queueGrandVolley();
     }
 
@@ -1350,282 +1767,9 @@
 
     updateShaderUniforms();
     uploadBuffers();
-    if (typeof refreshTestUi === 'function') {
-      const nowPerf = (typeof performance !== 'undefined' ? performance.now() : Date.now());
-      if (nowPerf - lastUiTick >= 250) refreshTestUi(nowPerf);
-    }
-  }
-
-  function pad2(n) {
-    return n < 10 ? '0' + n : '' + n;
-  }
-
-  function fmtLocalInput(ms) {
-    const d = new Date(ms);
-    return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()) +
-      'T' + pad2(d.getHours()) + ':' + pad2(d.getMinutes()) + ':' + pad2(d.getSeconds());
-  }
-
-  function fmtLocalDisplay(ms) {
-    const d = new Date(ms);
-    return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()) +
-      ' ' + pad2(d.getHours()) + ':' + pad2(d.getMinutes()) + ':' + pad2(d.getSeconds());
-  }
-
-  function fmtClock(ms) {
-    const d = new Date(ms);
-    return pad2(d.getHours()) + ':' + pad2(d.getMinutes()) + ':' + pad2(d.getSeconds());
-  }
-
-  function fmtRemain(ms) {
-    const s = Math.max(0, Math.ceil(ms / 1000));
-    const h = Math.floor(s / 3600);
-    const m = Math.floor((s % 3600) / 60);
-    const sec = s % 60;
-    if (h > 0) return h + ':' + pad2(m) + ':' + pad2(sec);
-    return pad2(m) + ':' + pad2(sec);
-  }
-
-  function parseLocalInput(val) {
-    if (!val || typeof val !== 'string') return NaN;
-    const m = val.match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2}))?/);
-    if (m) {
-      return new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +(m[6] || 0), 0).getTime();
-    }
-    return new Date(val).getTime();
-  }
-
-  function setSchedule(startMs, durationMs) {
-    const dur = (Number.isFinite(durationMs) && durationMs > 0) ? durationMs : DEFAULT_DURATION_MS;
-    if (!Number.isFinite(startMs)) return window.__fireworksStatus();
-    scheduleStartMs = startMs;
-    scheduleEndMs = startMs + dur;
-    customSchedule = true;
-    demoMode = false;
-    audioUnlockTried = false;
-    tryUnlockAudioOnce();
-    if (Date.now() < scheduleStartMs && active) {
-      active = false;
-      nightTransitioned = false;
-      toastShown = false;
-      clearAll();
-    } else if (isInScheduleWindow()) {
-      nightTransitioned = false;
-      toastShown = false;
-    }
-    if (typeof refreshTestUi === 'function') refreshTestUi();
-    return window.__fireworksStatus();
-  }
-
-  function resetSchedule() {
-    scheduleStartMs = DEFAULT_START_MS;
-    scheduleEndMs = DEFAULT_START_MS + DEFAULT_DURATION_MS;
-    customSchedule = false;
-    demoMode = false;
-    if (!isInScheduleWindow() && active) {
-      active = false;
-      nightTransitioned = false;
-      toastShown = false;
-      audioUnlockTried = false;
-      clearAll();
-    }
-    if (typeof refreshTestUi === 'function') refreshTestUi();
-    return window.__fireworksStatus();
-  }
-
-  function fireworksDemo(on) {
-    const enable = !!on;
-    if (enable) {
-      if (!initScene()) {
-        demoMode = true;
-        return false;
-      }
-      demoMode = true;
-      active = true;
-      nightTransitioned = false;
-      toastShown = false;
-      audioUnlockTried = false;
-      handleActivation();
-      group.visible = !(typeof inside !== 'undefined' && inside) && !document.hidden;
-      salvoTimer = 1.1;
-      volleyTimer = 12.0;
-      queueOpeningShowcase();
-      if (typeof refreshTestUi === 'function') refreshTestUi();
-      return window.__fireworksStatus();
-    } else {
-      demoMode = false;
-      if (!isInScheduleWindow()) {
-        active = false;
-        nightTransitioned = false;
-        toastShown = false;
-        audioUnlockTried = false;
-        clearAll();
-      }
-      if (typeof refreshTestUi === 'function') refreshTestUi();
-      return window.__fireworksStatus();
-    }
-  }
-
-  // Self-contained UI wiring for #rtPanel fireworks schedule tester
-  let lastUiTick = 0;
-  let uiBound = false;
-  let elState = null, elInput = null, elSetBtn = null, elSoonBtn = null;
-  let elNowBtn = null, elResetBtn = null, elNote = null, elPanel = null;
-
-  function refreshTestUi(nowPerf) {
-    if (!uiBound) return;
-    lastUiTick = nowPerf || (typeof performance !== 'undefined' ? performance.now() : Date.now());
-    const now = Date.now();
-    const until = scheduleStartMs - now;
-    const remWindow = scheduleEndMs - now;
-    if (elNowBtn) {
-      elNowBtn.textContent = (demoMode || active) ? '停止燃放' : '立即燃放';
-    }
-    if (elState) {
-      if (demoMode) {
-        elState.textContent = '手动试放中';
-      } else if (isInScheduleWindow()) {
-        elState.textContent = '燃放中 · 剩余 ' + fmtRemain(remWindow);
-      } else if (customSchedule && until > 0) {
-        elState.textContent = '倒计时 ' + (until / 1000).toFixed(1) + ' 秒';
-      } else if (customSchedule && until <= 0) {
-        elState.textContent = '测试窗口已结束';
-      } else {
-        elState.textContent = '默认 · 12.31 24:00';
-      }
-    }
-    if (elNote) {
-      const clock = '当前现实时间：' + fmtClock(now);
-      if (demoMode) {
-        elNote.textContent = clock + ' · 正在手动试放烟花与音效，点击“停止燃放”可关闭。';
-      } else if (isInScheduleWindow()) {
-        elNote.textContent = clock + ' · 已到达触发时间 ' + fmtLocalDisplay(scheduleStartMs) + '，全图烟花燃放中。';
-      } else if (customSchedule && until > 0) {
-        elNote.textContent = clock + ' · 将于 ' + fmtLocalDisplay(scheduleStartMs) + ' 自动触发（还剩 ' + (until / 1000).toFixed(1) + ' 秒）。';
-      } else if (customSchedule && until <= 0) {
-        elNote.textContent = clock + ' · 上次测试时间 ' + fmtLocalDisplay(scheduleStartMs) + ' 已过，请重新设定。';
-      } else {
-        elNote.textContent = clock + ' · 默认 2026-12-31 24:00:00 自动触发；可指定任意时间测试。';
-      }
-    }
-  }
-
-  function showToast(msg, ms) {
-    if (typeof rtToast === 'function') {
-      try { rtToast(msg, ms || 3800); } catch (e) {}
-    }
-  }
-
-  function unlockGestureAudio() {
-    audioUnlockTried = false;
-    tryUnlockAudioOnce();
-  }
-
-  function bindTestUi() {
-    if (uiBound) return;
-    elInput = document.getElementById('fwTestTime');
-    if (!elInput) return;
-    elState = document.getElementById('fwTestState');
-    elSetBtn = document.getElementById('fwSetTimeBtn');
-    elSoonBtn = document.getElementById('fwSoonBtn');
-    elNowBtn = document.getElementById('fwNowBtn');
-    elResetBtn = document.getElementById('fwResetBtn');
-    elNote = document.getElementById('fwTestNote');
-    elPanel = document.getElementById('rtPanel');
-    uiBound = true;
-
-    elInput.value = fmtLocalInput(Date.now() + 10000);
-
-    elInput.addEventListener('keydown', function (e) { e.stopPropagation(); });
-    elInput.addEventListener('keyup', function (e) { e.stopPropagation(); });
-    elInput.addEventListener('keypress', function (e) { e.stopPropagation(); });
-
-    if (elSetBtn) {
-      elSetBtn.addEventListener('click', function (e) {
-        e.preventDefault();
-        e.stopPropagation();
-        elSetBtn.blur();
-        unlockGestureAudio();
-        const ms = parseLocalInput(elInput.value);
-        if (!Number.isFinite(ms)) {
-          showToast('请先选择有效的日期和时间', 2800);
-          return;
-        }
-        setSchedule(ms);
-        const diff = ms - Date.now();
-        if (diff > 0) {
-          showToast('已设定触发时间：' + fmtLocalDisplay(ms) + '（' + (diff / 1000).toFixed(1) + ' 秒后）', 3800);
-        } else if (diff > -DEFAULT_DURATION_MS) {
-          showToast('已到达设定时间窗口，正在触发烟花！', 3800);
-        } else {
-          showToast('设定时间已超过 30 分钟窗口，请选择更近或未来的时间', 3800);
-        }
-      });
-    }
-
-    if (elSoonBtn) {
-      elSoonBtn.addEventListener('click', function (e) {
-        e.preventDefault();
-        e.stopPropagation();
-        elSoonBtn.blur();
-        unlockGestureAudio();
-        const waitMs = Date.now() + 5000;
-        elInput.value = fmtLocalInput(waitMs);
-        setSchedule(waitMs);
-        showToast('已设定 5 秒后按现实时间触发烟花！', 3500);
-      });
-    }
-
-    if (elNowBtn) {
-      elNowBtn.addEventListener('click', function (e) {
-        e.preventDefault();
-        e.stopPropagation();
-        elNowBtn.blur();
-        unlockGestureAudio();
-        if (demoMode || active) {
-          demoMode = false;
-          if (customSchedule && isInScheduleWindow()) {
-            resetSchedule();
-          } else {
-            fireworksDemo(false);
-          }
-          showToast('已停止烟花燃放', 2600);
-        } else {
-          fireworksDemo(true);
-        }
-      });
-    }
-
-    if (elResetBtn) {
-      elResetBtn.addEventListener('click', function (e) {
-        e.preventDefault();
-        e.stopPropagation();
-        elResetBtn.blur();
-        resetSchedule();
-        elInput.value = fmtLocalInput(DEFAULT_START_MS);
-        showToast('已恢复默认时间：2026-12-31 24:00:00', 3200);
-      });
-    }
-
-    setInterval(function () {
-      if (elPanel && elPanel.classList.contains('open')) {
-        refreshTestUi();
-      }
-    }, 250);
-
-    refreshTestUi();
-  }
-
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', bindTestUi, { once: true });
-  } else {
-    bindTestUi();
   }
 
   window.updateFireworks = updateFireworks;
-  window.__fireworksDemo = fireworksDemo;
-  window.__fireworksSetSchedule = setSchedule;
-  window.__fireworksResetSchedule = resetSchedule;
   Object.defineProperty(window, '__fireworksActive', {
     configurable: true,
     get: function () { return active; }
@@ -1633,12 +1777,10 @@
   window.__fireworksStatus = function () {
     return {
       active: active,
-      demo: demoMode,
       scheduled: isInScheduleWindow(),
-      customSchedule: customSchedule,
-      scheduleStartMs: scheduleStartMs,
-      scheduleEndMs: scheduleEndMs,
-      msUntilStart: Math.max(0, scheduleStartMs - Date.now()),
+      scheduleStartMs: START_MS,
+      scheduleEndMs: END_MS,
+      msUntilStart: Math.max(0, START_MS - Date.now()),
       initialized: initialized,
       visible: !!(group && group.visible),
       particles: activeCount,
@@ -1647,9 +1789,12 @@
       pendingLaunches: pendingLaunches.length,
       launches: launchCount,
       bursts: burstCount,
-      nightTransitioned: nightTransitioned,
-      toastShown: toastShown,
-      sites: LAUNCH_SITES.length
+      sites: LAUNCH_SITES.length,
+      audioSamples: {
+        loaded: sfxState.loaded.slice(),
+        failed: sfxState.failed.slice(),
+        ambienceActive: !!ambienceNode
+      }
     };
   };
 })();
