@@ -1,4 +1,4 @@
-;(function setupCampusCharacterActions(createGuest){
+;(function setupCampusCharacterActions(){
  const gameRig={bodyNode:body,chestNode:studentChest,headNode:studentHead,legNodes:legs,restBodyY:.901*humanScale}
  const studio=()=>window.__jxyzCharacterStudio
  const onFoot=()=>mode&&!riding&&!flying
@@ -11,7 +11,32 @@
   return node
  }
  let current=null,seated=null,lastIn647=false,cameraOffset=0
- const guest=createGuest?.({button,in647,apply,finishPose,getPose:()=>current})
+ const motion=createStudentMotion()
+ const upper=[studentChest,studentHead,...legs.flatMap(l=>[l.arm,l.fore,l.wrist,l.fingers])]
+ let transition=null
+ function startBlend(){
+  transition={elapsed:0,from:upper.map(node=>node.quaternion.clone())}
+ }
+ function blend(dt){
+  if(!transition)return
+  const u=clamp((transition.elapsed+=dt)/.24,0,1)
+  upper.forEach((node,i)=>node.quaternion.slerp(transition.from[i],1-u*u*(3-2*u)))
+  if(u===1)transition=null
+ }
+ const roll=new T.Mesh(new T.CylinderGeometry(.013,.014,.205,28,1,true),
+  new T.MeshStandardMaterial({color:0xf7f6ed,roughness:.85,side:T.DoubleSide}))
+ roll.name='学生 · 卷起的讲义'
+ roll.visible=false
+ roll.position.set(-.029,-.071,0)
+ roll.rotation.x=pi/2
+ legs.find(l=>l.t>0).wrist.add(roll)
+ const gestures=['fold','pockets','notes']
+ const labels=['抱臂','插袋','拿讲义','恢复站立']
+ const gestureButton=button('classGesture','',()=>{
+  const gesture=gestures[gestures.indexOf(current?.gesture)+1]
+  if(gesture)apply({gesture})
+  else{finishPose();dirty=true}
+ })
  const seatButton=button('classSeat','坐下 · Z',toggleSeat)
  const feedback=text=>rtToast(text,1800)
 
@@ -19,12 +44,14 @@
  mapBall.visible=false;mapBall.name='地图动作 · 持球'
  actor.add(mapBall)
  function refreshButtons(){
-  guest?.refreshButtons()
+  gestureButton.hidden=!in647()
+  gestureButton.textContent=labels[gestures.indexOf(current?.gesture)+1]
   seatButton.hidden=!in647()
   seatButton.textContent=seated?'起身 · Z':'坐下 · Z'
  }
  function finishPose(restore=true){
-  guest?.rig?.clearReference()
+  if(current?.gesture)startBlend()
+  roll.visible=false
   current=null;mapBall.visible=false
   if(seated&&restore){
    actor.position.copy(seated.returnPosition)
@@ -54,7 +81,9 @@
    actor.position.set(seat.x,walkY(seat.x,seat.z),seat.z)
    actor.rotation.y=yaw=seat.yaw
   }
-  guest?.rig?.clearReference()
+  if(studioPose.gesture)startBlend()
+  else transition=null
+  roll.visible=studioPose.gesture==='notes'
   current={...studioPose,angle:actor.rotation.y,started:performance.now()}
   refreshButtons()
   dirty=true
@@ -88,12 +117,11 @@
   }
  }
  window.__campusCharacterActions={
-  get teacher(){return !!guest?.rig},
-  get eyeOffset(){return cameraOffset+(guest?.eyeOffset??0)},
+  get eyeOffset(){return cameraOffset},
   get posing(){return !!current},
   apply,
   releasePose(){if(current)finishPose()},
-  reset(){finishPose(false);guest?.prepare(in647())},
+  reset(){finishPose(false);transition=null},
   key(event){
    if(event.target?.closest?.('input,textarea,select,[contenteditable]'))return false
    if(event.code==='KeyZ'&&in647()){
@@ -106,21 +134,31 @@
   prepare(dx,dz){
    const available=in647()
    if(available!==lastIn647){lastIn647=available;refreshButtons()}
-   guest?.prepare(available)
-   if(current&&(!onFoot()||air||vy||basketball.busy||window.__classroomActivities?.busy||
+   if(current&&(!onFoot()||(!available&&current.gesture)||air||vy||basketball.busy||window.__classroomActivities?.busy||
       Math.hypot(dx,dz)>.07))finishPose(onFoot())
   },
-  pose(){
-   guest?.pose()
+  pose(dt){
    cameraOffset=0
-   if(!current)return
-   const rig=guest?.rig??gameRig
+   const activity=window.__classroomActivities
+   if(activity?.heldObject||activity?.followThrough||basketball.dribbling||basketball.busy||!onFoot())transition=null
+   if(activity?.heldObject){
+    motion.grip(activity.heldType,studentChest.worldToLocal(activity.heldObject.getWorldPosition(V())))
+   }else if(activity?.followThrough){
+    const {origin,progress}=activity.followThrough
+    motion.grip('ball',studentChest.worldToLocal(room.localToWorld(origin.clone())),progress)
+   }else if(activity?.cast&&!current){
+    const {type,origin,progress}=activity.cast
+    motion.grip(type,studentChest.worldToLocal(actor.localToWorld(origin.clone())),progress)
+   }
+   if(!current){blend(dt);return}
+   const rig=gameRig
    actor.rotation.y=current.angle
-   if(current.reference&&rig.referencePose)rig.referencePose(current.reference)
+   if(current.gesture)motion.posture(current.gesture)
    else studio()?.applyMapPose(rig,current.pose)
+   blend(dt)
    if(seated)sit(rig)
    else alignFeet(rig)
-   cameraOffset=rig.bodyNode.position.y-rig.restBodyY
+   cameraOffset=rig.bodyNode.position.y-rig.restBodyY+(studentVariants.profile==='girl'?.04*humanScale:0)
    if(current.preset==='wave'){
     const arm=rig.legNodes[0]
     arm.fore.rotation.y+=.23*sin((performance.now()-current.started)*.009)
@@ -132,7 +170,6 @@
     mapBall.position.copy(palms[0]).lerp(palms[1],.5)
     mapBall.position.z-=.085
    }
-  },
-  visibility(firstPerson){guest?.visibility(firstPerson)}
+  }
  }
-})(/*CLASSIC_AVATAR*/); // end setupCampusCharacterActions
+})(); // end setupCampusCharacterActions

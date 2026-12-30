@@ -53,7 +53,7 @@
  const switchPos=V(3.884,1.27,-2.43)
  box(group,material(0x4a5458),.045,.142,.103,...switchPos.toArray())
  const rocker=box(group,switchMaterial,.021,.081,.060,3.853,1.27,-2.43)
- let lightsOn=true,held=null,shot=null,wasInClassroom=false
+ let lightsOn=true,held=null,shot=null,cast=null,wasInClassroom=false
  const paper=new T.BufferGeometry()
  paper.setAttribute('position',new T.Float32BufferAttribute([
   0,.009,-.157, -.137,.014,.105, -.024,.005,.060,
@@ -128,12 +128,12 @@
   return V(-sin(yaw)*cos(y),-sin(y),-cos(yaw)*cos(y))
  }
  function hand(){
-  const teacher=window.__campusCharacterActions?.teacher
-  const height=teacher?1.22:1.13*humanScale
-  const side=teacher&&held==='ball' ? .045 : .18
-  return actor.position.clone().add(V(0,height+air,0))
-   .addScaledVector(forward(clamp(pitch,-.46,.60)),teacher ? .454 : .52)
-   .addScaledVector(V(cos(yaw),0,-sin(yaw)),side)
+  const both=held==='ball'
+  const h=body.scale.y
+  const height=.901*humanScale+(mode===2?.505:.32)*h-(studentVariants.profile==='girl'?.04*humanScale:0)
+  return actor.position.clone().add(V(0,height+air*humanScale,0))
+   .addScaledVector(forward(clamp(pitch,-.46,.60)),.48*humanScale)
+   .addScaledVector(V(cos(yaw),0,-sin(yaw)),both?.035:.15)
  }
  function release(type,origin,velocity,attempt=null){
   const prop=props[type]
@@ -154,6 +154,7 @@
   if(held===type){drop();return}
   if(props[type].moving){feedback('等'+props[type].name+'停稳再拿');return}
   drop()
+  cast=null
   held=type
   props[type].object.position.copy(hand())
   updateControls()
@@ -165,7 +166,7 @@
  }
  function throwHeld(){
   if(!inClassroom()||!held||shot)return
-  const type=held,origin=hand(),direction=forward(pitch)
+  const type=held,origin=props[held].object.position.clone(),direction=forward(pitch)
   const velocity=direction.clone().multiplyScalar(type==='plane'?5.5:4.8)
   velocity.y+=type==='plane'?.38:.31
   if(type==='bottle'){
@@ -179,6 +180,7 @@
     velocity.copy(trajectory(origin,target,clamp(.48+distance*.065,.55,.84)))
    }
   }
+  cast={type,progress:0,duration:type==='plane'?.34:.42,origin:actor.worldToLocal(room.localToWorld(origin.clone()))}
   release(type,origin,velocity,type==='bottle'?'bin':null)
  }
  function shotOffset(angle,distance){
@@ -197,7 +199,8 @@
    if(interiorHit(point.x,point.z)){feedback('身后有桌椅，换到空一点的位置');return}
   }
   if(held!=='ball')pick('ball')
-  shot={style,start,launch,landAt,angle,gap,time:-style.prepare,facing:actor.rotation.y,view:yaw,released:false}
+  shot={style,start,launch,landAt,angle,gap,time:-style.prepare,facing:actor.rotation.y,view:yaw,released:false,
+   gather:props.ball.object.position.clone().sub(start).applyAxisAngle(axis,-actor.rotation.y)}
   updateControls()
  }
 
@@ -221,10 +224,8 @@
   if(!shot)return
   const s=shot,t=s.time,style=s.style,rise=shotHeight(s)
   const load=sin(pi*smooth(1+t/style.prepare))
-  const teacher=window.__campusCharacterActions?.teacher
   const recovery=clamp((t-.20)/(style.time-.20),0,1)
-  const lift=smooth((t+.08)/.22)*(teacher?1-smooth((recovery-.42)/.58):1)
-  const follow=smooth((t-.21)/.19)
+  const lift=smooth((t+.08)/.22)*(1-smooth((recovery-.42)/.58))
   const lean=style.drift>.4?.32:style.step?.12:.015
   body.position.y+=rise-.16*load
   studentChest.rotation.x+=lean*lift-.28*load
@@ -232,16 +233,13 @@
   for(const limb of legs){
    limb.thigh.rotation.x+=.47*load+(limb.t>0?.14:-.23)*lift
    limb.shin.rotation.x-=.81*load+.26*lift
-   limb.arm.rotation.x=1.17+1.04*lift+(limb.t>0?.16:-.16)-.34*follow
-   limb.fore.rotation.x=.96-.68*lift+.20*follow
-   limb.wrist.rotation.x=.31*follow
   }
-  if(s.released&&!teacher)return
-  const y=teacher?1.22+.41*lift:1.17*humanScale+.36*lift
-  const origin=actor.position.clone().add(V(.12*humanScale,y+rise-.15*load,-.38)
-   .applyAxisAngle(axis,s.angle))
+  const height=.901*humanScale+(.32+.41*lift)*body.scale.y-(studentVariants.profile==='girl'?.04*humanScale:0)
+  const offset=V(.09*humanScale,height+rise-.16*load,-.45*humanScale)
+  const gather=s.gather.clone().lerp(offset,smooth((1+t/style.prepare)*1.65))
+  const origin=actor.position.clone().add(gather.applyAxisAngle(axis,actor.rotation.y))
   // Keep a moving hand target separate from the free ball after release.
-  if(teacher&&t>=.20)s.followThrough={origin,progress:recovery}
+  if(t>=.20)s.followThrough={origin,progress:recovery}
   if(s.released)return
   props.ball.object.position.copy(origin)
   if(t<.20)return
@@ -330,6 +328,10 @@
    updateControls(active)
   }
   if(!active)return
+  if(cast){
+   cast.progress+=dt/cast.duration
+   if(cast.progress>=1)cast=null
+  }
   if(shot)animateShot(dt)
   if(held&&!shot){
    const prop=props[held]
@@ -343,7 +345,7 @@
   }
  }
  function reset(){
-  held=shot=null
+  held=shot=cast=null
   for(const prop of Object.values(props)){
    prop.moving=prop.caught=false
    prop.attempt=null
@@ -361,6 +363,7 @@
   get heldType(){return held},
   get heldObject(){return held?props[held].object:null},
   get followThrough(){return shot?.followThrough},
+  get cast(){return cast},
   get eyeRise(){return shot?shotHeight(shot):0},
   advance,pose,reset,dropProp:drop,
   key(event){

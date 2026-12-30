@@ -1,13 +1,13 @@
 require('fs').mkdirSync('outputs', { recursive: true });
 const fs = require('fs');
 const read = s => fs.readFileSync('work/' + s, 'utf8');
-let scene = read('scene.js');
+let scene = read('scene.js').replace('/*DESK647*/', () => read('desk647.js'));
 const edgeAssets = process.env.EDGEONE_ASSETS === '1';
 const noExplosions = process.env.CAMPUS_NO_EXPLOSIONS === '1';
 scene = scene.replace(/INK_([0-8])/g, (_, i) => fs.readFileSync('work/ink' + i + '.png').toString('base64'));
 scene = scene.replace('GATE_CONTOURS', () => read('glyphs.json'));
 scene = scene.replace(/ATLAS_(\w+)/g, (_, id) => edgeAssets ? '/assets/' + id + '.jpg' : fs.readFileSync('work/' + id + '.jpg').toString('base64'));
-const winter = read('winter.js').replace(/PCM_(snowsteps|leaves|contacts)/g, (_, id) => fs.readFileSync('work/' + id + '.pcm').toString('base64'));
+const winter = read('winter.js').replace(/PCM_(sneakers|snowsteps|leaves|contacts)/g, (_, id) => fs.readFileSync('work/' + id + '.pcm').toString('base64'));
 // v55 内容在前；其后是 37 MAX 的渲染层（rt_core 先定义管线，rt_world 扩场景，rt_ui 负责接管 render + 启动）。
 // gate.js 放在 rt_ui 之前：先锁定入校登记门，再让 rt_ui 接管启动和键盘。
 // Share the studio with the classic edition, which owns its implementation.
@@ -19,7 +19,8 @@ const characterActions = read('campus-character-actions.js');
 const fireworks = fs.existsSync('work/fireworks.js') ? read('fireworks.js') : '';
 const code = [
   noExplosions ? 'window.__campusNoExplosions=true;' : '',
-  scene, read('play.js'), read('basketball.js'), read('heli.js'), winter, read('ambience.js'),
+  scene, read('play.js').replace('/*STUDENT_MOTION*/', () => read('student-motion.js')),
+  read('basketball.js'), read('heli.js'), winter, read('ambience.js'),
   read('music.js'), read('donate.js'), read('gate.js'), read('rt/rt_core.js'), read('rt/rt_world.js'),
   read('rt/rt_ui.js'), noExplosions ? '' : read('destruction.js'), fireworks, read('visit.js'),
   studio[0], read('classroom-activities.js'), characterActions

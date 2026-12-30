@@ -1,5 +1,5 @@
-const {chromium}=require('playwright'),{startTestGate}=require('./gate-test-helper.cjs')
-const fs=require('node:fs'),assert=require('node:assert/strict')
+const {chromium}=require('playwright-core'),{startTestGate}=require('./gate-test-helper.cjs')
+const assert=require('node:assert/strict')
 ;(async()=>{
  const gate=await startTestGate()
  let browser
@@ -12,38 +12,16 @@ const fs=require('node:fs'),assert=require('node:assert/strict')
   await p.goto(gate.gameUrl,{timeout:180000,waitUntil:'domcontentloaded'})
   await p.waitForFunction(()=>window.ready&&rtState.introShown,null,{timeout:150000})
   await p.evaluate(()=>{rtEnterGame('walk');document.exitPointerLock?.()})
-  const report=await p.evaluate(()=>{
-   const key=code=>window.dispatchEvent(new KeyboardEvent('keydown',{code}))
-   rtOpenPanel(true);$('fxToggle').click()
-   const results=[],frames=[]
-   for(const [x,z,X,Z] of [[-64,-68,-64,-92],[0,-160,0,-205],[-80,-330,-80,-355],[70,-318,110,-318]]){
-    cam.position.set(x,6,z).multiplyScalar(siteScale);cam.lookAt(V(X,7,Z).multiplyScalar(siteScale));cam.updateMatrixWorld()
-    for(const p of staticParts)p.o.visible=true
-    if(x===0)window.campusLockedPress({target:screen3,button:0})
-    else screen3.dispatchEvent(new PointerEvent('pointerdown',{button:0,bubbles:true}))
-    window.dispatchEvent(new PointerEvent('pointerup'))
-    for(let i=0;i<52;i++){
-     campusFX.update(.05)
-     if(x===-64&&(i===9||i===51)){
-      render.render(scene,cam)
-      frames.push(screen3.toDataURL('image/jpeg',.93))
-     }
-    }
-    results.push(campusFX.damage)
-   }
-   render.render(scene,cam)
-   const url=screen3.toDataURL('image/jpeg',.9)
-   key('F6');const walk=!campusFX.active
-   key('F6');const restore=campusFX.damage
-   key('F7')
-   return {results,url,frames,walk,restore,reset:campusFX.damage}
-  })
-  const {url,frames,...state}=report
-  frames.forEach((f,i)=>fs.writeFileSync('outputs/web-'+(i?'settled':'burst')+'.jpg',Buffer.from(f.split(',')[1],'base64')))
-  console.log(state)
-  fs.writeFileSync('outputs/destruction-web.jpg',Buffer.from(url.split(',')[1],'base64'))
-  assert(state.walk&&state.restore>0&&!state.reset)
-  assert(state.results.every((v,i)=>v>(state.results[i-1]||0)))
+  for(const view of [1,2]){
+   const result=await p.evaluate(view=>{
+    switchMode(view,false)
+    const keys=['F6','F7'].map(code=>window.dispatchEvent(new KeyboardEvent('keydown',{code,key:code,cancelable:true,bubbles:true})))
+    return {keys,available:typeof campusFX!=='undefined'||!!window.campusLockedPress,
+     launcher:!!scene.getObjectByName('校园沙盒 · 火箭筒'),hint:document.body.textContent.includes('破坏模式')}
+   },view)
+   assert.deepEqual(result,{keys:[true,true],available:false,launcher:false,hint:false})
+  }
   assert.deepEqual(errors,[])
+  console.log('PASS white UI: F6/F7 unbound, no launcher or fire handler')
  }finally{await browser?.close();await gate.stop()}
 })().catch(e=>{console.error(e);process.exitCode=1})

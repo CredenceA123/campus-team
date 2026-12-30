@@ -35,11 +35,17 @@ fs.copyFileSync(path.join(root, 'platform', 'admin.html'), path.join(site, 'admi
 // 白色 UI (index.html) 的导航「绿色ui版」入口与这里的「返回新版白色ui」链接构成双向切换。
 const classicSource = path.join(__dirname, 'classic.html');
 if (fs.existsSync(classicSource)) {
-  const classroomCode = ['classroom-activities.js','teacher647.js','teacher647-actions.js','campus-character-actions.js']
-    .map(name => fs.readFileSync(path.join(root, 'work', name), 'utf8')).join('\n')
-    .replace('TEACHER_FACE_TEXTURE', '/assets/teacher647.jpg')
-    .replace('/*CLASSIC_AVATAR*/', 'setupClassicTeacher');
-  let classicHtml = fs.readFileSync(classicSource, 'utf8').replace('/*CLASSROOM_ACTIVITIES*/', () => classroomCode);
+  // Both web editions use the student controller only. The archived desktop
+  // edition has its own embedded model and portrait.
+  const classroomCode = ['classroom-activities.js','campus-character-actions.js']
+    .map(name => fs.readFileSync(path.join(root, 'work', name), 'utf8')).join('\n');
+  const desks = fs.readFileSync(path.join(root, 'work', 'desk647.js'), 'utf8')
+    .replace('ATLAS_desk647cards', '/assets/desk647cards.jpg')
+    .replace('ATLAS_desk647memories', '/assets/desk647memories.jpg');
+  let classicHtml = fs.readFileSync(classicSource, 'utf8')
+    .replace('/*DESK647*/', () => desks)
+    .replace('/*STUDENT_MOTION*/', () => fs.readFileSync(path.join(root, 'work', 'student-motion.js'), 'utf8'))
+    .replace('/*CLASSROOM_ACTIVITIES*/', () => classroomCode);
   if (!classicHtml.includes('id="classicBackWhite"')) {
     const back = '<a id="classicBackWhite" href="index.html" style="position:fixed;left:14px;bottom:14px;z-index:9999;padding:8px 14px;border-radius:999px;background:#0b2824f2;border:1px solid #f1cb8066;color:#fff3d6;font:13px Microsoft YaHei,sans-serif;text-decoration:none;box-shadow:0 8px 22px #0006">← 返回新版白色ui</a>';
     const at = classicHtml.lastIndexOf('</body>');
@@ -56,6 +62,7 @@ fs.rmSync(assetsDir, { recursive: true, force: true });
 fs.mkdirSync(assetsDir, { recursive: true });
 const copied = [];
 for (const name of fs.readdirSync(path.join(root, 'work'))) {
+  if (name === 'teacher647.jpg') continue;
   if (/^[a-z0-9]+\.jpg$/i.test(name)) {
     fs.copyFileSync(path.join(root, 'work', name), path.join(assetsDir, name));
     copied.push(name);
