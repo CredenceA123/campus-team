@@ -22,6 +22,7 @@ actor.name='学生 · 春秋校服';body.name='骨盆';studentChest.name='躯干
 body.scale.setScalar(humanScale);actor.add(body);body.add(studentChest);studentChest.add(studentHead)
 studentHead.position.set(0,.546,-.013)
 const ponytail=new T.Group()
+/*STUDENT_MOTION*/
 function animateStudent(dt,run,lateral=0,forward=1){
  if(ponytail.visible){
   ponytail.rotation.x+=(-.22-.18*moving*sin(steps*2)-.05*clamp(vy,-5,5)-(vault?.t? .28*sin(vault.t*19):0)-ponytail.rotation.x)*min(1,dt*10)
@@ -113,7 +114,7 @@ function animateStudent(dt,run,lateral=0,forward=1){
  body.rotation.y=-.105*v*cos(phase)
  studentChest.rotation.set(-v*(sprint?.225:.065),.22*v*cos(phase),-.044*v*sin(phase))
  studentHead.rotation.set(.027+.055*v,-.084*v*cos(phase),.029*v*sin(phase))
- for(let {t,thigh,shin,foot,arm,fore} of legs){
+ for(let {t,thigh,shin,foot,arm,fore,wrist,fingers} of legs){
    const p=phase+(t<0?pi:0),front=cos(p),swing=max(0,-sin(p)),lift=(sprint?.263:.136)*swing**1.6*v
    const roll=v*(.11*max(0,front)**6-(sprint?.97:.489)*swing*max(0,-front+.5))
    const ay=.08+lift+max(0,-.188*roll)+max(0,.072*roll)
@@ -128,6 +129,11 @@ function animateStudent(dt,run,lateral=0,forward=1){
    foot.rotation.z=-hipSide
    arm.rotation.set(-.079-v*(front*(sprint?.85:.51)+(sprint?.34:.075)),t*.03,t*(.099+.028*v))
    fore.rotation.set(.175+v*(sprint?1.28:.384)+.116*front*v,0,-t*.163)
+   // Relaxed fingers close on acceleration. The wrist trails the elbow.
+   const trail=sin(p-.38)*v
+   wrist.rotation.set(.075*trail, t*(.052+.12*v),-t*(.042+.056*trail))
+   fingers.rotation.z=-t*(.09+v*(sprint?.59:.19)+.038*trail)
+   fore.rotation.y+=t*trail*(sprint?.14:.058)
    if(mode===2&&sprint){
     const pump=max(0,-front)*v
     arm.rotation.x+=.18*pump
@@ -349,7 +355,7 @@ const studentVariants=(()=>{
  for(let t of [-1,1]){
    const side=t<0?'右':'左',thigh=pivot(body,side+'大腿',t*.1,0,0),shin=pivot(thigh,side+'小腿',0,-.428,0),
      foot=pivot(shin,side+'运动鞋',0,-.397,0),arm=pivot(m,side+'上臂',t*.214,.437,0),fore=pivot(arm,side+'前臂',0,-.303,0)
-   const pant=[[-.461,.056,.06],[-.431,.08,.084],[-.379,.079,.091,-.002],[-.311,.084,.092],[-.18,.088,.102],[-.041,.095,.109],[.035,.087,.096],[.07,.06,.08]]
+   const pant=[[-.461,.056,.06],[-.431,.08,.084],[-.379,.079,.091,-.002],[-.363,.082,.095,.003],[-.35,.078,.089,.002],[-.338,.083,.094,-.001],[-.311,.084,.092],[-.18,.088,.102],[-.041,.095,.109],[.035,.087,.096],[.07,.06,.08]]
    shell(thigh,navy,pant);stripes(thigh,pant,t,.105)
    const leg=[[-.361,.055,.057],[-.335,.076,.076],[-.319,.073,.077],[-.283,.068,.072],[-.26,.073,.078,.004],[-.131,.078,.08,.005],[-.06,.079,.081],[-.012,.082,.084],[.022,.066,.075]]
    oval(shin,navy,0,0,0,.081,.091,.089);shell(shin,navy,leg);stripes(shin,leg,t,.115)
@@ -360,19 +366,13 @@ const studentVariants=(()=>{
    oval(foot,skyBlue,0,.009,-.063,.044,.024,.052,.36)
    for(let j=0;j<3;j++)wire(foot,trim,.0038,[-.038,.013+j*.009,-.103+.015*j],[0,.019+j*.009,-.108+.015*j],[.038,.013+j*.009,-.103+.015*j])
    for(let s of [-1,1])wire(foot,skyBlue,.009,[s*.05,-.041,-.137],[s*.061,-.037,-.073],[s*.054,-.006,-.005],[s*.036,.007,.043])
-   const sleeve=[[-.343,.044,.055],[-.302,.066,.071],[-.236,.066,.074],[-.178,.07,.076],[-.086,.071,.082],[-.007,.072,.084],[.029,.061,.078,0,0,-t*.014],[.047,.052,.069,0,0,-t*.051],[.062,.03,.054,0,0,-t*.112]]
+   const sleeve=[[-.343,.044,.055],[-.302,.066,.071],[-.282,.064,.069,.002],[-.27,.068,.075,-.002],[-.256,.064,.070],[-.236,.066,.074],[-.178,.07,.076],[-.086,.071,.082],[-.007,.072,.084],[.029,.061,.078,0,0,-t*.014],[.047,.052,.069,0,0,-t*.051],[.062,.03,.054,0,0,-t*.112]]
    shell(arm,scarlet,sleeve);stripes(arm,sleeve,t,.225)
    const elbow=[[-.247,.048,.05],[-.231,.06,.061],[-.207,.055,.056],[-.18,.061,.06],[-.131,.062,.064],[-.078,.063,.068],[-.028,.065,.071],[.011,.065,.066],[.049,.05,.054]]
    oval(fore,scarlet,0,0,0,.066,.071,.072);shell(fore,scarlet,elbow);stripes(fore,elbow,t,.205)
    shell(fore,navy,[[-.297,.045,.052],[-.266,.047,.048],[-.239,.051,.053]])
    const wrist=pivot(fore,side+'手腕',0,-.274,0),fingers=pivot(wrist,side+'指节',0,-.076,0)
-   oval(wrist,skin,0,-.044,-.001,.029,.055,.046)
-   oval(wrist,skin,-t*.018,-.043,-.04,.016,.038,.018,.34)
-   for(let j=0;j<4;j++){
-    const len=[.061,.069,.064,.052][j],z=(j-1.5)*.021
-    oval(fingers,skin,-.004*t,-len*.32,z,.012,len*.39,.011,-z*5,0,-t*.12)
-    oval(fingers,skin,-.013*t,-len*.8,z*1.18,.01,len*.28,.01,-z*4,0,-t*.43)
-   }
+   buildStudentHand({wrist,fingers,t,skin,oval,shell})
    legs.push({t,thigh,shin,foot,arm,fore,wrist,fingers})
  }
  ponytail.position.set(0,.204,.124);h.add(ponytail)
@@ -405,11 +405,13 @@ const studentVariants=(()=>{
  for(const [joint,data] of parts){
     const g=new T.BufferGeometry();g.setIndex(data.index)
     for(const name of ['position','color','normal'])g.setAttribute(name,new T.Float32BufferAttribute(data[name==='position'?'xyz':name],3))
+    studentCloth(g,joint)
     const mesh=new T.Mesh(g,uniforms);mesh.receiveShadow=true;mesh.name=joint.name+' · 校服人物';joint.add(mesh)
  }
  return {maleFace,femaleFace,ponytail,get profile(){return profile},chooseStudent}
 })()
 
+const updateStudentCloth=linkStudentCloth()
 const contact=new T.Mesh(plane,ao);contact.rotation.x=-pi/2;contact.scale.set(1.6,1.2,1);contact.position.y=.023;actor.add(contact)
 actor.position.set(0,.09,14)
 
@@ -1832,9 +1834,10 @@ function frame(now){
  if(studentVariants.profile==='girl'&&!riding&&!flying)body.position.y-=.04*humanScale
  basketball.pose(dt)
  classActivities?.pose()
- characterActions?.pose()
+ characterActions?.pose(dt)
  if(riding||flying||air>0)proneTime=0
  if(proneTime>0){proneTime=max(0,proneTime-dt);if(proneTime)recoverStudent(recoveryDuration-proneTime)}
+ updateStudentCloth()
  let back=V(sin(yaw)*cos(pitch),sin(pitch),cos(yaw)*cos(pitch)),viewRoll=0
  if(!onFootView||basketball.busy||classActivities?.busy){
   firstPersonView.stride=firstPersonView.sprint=firstPersonView.glance=firstPersonView.crouch=firstPersonView.landing=0
@@ -1847,8 +1850,7 @@ function frame(now){
  // First-person equipment and the ball are siblings of the avatar.
  actor.visible=true
  studentHead.visible=mode!==2
- body.visible=!characterActions?.teacher&&(mode!==2||onFootView)&&!(riding&&rideType===2)
- characterActions?.visibility(onFootView)
+ body.visible=(mode!==2||onFootView)&&!(riding&&rideType===2)
  for(const {arm} of legs)arm.visible=!onFootView||!hideFpArms
  for(const panel of cockpitTrim)panel.visible=!(flying&&mode===2)
  if(flying&&mode===2){

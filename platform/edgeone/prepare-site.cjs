@@ -43,6 +43,7 @@ if (fs.existsSync(classicSource)) {
     .replace('ATLAS_desk647memories', '/assets/desk647memories.jpg');
   let classicHtml = fs.readFileSync(classicSource, 'utf8')
     .replace('/*DESK647*/', () => desks)
+    .replace('/*STUDENT_MOTION*/', () => fs.readFileSync(path.join(root, 'work', 'student-motion.js'), 'utf8'))
     .replace('/*CLASSROOM_ACTIVITIES*/', () => classroomCode);
   if (!classicHtml.includes('id="classicBackWhite"')) {
     const back = '<a id="classicBackWhite" href="index.html" style="position:fixed;left:14px;bottom:14px;z-index:9999;padding:8px 14px;border-radius:999px;background:#0b2824f2;border:1px solid #f1cb8066;color:#fff3d6;font:13px Microsoft YaHei,sans-serif;text-decoration:none;box-shadow:0 8px 22px #0006">← 返回新版白色ui</a>';
