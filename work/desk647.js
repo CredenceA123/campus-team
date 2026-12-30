@@ -9,7 +9,11 @@ cardAtlas.color.copy(memoryAtlas.color)
 const sixAtlas=jxPhoto('ATLAS_desk647six')
 sixAtlas.roughness=.68
 sixAtlas.color.copy(memoryAtlas.color)
+const detailAtlas=jxPhoto('ATLAS_desk647details')
+detailAtlas.roughness=.53
+detailAtlas.color.copy(memoryAtlas.color)
 function memorySeat(i,j){
+ if(i===6&&j===classRows[2]-2)return 12
  if(i===5&&j===5)return 11
  if(i===4&&j===3)return 5
  if(i===6&&j===1)return 6
@@ -45,7 +49,7 @@ function memoryDesk(id,x,z){
   g.setAttribute('normal',new T.Float32BufferAttribute(normals,3))
   g.setAttribute('uv',new T.Float32BufferAttribute(texcoords,2))
   g.setIndex(indices)
-  put(g,id>=5?sixAtlas:id===4?cardAtlas:memoryAtlas,white,x,y,z,1,1,1)
+  put(g,id===12?detailAtlas:id>=5?sixAtlas:id===4?cardAtlas:memoryAtlas,white,x,y,z,1,1,1)
  }
  // Atlas islands use source pixel coordinates, measured from top left.
  // Tile 6 is the second toy on desk 10.
@@ -54,7 +58,8 @@ function memoryDesk(id,x,z){
   const a=g.attributes.uv
   for(let k=0;k<a.count;k++){
    const [s,t]=sample(a.getX(k),1-a.getY(k))
-   if(id>=5)a.setXY(k,(tile%4+s/size[0])/4,1-(Math.floor(tile/4)+t/size[1])/2)
+   if(id===12)a.setXY(k,s/2394,1-t/2130)
+   else if(id>=5)a.setXY(k,(tile%4+s/size[0])/4,1-(Math.floor(tile/4)+t/size[1])/2)
    else if(id===4)a.setXY(k,s/1280,1-t/553)
    else a.setXY(k,(id===1?1344+s:id===2?s:s*.75)/3072,1-(id===3?1320+t*.75:t)/2304)
   }
@@ -80,11 +85,108 @@ function memoryDesk(id,x,z){
  function quad(l,t,r,q,R,Q,L,T){
   return (a,b)=>[(l+(r-l)*a)*(1-b)+(L+(R-L)*a)*b,(t+(q-t)*a)*(1-b)+(T+(Q-T)*a)*b]
  }
+ if(id===11||id===12){
+  const notebook=mat({map:texture(896,1152,g=>{
+   g.fillStyle='#faf5df';g.fillRect(0,0,896,1152)
+   g.fillStyle='#b6c8ce'
+   for(let h=128;h<1130;h+=64)g.fillRect(42,h,812,2)
+   g.fillStyle='#c89b90';g.fillRect(93,42,2,1050)
+   const notes=id===11?['遗传系谱图 · 错题整理','Ⅰ. 先看亲子关系，再判断显隐性。','双亲正常，女儿患病 → 常染色体隐性','患病个体 aa，正常个体 A_','Ⅱ. 由子代反推亲本','P          Aa    ×    Aa','配子      A、a       A、a','子代      AA   Aa   Aa   aa','表现型    正常  ∶  患病  =  3 ∶ 1','Ⅲ. 注意题目中的条件！','已知正常  →  排除 aa','P（携带者 | 正常） = 2 / 3','易错点：不要直接写成 1 / 2。']:
+   ['三角函数 · 公式整理','sin(α ± β) = sin α cos β ± cos α sin β','cos(α ± β) = cos α cos β ∓ sin α sin β','sin 2α = 2 sin α cos α','cos 2α = 1 − 2 sin² α','例 1   求 sin 75° 的值。','解：sin(45° + 30°)','    = (√6 + √2) / 4','例 2   求 f(x) = sin x + √3 cos x 的值域。','f(x) = 2 sin(x + π/3)','所以  −2 ≤ f(x) ≤ 2','复习：辅助角、周期与对称轴。']
+   notes.forEach((s,i)=>{
+    g.fillStyle=i===0||s.startsWith('例')||s.includes('注意')?'#ac4137':'#254573'
+    g.font=i?'32px KaiTi, serif':'bold 43px KaiTi, serif'
+    g.fillText(s,113,116+64*i+sin(i*3)*3,718)
+   })
+   g.fillStyle='#c74b38';g.fillRect(116,126,400,3)
+  })})
+  const u=id===11?-.143:0
+  if(id===12)box(0,.004,.032,.233,.008,.302,ivory)
+  put(plane,notebook,white,x+u,y+(id===11?.0322:.0085),z+(id===11?.08:.032),id===11?.178:.231,id===11?.229:.298,1,0,-pi/2)
+ }
+ if(id===12){
+  // Three upright portraits, spaced inside a single 15 x 5 cm strip.
+  box(0,.024,-.217,.15,.052,.002,ivory)
+  const portraits=[
+   [950,193,949,763,78,745,111,177],
+   [961,801,939,1352,78,1354,108,779],
+   [936,1448,889,1996,64,1941,99,1394]
+  ]
+  portraits.forEach((corners,i)=>{
+   const u=(i-1)*.049
+   box(u,.025,-.215,.037,.05,.001,white)
+   patch(u,.025,-.2143,.034,.048,quad(...corners))
+  })
+  return finish()
+ }
  if(id===11){
   // The source was taken from the lectern. The photo faces the aisle.
   const paper=0xe3ded2
   box(.139,.003,.035,.252,.006,.327,paper)
-  patch(.139,.0064,.035,.25,.325,quad(1050,847,723,1022,352,665,742,540),true)
+  // Reconstruct a legible practice sheet; the source photograph is oblique.
+  const genetics=mat({map:texture(1024,1408,g=>{
+   g.fillStyle='#f8f5ea';g.fillRect(0,0,1024,1408)
+   const ink='#252c30'
+   function line(x,y,r,b){g.beginPath();g.moveTo(x,y);g.lineTo(r,b);g.stroke()}
+   function txt(s,x,y,n=26,bold=false){
+    g.fillStyle=ink;g.font=(bold?'bold ':'')+n+'px "Microsoft YaHei",sans-serif';g.fillText(s,x,y)
+   }
+   g.strokeStyle=ink;g.lineWidth=2
+   txt('高中生物学     /     遗传与进化',57,69,24)
+   txt('班级 _______    姓名 __________',634,69,22)
+   line(55,89,969,89)
+   txt('遗传系谱图的分析与概率计算',222,158,42,true)
+   txt('19.（14 分）下图为某家族中一种单基因遗传病的系谱图。已知该病',57,228)
+   txt('不伴随新的基因突变，相关基因用 A、a 表示，性状完全外显。',93,272)
+   g.lineWidth=3
+   function symbol(x,y,female,affected,index){
+    g.beginPath()
+    if(female)g.arc(x,y,17,0,Math.PI*2);else g.rect(x-17,y-17,34,34)
+    g.fillStyle=affected?ink:'#f8f5ea';g.fill();g.stroke()
+    if(index)txt(index,x+24,y+9,22)
+   }
+   for(let i=0;i<3;i++)txt(['Ⅰ','Ⅱ','Ⅲ'][i],108,360+123*i,29)
+   line(287,350,469,350);line(378,350,378,410);line(266,410,490,410)
+   line(266,410,266,473);line(490,410,490,473);line(490,473,662,473)
+   line(576,473,576,534);line(482,534,670,534)
+   line(482,534,482,596);line(670,534,670,596)
+   symbol(287,350,false,false,1);symbol(469,350,true,false,2)
+   symbol(266,473,true,true,1);symbol(490,473,false,false,2);symbol(662,473,true,false,3)
+   symbol(482,596,false,true,1);symbol(670,596,true,false,2)
+   ;['正常男性','正常女性','患病男性','患病女性'].forEach((s,i)=>{
+    symbol(786,365+i*63,i%2,i>1);txt(s,822,374+i*63,24)
+   })
+   g.lineWidth=1.6
+   const questions=['（1）该病的遗传方式为 ____________。请写出判断依据。（4 分）',
+    '（2）写出 Ⅱ-2 和 Ⅱ-3 的基因型，并用遗传图解说明。（6 分）',
+    '（3）Ⅲ-2 携带致病基因的概率是多少？请写出计算过程。（4 分）']
+   questions.forEach((s,i)=>{
+    const y=[719,895,1168][i]
+    txt(s,54,y,26,true)
+    for(let j=1;j<=(i===1?4:2);j++)line(77,y+54*j,946,y+54*j)
+   })
+   txt('生物学专项练习     ·     第  6  页',355,1362,21)
+  })})
+  put(plane,genetics,white,x+.14,y+.007,z+.035,.235,.323,1,0,-pi/2)
+  // Red panda on the left notebook, facing the seated student.
+  const fur=0xc95b2e, paws=0x402521, cream=0xffebcb
+  function panda(a,h,b,w,t,d,c){dot(-.174+a,.032+h,.155+b,w,t,d,c)}
+  for(let k=0;k<8;k++)panda(.012+.007*k,.01+.002*k,-.005+.0007*k*k,.009,.009,.009,k%2?0xe99753:0x874130)
+  panda(0,.019,0,.019,.019,.016,paws)
+  panda(0,.024,0,.020,.016,.017,fur)
+  panda(0,.048,.003,.026,.021,.021,fur)
+  for(const s of [-1,1]){
+   panda(s*.019,.064,.003,.009,.011,.007,cream)
+   panda(s*.019,.064,.007,.006,.008,.005,paws)
+   panda(s*.014,.043,.016,.011,.009,.006,cream)
+   panda(s*.01,.048,.021,.004,.005,.003,paws)
+   panda(s*.01,.050,.024,.0013,.0013,.001,white)
+   panda(s*.01,.056,.021,.005,.002,.002,cream)
+   panda(s*.012,.007,.012,.009,.007,.010,paws)
+   panda(s*.015,.021,.012,.006,.009,.006,paws)
+  }
+  panda(0,.041,.023,.01,.007,.005,cream)
+  panda(0,.044,.028,.0035,.0025,.002,paws)
   box(-.143,.012,.081,.242,.024,.241,0xb3a79b)
   for(let n=0;n<4;n++)box(-.143,.024+n*.002,.081,.239,.0018,.24,paper,.012*n)
   patch(-.143,.0316,.081,.232,.235,quad(1256,569,906,400,1128,310,1280,375),true)
@@ -163,6 +265,36 @@ function memoryDesk(id,x,z){
  if(id===10){
   box(-.089,.003,.039,.233,.006,.30,ivory,-.035)
   patch(-.09,.0065,.039,.23,.30,quad(5,728,882,637,1112,1266,6,1266),true)
+  // 23 cm flask. The original print wraps around the front of the shell.
+  const cx=.025,cz=-.161,pink=0xf4c9d4,black=0x252631
+  cyl(cx,.079,cz,.032,.146,pink)
+  dot(cx,.007,cz,.032,.007,.032,pink)
+  const wrap=new T.CylinderGeometry(.03225,.03225,.145,48,1,true,-1.47,2.94)
+  const tex=wrap.attributes.uv
+  for(let i=0;i<tex.count;i++){
+   const a=tex.getX(i),b=tex.getY(i)
+   tex.setXY(i,.5+(578+305*sin((a-.5)*2.94))/2432,1-(2444-1408*b)/2640)
+  }
+  put(wrap,detailAtlas,white,x+cx,y+.079,z+cz,1,1,1)
+  for(const h of [.152,.172])cyl(cx,h,cz,.0307,.0016,0x975e6d)
+  cyl(cx,.162,cz,.031,.018,pink)
+  cyl(cx,.179,cz,.031,.013,pink)
+  cyl(cx,.187,cz,.028,.009,0xffdce3)
+  dot(cx,.191,cz,.028,.006,.028,0xffdce3)
+  for(const [r,d,c] of [[.017,.030,white],[.014,.033,0xc38492],[.012,.034,pink]])
+   put(new T.CylinderGeometry(r,r,.004,32),basic,c,x+cx,y+.172,z+cz+d,1,1,1,0,pi/2)
+  box(cx,.172,cz+.0361,.024,.0007,.0006,0x9c6977)
+  dot(cx,.208,cz,.015,.012,.014,black)
+  dot(cx+.015,.201,cz,.006,.005,.006,black)
+  for(const s of [-1,1]){
+   dot(cx+s*.007,.219,cz,.005,.009,.005,black)
+   dot(cx+s*.005,.207,cz+.012,.005,.005,.002,white)
+   dot(cx+s*.005,.207,cz+.014,.0026,.003,.001,black)
+   dot(cx+s*.005,.198,cz+.009,.004,.003,.005,black)
+  }
+  const strap=new T.CatmullRomCurve3([[.029,.166],[.037,.16],[.047,.081],[.048,.06],[.04,.056],[.035,.08],[.033,.15]].map(([u,h])=>V(u,h,0)))
+  put(new T.TubeGeometry(strap,32,.003,8,false),basic,0xd994ac,x+cx,y,z+cz,1,1,1.85)
+  put(new T.TorusGeometry(.006,.001,8,20),basic,0x888994,x+cx+.031,y+.16,z+cz,1,1,1)
   cyl(-.198,.072,-.165,.033,.144,0x8ab4cf)
   label(-.198,.072,-.165,.0334,.142,[107,8,356,616])
   cyl(-.198,.145,-.165,.033,.003,0xb2b6ba)

@@ -116,14 +116,38 @@
    leg.foot.rotation.set(-hip-knee,0,0)
   }
  }
+ let magnification=1
+ const canZoom=()=>mode===2&&!riding&&!flying
+ const zoomButton=button('firstZoom','放大 · +',()=>setZoom(magnification===4?1:magnification*2))
+ zoomButton.title='第一人称放大或缩小（+ / −），点击循环 1×、2×、4×'
+ function setZoom(value){
+  magnification=canZoom()?clamp(value,1,4):1
+  zoomButton.textContent=magnification===1?'放大 · +':magnification===2?'2× · 放大':'4× · 还原'
+  dirty=true
+ }
  window.__campusCharacterActions={
+  updateZoom(dt){
+   const active=canZoom()
+   if(zoomButton.hidden===active)zoomButton.hidden=!active
+   if(!active&&magnification!==1)setZoom(1)
+   cam.zoom=active?cam.zoom+(magnification-cam.zoom)*(1-Math.exp(-18*dt)):1
+   if(Math.abs(cam.zoom-magnification)<.001)cam.zoom=magnification
+  },
   get eyeOffset(){return cameraOffset},
   get posing(){return !!current},
   apply,
   releasePose(){if(current)finishPose()},
-  reset(){finishPose(false);transition=null},
+  reset(){setZoom(1);cam.zoom=1;finishPose(false);transition=null},
   key(event){
    if(event.target?.closest?.('input,textarea,select,[contenteditable]'))return false
+   if(canZoom()&&!event.ctrlKey&&!event.metaKey&&!event.altKey){
+    const plus=event.code==='Equal'||event.code==='NumpadAdd'
+    if(plus||event.code==='Minus'||event.code==='NumpadSubtract'){
+     event.preventDefault()
+     if(!event.repeat)setZoom(magnification*(plus?2:.5))
+     return true
+    }
+   }
    if(event.code==='KeyZ'&&in647()){
     event.preventDefault();if(!event.repeat)toggleSeat()
     return true

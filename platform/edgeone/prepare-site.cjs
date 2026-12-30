@@ -40,6 +40,7 @@ if (fs.existsSync(classicSource)) {
   const classroomCode = ['classroom-activities.js','campus-character-actions.js']
     .map(name => fs.readFileSync(path.join(root, 'work', name), 'utf8')).join('\n');
   const desks = fs.readFileSync(path.join(root, 'work', 'desk647.js'), 'utf8')
+    .replace('ATLAS_desk647details', '/assets/desk647details.jpg')
     .replace('ATLAS_desk647six', '/assets/desk647six.jpg')
     .replace('ATLAS_desk647cards', '/assets/desk647cards.jpg')
     .replace('ATLAS_desk647memories', '/assets/desk647memories.jpg');

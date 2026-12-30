@@ -7592,7 +7592,7 @@ paceButton.onclick=()=>{setPace(pace+1);paceButton.blur()}
 function easeLook(dt){
  const fraction=1-Math.exp(-dt/.048)
  const dx=lookX*fraction,dy=lookY*fraction
- yaw+=dx;pitch=clamp(pitch+dy,-1.14,1.22)
+ yaw+=dx/cam.zoom;pitch=clamp(pitch+dy/cam.zoom,-1.14,1.22)
  lookX-=dx;lookY-=dy
  if(Math.abs(lookX)<.00001)lookX=0
  if(Math.abs(lookY)<.00001||pitch===1.22||pitch===-1.14)lookY=0
@@ -8563,6 +8563,7 @@ function frame(now){
  cam.near=mode===2&&basketball.showingHands?.035*humanScale:onFootView?.060*humanScale:mode?.16*humanScale:clamp(cam.position.y*.03,.23,14)
  const onFootFov=clamp(2*atan2(.40,cam.aspect)*180/pi,71,86)
  cam.fov=onFootView?onFootFov+3*firstPersonView.sprint*firstPersonView.stride+2*firstPersonView.glance/.148:mode?69:(cam.aspect<.8?63:50)
+ characterActions?.updateZoom(dt)
  cam.near*=siteScale;cam.far*=siteScale;cam.updateProjectionMatrix();sky.position.copy(cam.position).multiplyScalar(siteScale)
  world.visible=!inside&&(mode!==0||cam.position.y>76||(cam.position.z<111&&cam.position.z>-376&&cam.position.x>-286))
  if(now-lastMap>120){chart();lastMap=now;let p=mode?actor.position:target,best=1e6,name='';for(let s of outdoor){let l=Math.hypot(s[1]-p.x,s[2]-p.z);if(l<best){name=s[0];best=l}}
