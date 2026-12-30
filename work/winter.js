@@ -410,6 +410,7 @@ const pavedFootprint=(()=>{
 })()
 function supportsGrass(x,z){
  if(libraryForecourt(x,z))return false
+ if(abs(x-underpassX)<underpassHalf+.8&&z<=underpassZ0+1&&z>=underpassZ1-1)return false
  if(teachingPavement(x,z))return false
  if(isFieldGround(x,z))return false
  if(onCourtDeck(x,z,1.15))return false

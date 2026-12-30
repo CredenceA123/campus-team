@@ -200,13 +200,14 @@ const RT_MOON_SVG = '<svg viewBox="0 0 24 24"><path d="M20.2 15.1A9 9 0 0 1 8.9 
 function rtRangeFill(el, frac) { if (el) el.style.setProperty('--p', rtClamp(frac, 0, 1) * 100 + '%'); }
 function rtUpdateTimeUI() {
   if (!rtState.atm) return;
-  const h = rtState.time, atm = rtAtmo(h), str = rtFmtTime(h);
+  const h = rtState.time, atm = rtState.atm, str = rtFmtTime(h);
   const r = rt$('rtTimeRange'); if (r) { r.value = h; rtRangeFill(r, h / 24); }
   const lab = rt$('rtTimeLabel'); if (lab) lab.textContent = str;
   const flow = rt$('rtFlow'); if (flow) flow.checked = rtState.cfg.flow;
   const t = rt$('time');
   if (t) {
-    t.innerHTML = (atm.sy > -.04 ? RT_SUN_SVG : RT_MOON_SVG) + '<b>' + str + '</b><span>' + atm.period + (rtState.cfg.flow ? ' · 流动' : ' · 暂停') + '</span>';
+    const html = (atm.sy > -.04 ? RT_SUN_SVG : RT_MOON_SVG) + '<b>' + str + '</b><span>' + atm.period + (rtState.cfg.flow ? ' · 流动' : ' · 暂停') + '</span>';
+    if (rtState.timeBtnSig !== html) { rtState.timeBtnSig = html; t.innerHTML = html; }
     t.style.display = 'inline-flex';
   }
 }
@@ -512,7 +513,7 @@ rt$('rtFull').addEventListener('click', e => { e.currentTarget.blur(); rtToggleF
 rt$('rtPanelClose').addEventListener('click', () => rtOpenPanel(false));
 rt$('rtEnter').addEventListener('click', () => chooseEntry('walk'));
 rt$('rtAerial').addEventListener('click', () => chooseEntry('aerial'));
-rt$('time').addEventListener('click', e => { e.preventDefault(); rtCycleTime(); });
+rt$('time').addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); e.currentTarget.blur(); rtCycleTime(); });
 rt$('rtIntro').addEventListener('transitionend', () => { });
 
 const rtDlgEl = rt$('dlg');
@@ -523,6 +524,7 @@ if (rtDlgEl) new MutationObserver(() => {
 
 /* ---------------------- renderer override + bootstrapping ----------------- */
 (function rtBoot() {
+  if (rt$('time')) rt$('time').onclick = null;
   const originalStart = window.__startCampus;
   window.__rtActive = true;
   render.render = function (sc, c) { if (sc === scene && c === cam) rtRenderCurrent(); else RT_RENDER0(sc, c); };

@@ -30,7 +30,14 @@
  drops.frustumCulled=false;drops.visible=false;project.add(drops)
  let wet=false,life=1
  const peers=new Map()
- const cloudVisit=!['localhost','127.0.0.1','[::1]'].includes(location.hostname)
+ const isLocalHost=h=>['localhost','127.0.0.1','[::1]'].includes(h)||/^(10\.\d{1,3}\.\d{1,3}\.\d{1,3}|192\.168\.\d{1,3}\.\d{1,3}|172\.(1[6-9]|2\d|3[01])\.\d{1,3}\.\d{1,3})$/.test(h)
+ const cloudVisit=!isLocalHost(location.hostname)
+ const iceServers=cloudVisit?[
+  {urls:'stun:stun.miwifi.com:3478'},
+  {urls:'stun:stun.qq.com:3478'},
+  {urls:'stun:stun.cloudflare.com:3478'},
+  {urls:'stun:stun.l.google.com:19302'}
+ ]:[]
  let id='',roomCode='',failures=0,latency=0,timer,request,session=0
  const join=button('多人联机',()=>{
   if(roomCode){leave();return}
@@ -45,9 +52,26 @@
  const pose=()=>[actor.position.x,actor.position.y+air*humanScale,actor.position.z,actor.rotation.y]
  const valid=p=>Array.isArray(p)&&p.length===4&&p.every(n=>Number.isFinite(n)&&Math.abs(n)<5000)
  const angle=x=>Math.atan2(Math.sin(x),Math.cos(x))
+ function resetPeerConn(p,isFailure){
+  if(p.pc){
+   p.pc.onicegatheringstatechange=null
+   p.pc.onicecandidate=null
+   p.pc.oniceconnectionstatechange=null
+   p.pc.onconnectionstatechange=null
+   p.pc.ondatachannel=null
+   try{p.pc.close()}catch{}
+  }
+  if(p.ch){p.ch.onopen=null;p.ch.onmessage=null;try{p.ch.close()}catch{}}
+  p.pc=null;p.ch=null;p.received=false;p.signal=null;p.signalSent=false;p.signalSentAt=0;p.busy=false;p.heard=-Infinity
+  if(isFailure){
+   p.retries=(p.retries||0)+1
+   p.retryAt=performance.now()+Math.min(15000,1500*2**(p.retries-1))
+  }
+ }
  function remove(key){
   const p=peers.get(key)
-  peers.delete(key);p.pc?.close();project.remove(p.group)
+  if(!p)return
+  peers.delete(key);resetPeerConn(p,false);project.remove(p.group)
  }
  function leave(){
   session++;clearTimeout(timer);request?.abort()
@@ -67,14 +91,14 @@
   function pair(a,b){nodes.set(a,b);a.children.forEach((c,i)=>pair(c,b.children[i]))}
   pair(body,model)
   const limbs=legs.map(l=>({t:l.t,thigh:nodes.get(l.thigh),shin:nodes.get(l.shin),arm:nodes.get(l.arm)}))
-  const p={key,group,limbs,samples:[],last:-Infinity,heard:-Infinity,phase:0,rtt:0,interval:65}
+  const p={key,group,limbs,samples:[],last:-Infinity,heard:-Infinity,phase:0,rtt:0,interval:65,retries:0,retryAt:0,signalSent:false,signalSentAt:0}
   peers.set(key,p)
   return p
  }
  function receive(p,pos,tick,direct){
   if(!valid(pos)||!Number.isFinite(tick)||tick<=p.last)return
   const now=performance.now(),q=p.samples,prev=q.at(-1)
-  if(prev&&(tick-p.last>1000||Math.hypot(pos[0]-prev.pos[0],pos[2]-prev.pos[2])>12)){
+  if(prev&&(tick-p.last>2200||Math.hypot(pos[0]-prev.pos[0],pos[2]-prev.pos[2])>12)){
    q.length=0;p.group.position.set(...pos.slice(0,3));p.group.rotation.y=pos[3]
   }
   if(q.length)p.interval=.8*p.interval+.2*clamp(tick-p.last,15,500)
@@ -87,54 +111,92 @@
  }
  function attach(p,ch){
   p.ch=ch
+  ch.onopen=()=>{if(peers.get(p.key)===p&&p.ch===ch)p.retries=0}
   ch.onmessage=e=>{
    if(peers.get(p.key)!==p||typeof e.data!=='string'||e.data.length>384)return
    let msg
    try{msg=JSON.parse(e.data)}catch{return}
    if(!msg)return
+   const now=performance.now()
+   p.heard=now
    if(msg.echo===p.ping&&Number.isFinite(msg.echo)){
-    const ms=performance.now()-p.ping
+    const ms=now-p.ping
     p.rtt=p.rtt ? .8*p.rtt+.2*ms : ms;p.ping=null
    }
-   if(Number.isFinite(msg.ping)&&ch.readyState==='open')ch.send(JSON.stringify({echo:msg.ping}))
+   if(Number.isFinite(msg.ping)&&ch.readyState==='open')try{ch.send(JSON.stringify({echo:msg.ping}))}catch{}
    receive(p,msg.pos,msg.tick,true)
   }
  }
  async function negotiate(p,signal){
-  if(!window.RTCPeerConnection||p.busy||p.failed||p.ch?.readyState==='open')return
+  if(!window.RTCPeerConnection||p.busy||p.ch?.readyState==='open')return
   const caller=id<p.key
-  if(!caller&&!signal||p.pc&&(!signal||p.received))return
+  const isNewSignal=!!(signal&&signal!==p.lastRemoteSignal)
+  if(!caller&&isNewSignal&&p.pc&&!connected(p))resetPeerConn(p,false)
+  if(p.retryAt&&performance.now()<p.retryAt)return
+  const useSignal=isNewSignal&&(!caller||!!p.pc)
+  if(!caller&&!useSignal||p.pc&&(!useSignal||p.received))return
   p.busy=true
+  let pc=p.pc
   try{
-   if(!p.pc){
-    const pc=p.pc=new RTCPeerConnection({iceServers:cloudVisit?[{urls:'stun:stun.cloudflare.com:3478'}]:[]})
+   if(!pc){
+    pc=p.pc=new RTCPeerConnection({iceServers})
+    const onState=()=>{
+     if(peers.get(p.key)!==p||p.pc!==pc)return
+     const ice=pc.iceConnectionState,conn=pc.connectionState
+     if(ice==='connected'||ice==='completed'||conn==='connected'){p.retries=0;return}
+     if(ice==='failed'||conn==='failed'||conn==='closed')resetPeerConn(p,true)
+    }
+    pc.oniceconnectionstatechange=onState
+    pc.onconnectionstatechange=onState
     pc.ondatachannel=e=>attach(p,e.channel)
     if(caller)attach(p,pc.createDataChannel('pose',{ordered:false,maxRetransmits:0}))
    }
-   const pc=p.pc
-   if(signal){
+   if(useSignal){
     await pc.setRemoteDescription({type:caller?'answer':'offer',sdp:signal})
-    p.received=true
-    if(caller)return
+    if(peers.get(p.key)!==p||p.pc!==pc)return
+    p.received=true;p.lastRemoteSignal=signal
+    if(caller){p.signal=null;p.signalSent=true;return}
    }
    await pc.setLocalDescription(caller?await pc.createOffer():await pc.createAnswer())
+   if(peers.get(p.key)!==p||p.pc!==pc)return
    if(pc.iceGatheringState!=='complete')await new Promise(resolve=>{
-    const timeout=setTimeout(resolve,1900)
-    pc.onicegatheringstatechange=()=>{if(pc.iceGatheringState==='complete'){clearTimeout(timeout);resolve()}}
+    let done=false,srflxTimer
+    const finish=()=>{
+     if(done)return
+     done=true;clearTimeout(maxTimer);clearTimeout(srflxTimer)
+     pc.onicegatheringstatechange=null;pc.onicecandidate=null
+     resolve()
+    }
+    const maxTimer=setTimeout(finish,900)
+    pc.onicegatheringstatechange=()=>{if(pc.iceGatheringState==='complete')finish()}
+    pc.onicecandidate=e=>{
+     if(!e.candidate){finish();return}
+     if(!srflxTimer&&(e.candidate.type==='srflx'||/ typ srflx\b/.test(e.candidate.candidate||'')))srflxTimer=setTimeout(finish,350)
+    }
    })
-   if(pc.localDescription?.sdp.length<=2500)p.signal=pc.localDescription.sdp
-  }catch{p.failed=true;p.pc?.close()}
-  finally{p.busy=false}
+   if(peers.get(p.key)!==p||p.pc!==pc)return
+   const sdp=pc.localDescription?.sdp
+   if(sdp&&sdp.length<=12000){p.signal=sdp;p.signalSent=false}
+   else resetPeerConn(p,true)
+  }catch{if(peers.get(p.key)===p&&p.pc===pc)resetPeerConn(p,true)}
+  finally{if(p.pc===pc)p.busy=false}
  }
- const connected=p=>p.ch?.readyState==='open'&&performance.now()-p.heard<750
+ const connected=p=>p.ch?.readyState==='open'&&performance.now()-p.heard<1200
  function sendDirect(){
-  if(!roomCode||!mode||inside)return
-  const tick=performance.now()
+  if(!roomCode)return
+  const tick=performance.now(),paused=!mode||inside
   for(const p of peers.values()){
    if(p.ch?.readyState!=='open'||p.ch.bufferedAmount>2048)continue
+   if(paused){
+    if(!p.pingAt||tick-p.pingAt>400){
+     p.ping=p.pingAt=tick
+     try{p.ch.send(JSON.stringify({ping:tick}))}catch{}
+    }
+    continue
+   }
    const msg={tick,pos:pose()}
    if(!p.pingAt||tick-p.pingAt>800){msg.ping=p.ping=p.pingAt=tick}
-   p.ch.send(JSON.stringify(msg))
+   try{p.ch.send(JSON.stringify(msg))}catch{}
   }
  }
  setInterval(sendDirect,1000/30)
@@ -150,8 +212,11 @@
  async function sync(s){
   if(s!==session||!roomCode)return
   if(!mode||inside){timer=setTimeout(()=>sync(s),250);return}
-  const tick=performance.now(),signals={}
-  for(const p of peers.values())if(p.signal&&!connected(p))signals[p.key]=p.signal
+  const tick=performance.now(),signals={},sentSignals=[]
+  for(const p of peers.values()){
+   if(p.signal&&p.signalSent&&!connected(p)&&tick-p.signalSentAt>1500)p.signalSent=false
+   if(p.signal&&!p.signalSent&&!connected(p)){signals[p.key]=p.signal;sentSignals.push([p,p.signal])}
+  }
   request=new AbortController()
   const controller=request,timeout=setTimeout(()=>controller.abort(),3500)
   try{
@@ -161,6 +226,7 @@
    const data=await res.json()
    if(s!==session)return
    if(!res.ok||!Array.isArray(data.peers))throw Error()
+   for(const [p,sig] of sentSignals)if(p.signal===sig){p.signalSent=true;p.signalSentAt=tick}
    failures=0
    const elapsed=performance.now()-tick
    latency=latency ? .8*latency+.2*elapsed : elapsed
@@ -178,7 +244,7 @@
    clearTimeout(timeout)
    if(s===session){
     const direct=peers.size&&[...peers.values()].every(connected)
-    const period=failures?800:direct?1050:cloudVisit?180:50
+    const period=failures?800:direct?1050:cloudVisit?100:40
     timer=setTimeout(()=>sync(s),Math.max(12,period-(performance.now()-tick)))
    }
   }
@@ -187,7 +253,7 @@
   const g=p.group,q=p.samples
   g.visible=!inside
   if(!q.length||inside)return
-  const live=connected(p),time=now-(live?42:clamp(p.interval*.84,40,230))
+  const live=connected(p),time=now-(live?42:clamp(p.interval*.84,40,320))
   while(q.length>2&&q[1].at<=time)q.shift()
   const a=q[0],b=q[1]||a
   const ahead=live?45:Math.min(130,p.interval*.6)

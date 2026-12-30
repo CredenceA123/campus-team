@@ -23,7 +23,7 @@ const assetsDir = path.join(site, 'assets');
 
 execFileSync(process.execPath, ['work/build.cjs'], {
   cwd: root,
-  env: { ...process.env, EDGEONE_ASSETS: '1' },
+  env: { ...process.env, EDGEONE_ASSETS: '1', CAMPUS_NO_EXPLOSIONS: '1' },
   stdio: 'inherit'
 });
 if (!fs.existsSync(outHtml)) throw new Error('build output missing: ' + outHtml);

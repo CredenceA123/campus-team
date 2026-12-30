@@ -708,9 +708,9 @@ function actions(){
  $('ride').textContent=riding?'下车 · E':nearby()?'上车 · E':'召车 · E'
  const hb=$('heliBtn'),bb=$('boomBtn'),pb=$('pcBtn')
  if(hb){hb.hidden=inside||!mode;hb.textContent=flying?'降落 · F':(typeof heliNear==='function'&&heliNear())?'登机 · F':'直升机 · F'}
- if(bb){bb.hidden=inside||!mode||!(flying||(typeof heliOut!=='undefined'&&heliOut))}
+ if(bb){bb.hidden=!!window.__campusNoExplosions||inside||!mode||!(flying||(typeof heliOut!=='undefined'&&heliOut))}
  if(pb){pb.hidden=!mode||!nearClassPc()}
- if(mode)$('help').textContent=flying?'W/S 前后飞行　·　A/D 转向　·　空格上升 / Shift 下降　·　F 降落　·　G 引爆跳机':riding?(rideType===1?'Q 响铃　·　':'')+'W 前进　·　S 刹车 / 倒车　·　A D 转向　·　E 下车　·　F 直升机':'WASD 移动　·　P 切换步速　·　空格跳跃'+(inside?(nearClassPc()?'　·　R 使用多媒体':'')+(abs(actor.position.x)<10?'　·　O 开关门':''):'　·　V 切换车型　·　E 上下车　·　F 直升机')+'　·　M 地图'
+ if(mode)$('help').textContent=flying?'W/S 前后飞行　·　A/D 转向　·　空格上升 / Shift 下降　·　F 降落'+(window.__campusNoExplosions?'':'　·　G 引爆跳机'):riding?(rideType===1?'Q 响铃　·　':'')+'W 前进　·　S 刹车 / 倒车　·　A D 转向　·　E 下车　·　F 直升机':'WASD 移动　·　P 切换步速　·　空格跳跃'+(inside?(nearClassPc()?'　·　R 使用多媒体':'')+(abs(actor.position.x)<10?'　·　O 开关门':''):'　·　V 切换车型　·　E 上下车　·　F 直升机')+'　·　M 地图'
 }
 if($('pcBtn'))$('pcBtn').onclick=e=>{e.currentTarget.blur();if(nearClassPc()&&window.__openClassPc)window.__openClassPc()}
 function mount(){
@@ -835,7 +835,7 @@ function light(){
  sun.target.position.copy(p);sun.position.copy(p).add(sunVec)
  Object.assign(sun.shadow.camera,{left:-r*siteScale,right:r*siteScale,top:r*siteScale,bottom:-r*siteScale,near:1,far:1150*siteScale});sun.shadow.camera.updateProjectionMatrix()
  sun.shadow.normalBias=mode===0?.13:.037;render.shadowMap.needsUpdate=true;dirty=true
- $('time').style.display=inside?'none':'inline-flex';$('time').innerHTML=ico(paths[isNight||isDusk?6:5])+'<span>'+timeLabels[ph]+'</span>'}
+ if(!window.__rtActive){$('time').style.display=inside?'none':'inline-flex';$('time').innerHTML=ico(paths[isNight||isDusk?6:5])+'<span>'+timeLabels[ph]+'</span>'}}
 $('time').onclick=()=>{if(inside)return;timePhase=(timePhase+1)%4;light()}
 const paces=[['正常',1,1],['漫步',.66,.81],['慢步',.4,.63]]
 let pace=0,lookX=0,lookY=0
@@ -998,6 +998,7 @@ function walkY(x,z,reference=actor.position.y){
   return .012+k*dining.height/dining.count
  }
  if(abs(x-garageX)<garageHalf&&((z<=-19&&z>=-54)||(z>=-168&&z<=-133)))return garageLevel(x,z)+.036
+ if(abs(x-underpassX)<underpassHalf&&z<=underpassZ0&&z>=underpassZ1)return underpassLevel(x,z)+.036
  if(x>=-118&&x<=55&&z>=-330&&z<=-270)return max(.043,pavilionStepY(x,z)+.004)
  if(onRoad(x,z))return .111
  if(Math.hypot(x-cx,z-cz)<23)return .085
@@ -1242,7 +1243,7 @@ onkeydown=e=>{if(window.__rtKeyFilter&&window.__rtKeyFilter(e))return;if(window.
  if(skill){e.preventDefault();if(!e.repeat)skill();return}
  if(e.code==='KeyT'&&!e.repeat&&!inside){timePhase=(timePhase+1)%4;light();return}
  if(e.code==='KeyF'){e.preventDefault();if(!e.repeat&&window.heliToggle)heliToggle();return}
- if(e.code==='KeyG'){e.preventDefault();if(!e.repeat&&window.heliExplode)heliExplode();return}
+ if(e.code==='KeyG'){e.preventDefault();if(!window.__campusNoExplosions&&!e.repeat&&window.heliExplode)heliExplode();return}
  if(e.code==='Space'||e.code==='KeyE'){e.preventDefault();keys[e.code]=1;if(!e.repeat){if(e.code==='Space'){if(!flying)jump()}else mount()}return}
  keys[e.code]=1;if(e.code==='KeyN')north();if(e.code==='KeyH')home();if(/^Digit[123]$/.test(e.code))switchMode(+e.key-1)}
 onkeyup=e=>keys[e.code]=0
@@ -1439,7 +1440,6 @@ if(!safeMode){
   meadowTiles.push({o:turf,center:V(x0+w/2,0,z0+d/2),limit:32})
  }
  for(let k=0;k<9;k++)tile(-111+k*10,-187,10,28,forestPlots[0])
- tile(21,-179,23,22,[[21,-166],[29,-179],[43,-169],[32,-159],[23,-157]])
  // Recycle a bounded set of nearby patches, filling the nearest missing ones first.
  const patches=new Map(),pool=[],blade=new T.Object3D()
  fillGrass=p=>{
@@ -1885,6 +1885,6 @@ function frame(now){
  scene.fog.density=inside?.013:mode?.00155:clamp(.19/dist,.00034,.00155)
  scene.fog.density/=siteScale;if(!inside)for(const part of staticParts)part.o.visible=!mode||flying||part.center.distanceToSquared(cam.position)<part.limit*part.limit
  for(const tile of meadowTiles)tile.o.visible=!inside&&!snowy&&tile.center.distanceToSquared(cam.position)<max(tile.limit,grassRadius.value+16)**2
- fillGrass(cam.position);fillDistantGrass(cam.position);drift(cam.position);blowLeaves(cam.position,dt);cam.position.multiplyScalar(siteScale);winterFrame(dt);updateDriveAudio();captureClassroom();window.updateCampusFX?.(dt);window.visitFrame?.(dt);renderCampusView(onFootView);window.visitPhoto?.();renderedWinterFrames++;dirty=false}
+ fillGrass(cam.position);fillDistantGrass(cam.position);drift(cam.position);blowLeaves(cam.position,dt);cam.position.multiplyScalar(siteScale);winterFrame(dt);updateDriveAudio();captureClassroom();window.updateCampusFX?.(dt);window.updateFireworks?.(dt);window.visitFrame?.(dt);renderCampusView(onFootView);window.visitPhoto?.();renderedWinterFrames++;dirty=false}
  requestAnimationFrame(frame)}
 window.__startCampus=()=>Promise.all(jxMaps).then(()=>{home(true);actor.position.set(0,walkY(0,14),14);yaw=0;pitch=.08;switchMode(1,false);last=fpsLast=performance.now();frame(last);$('load').style.display='none';window.ready=true})

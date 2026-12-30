@@ -3,6 +3,7 @@ const fs = require('fs');
 const read = s => fs.readFileSync('work/' + s, 'utf8');
 let scene = read('scene.js');
 const edgeAssets = process.env.EDGEONE_ASSETS === '1';
+const noExplosions = process.env.CAMPUS_NO_EXPLOSIONS === '1';
 scene = scene.replace(/INK_([0-8])/g, (_, i) => fs.readFileSync('work/ink' + i + '.png').toString('base64'));
 scene = scene.replace('GATE_CONTOURS', () => read('glyphs.json'));
 scene = scene.replace(/ATLAS_(\w+)/g, (_, id) => edgeAssets ? '/assets/' + id + '.jpg' : fs.readFileSync('work/' + id + '.jpg').toString('base64'));
@@ -15,8 +16,16 @@ const studio = classic.match(/;\(function jxyzCharacterCustomization\(T\)[\s\S]*
 if (!studio) throw Error('Missing character studio in classic.html');
 // The white edition shares student actions and has no guest avatar or portrait.
 const characterActions = read('campus-character-actions.js');
-const code = [scene, read('play.js'), read('basketball.js'), read('heli.js'), winter, read('ambience.js'), read('music.js'), read('donate.js'), read('gate.js'), read('rt/rt_core.js'), read('rt/rt_world.js'), read('rt/rt_ui.js'), read('destruction.js'), read('visit.js'), studio[0], read('classroom-activities.js'), characterActions].join('\n');
+const fireworks = fs.existsSync('work/fireworks.js') ? read('fireworks.js') : '';
+const code = [
+  noExplosions ? 'window.__campusNoExplosions=true;' : '',
+  scene, read('play.js'), read('basketball.js'), read('heli.js'), winter, read('ambience.js'),
+  read('music.js'), read('donate.js'), read('gate.js'), read('rt/rt_core.js'), read('rt/rt_world.js'),
+  read('rt/rt_ui.js'), noExplosions ? '' : read('destruction.js'), fireworks, read('visit.js'),
+  studio[0], read('classroom-activities.js'), characterActions
+].filter(Boolean).join('\n;\n');
 let html = read('page.html');
+if (noExplosions) html = html.replace(/<button id="boomBtn"[^>]*>[\s\S]*?<\/button>/, '');
 const bodyAt = html.indexOf('<body>');
 if (bodyAt < 0) throw new Error('page.html missing <body>');
 html = html.slice(0, bodyAt + 6) + '\n' + read('gate.fragment.html') + html.slice(bodyAt + 6);

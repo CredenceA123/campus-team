@@ -205,7 +205,12 @@ async function route(req, res) {
     const peers=[]
     for(const [key,p] of visitors)if(key!==id&&p.room===room)peers.push(visitPeer(p,id))
     if(peers.length>=12)return json(res,409,{error:'full'})
-    visitors.set(id,{id,room,time:now,pos,tick:Number.isFinite(tick)?tick:undefined,signals:visitSignals(signals)})
+    const activeIds=new Set(peers.map(x=>x.id))
+    const prev=visitors.get(id)
+    const kept=prev?.room===room&&prev.signals?Object.fromEntries(Object.entries(prev.signals).filter(([k])=>activeIds.has(k))):undefined
+    const incoming=visitSignals(signals)
+    const merged=incoming||kept?Object.assign({},kept,incoming):undefined
+    visitors.set(id,{id,room,time:now,pos,tick:Number.isFinite(tick)?tick:undefined,signals:merged})
     return json(res,200,{peers})
   }
 
@@ -420,11 +425,11 @@ function visitPeer(p,id){
   const peer={id:p.id,pos:p.pos}
   if(Number.isFinite(p.tick))peer.tick=p.tick
   const offer=p.signals?.[id]
-  if(typeof offer==='string'&&offer.length<=2500)peer.signal=offer
+  if(typeof offer==='string'&&offer.length<=12000)peer.signal=offer
   return peer
 }
 function visitSignals(signals){
   if(!signals||typeof signals!=='object')return
-  const entries=Object.entries(signals).filter(([k,v])=>/^[a-f0-9]{16}$/.test(k)&&typeof v==='string'&&v.length<=2500)
+  const entries=Object.entries(signals).filter(([k,v])=>/^[a-f0-9]{16}$/.test(k)&&typeof v==='string'&&v.length<=12000)
   return entries.length?Object.fromEntries(entries.slice(0,11)):undefined
 }
