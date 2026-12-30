@@ -39,7 +39,11 @@ if (fs.existsSync(classicSource)) {
     .map(name => fs.readFileSync(path.join(root, 'work', name), 'utf8')).join('\n')
     .replace('TEACHER_FACE_TEXTURE', '/assets/teacher647.jpg')
     .replace('/*CLASSIC_AVATAR*/', 'setupClassicTeacher');
-  let classicHtml = fs.readFileSync(classicSource, 'utf8').replace('/*CLASSROOM_ACTIVITIES*/', () => classroomCode);
+  const desks = fs.readFileSync(path.join(root, 'work', 'desk647.js'), 'utf8')
+    .replace('ATLAS_desk647memories', '/assets/desk647memories.jpg');
+  let classicHtml = fs.readFileSync(classicSource, 'utf8')
+    .replace('/*DESK647*/', () => desks)
+    .replace('/*CLASSROOM_ACTIVITIES*/', () => classroomCode);
   if (!classicHtml.includes('id="classicBackWhite"')) {
     const back = '<a id="classicBackWhite" href="index.html" style="position:fixed;left:14px;bottom:14px;z-index:9999;padding:8px 14px;border-radius:999px;background:#0b2824f2;border:1px solid #f1cb8066;color:#fff3d6;font:13px Microsoft YaHei,sans-serif;text-decoration:none;box-shadow:0 8px 22px #0006">← 返回新版白色ui</a>';
     const at = classicHtml.lastIndexOf('</body>');

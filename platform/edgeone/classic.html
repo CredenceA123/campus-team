@@ -5805,7 +5805,7 @@ function rotatingBlades(x,y,z,wallFan,speed){
 const spacing647=1.3, rowGrowth=7*.876*(spacing647-1), extra647=rowGrowth-1
 const rearExtension=5.5+extra647,rearDoor=9.06+extra647,chipCount=18
 const classRows=[7,8,7],classDesks=[],classAC=[-.27,2.65]
-const classroomSeats=[],teacherStool={x:2.05,z:-3.42,top:.625,yaw:pi}
+const classroomSeats=[]
 const classPaint=surface(`
  vec3 face=abs(inverseTransformDirection(normal,viewMatrix));
  vec2 p=vec2(face.x>face.z?wp.z:wp.x,wp.y);
@@ -5890,7 +5890,7 @@ function interiorHit(x,z,camera=false,eyeY=null){
 
   if(rect(2.86,10.02+extra647,.516,.404)||rect(-2.92,3.84+rowGrowth,1.02,.46)||rect(-.65,4.62+rearExtension,6.18,.52)||rect(3.681,7.91+extra647,.39,.87)||rect(lectern.x,lectern.z,lectern.w,lectern.d))return true
   const radius=camera?pad:.17
-  if(Math.hypot(x-.89,z-4.085-rowGrowth)<radius+.147||Math.hypot(x-teacherStool.x,z-teacherStool.z)<radius+.147)return true
+  if(Math.hypot(x-.89,z-4.085-rowGrowth)<radius+.147)return true
   for(const [cx,cz,inverted,sx,sz,c,s] of classDesks){
    if(abs(cx-x)>.55||abs(cz-z)>.95)continue
    if(Math.hypot(max(0,abs((cx-x)*c-(cz-z)*s)-.29),max(0,abs((cx-x)*s+(cz-z)*c)-.22))<radius)return true
@@ -6347,16 +6347,20 @@ function interiorHit(x,z,camera=false,eyeY=null){
    ],true)
   }
  }
+ /*DESK647*/
  for(let i=0;i<9;i++)for(let j=0;j<classRows[Math.floor(i/3)];j++){
   const group=Math.floor(i/3),col=i%3-1
-  const x=(group-1)*2.768+col*(.586+.069*spacing647)+.048*sin(5*j+group*2)+jitter(.018)
-  const z=-2.51+j*.876*spacing647+(j?jitter(.183):.036+jitter(.096))
+  // Clear the window pillar and keep the corner seat closest to the rear door.
+  const memory=memorySeat(i,j)
+  const inset=group===0&&j===3?.12-.014*i:0
+  const x=(group-1)*2.768+col*(.586+.069*spacing647)+.048*sin(5*j+group*2)+jitter(.018)+inset
+  const z=-2.51+j*.876*spacing647+(j?jitter(.183):.036+jitter(.096))+(memory===2?.16:0)
   const angle=.112*sin(i*4.3+j*9.1)
   const turnDesk=new T.Matrix4().makeRotationY(angle)
   turnDesk.setPosition(x-x*cos(angle)-z*sin(angle),0,z+x*sin(angle)-z*cos(angle))
   deskTransform=turnDesk
 
-  const flip=j>=3&&((i===0||i===8)&&j%2===0||j===4&&i===4)
+  const flip=!memory&&j>=3&&((i===0||i===8)&&j%2===0||j===4&&i===4)
   B(x,.748,z,.586,.04,.444,enamel);B(x,.774,z,.58,.019,.438,0xe3b772,0,honeyWood)
   B(x,.5,z,.532,.026,.397,metal);B(x,.623,z-.189,.533,.232,.025,edge)
   for(const t of [-1,1]){
@@ -6367,8 +6371,8 @@ function interiorHit(x,z,camera=false,eyeY=null){
     Y(x+t*.253,.785,z+d*.183,.007,.004,0x67523c)
    }
   }
-  let sx=flip?x:x+jitter(.236)
-  let sz=flip?z:z+((i+j)%4===0?.24:j===6&&group!==1?.54:.452)+jitter(.104)
+  let sx=flip||memory===2?x:x+jitter(.236)
+  let sz=memory===2?z+.48:flip?z:z+((i+j)%4===0?.24:j===6&&group!==1?.54:.452)+jitter(.104)
   deskTransform=null
   if(i===5&&j===7){
    sx=.49;sz=4.12+rowGrowth
@@ -6403,6 +6407,7 @@ function interiorHit(x,z,camera=false,eyeY=null){
   }
   for(const t of [-1,1])for(let k=0;k<4;k++)B(x+t*.263,.322+k*.04,z+.188,.009,.009,.003,ink)
   shade(x,z+.09,.94,.86,.009)
+  if(memory){memoryDesk(memory,x,z);continue}
   if(flip)continue
   const id=['2/1','4/7','5/3','6/1'].indexOf(i+'/'+j)+1
   if(id){personal(x,z,id);continue}
@@ -6439,8 +6444,6 @@ function interiorHit(x,z,camera=false,eyeY=null){
  deskTransform=null
  stool(-3.22,3.75+rowGrowth,false,.59)
  classroomSeats.push({x:-3.22,z:3.75+rowGrowth,top:.466,yaw:-pi/2})
- stool(teacherStool.x,teacherStool.z,false,teacherStool.yaw,rostrum.top+.007)
- classroomSeats.push(teacherStool)
  stool(-2.62,3.92+rowGrowth,false,-.21)
  for(let k=0;k<12;k++)B(-2.62+jitter(.061),.49+k*.013,3.92+rowGrowth+jitter(.02),.294,.012,.246,cream,jitter(.37))
  // 教室后方与宿舍共用的三国杀卡牌程序贴图与摆放函数

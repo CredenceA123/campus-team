@@ -1,7 +1,7 @@
 require('fs').mkdirSync('outputs', { recursive: true });
 const fs = require('fs');
 const read = s => fs.readFileSync('work/' + s, 'utf8');
-let scene = read('scene.js');
+let scene = read('scene.js').replace('/*DESK647*/', () => read('desk647.js'));
 const edgeAssets = process.env.EDGEONE_ASSETS === '1';
 scene = scene.replace(/INK_([0-8])/g, (_, i) => fs.readFileSync('work/ink' + i + '.png').toString('base64'));
 scene = scene.replace('GATE_CONTOURS', () => read('glyphs.json'));
