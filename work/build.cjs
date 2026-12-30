@@ -15,7 +15,7 @@ const studio = classic.match(/;\(function jxyzCharacterCustomization\(T\)[\s\S]*
 if (!studio) throw Error('Missing character studio in classic.html');
 // The white edition shares student actions and has no guest avatar or portrait.
 const characterActions = read('campus-character-actions.js');
-const code = [scene, read('play.js'), read('basketball.js'), read('heli.js'), winter, read('ambience.js'), read('music.js'), read('donate.js'), read('gate.js'), read('rt/rt_core.js'), read('rt/rt_world.js'), read('rt/rt_ui.js'), read('destruction.js'), read('visit.js'), studio[0], read('classroom-activities.js'), characterActions].join('\n');
+const code = [scene, read('play.js'), read('basketball.js'), read('heli.js'), winter, read('ambience.js'), read('music.js'), read('donate.js'), read('gate.js'), read('rt/rt_core.js'), read('rt/rt_world.js'), read('rt/rt_ui.js'), read('visit.js'), studio[0], read('classroom-activities.js'), characterActions].join('\n');
 let html = read('page.html');
 const bodyAt = html.indexOf('<body>');
 if (bodyAt < 0) throw new Error('page.html missing <body>');
