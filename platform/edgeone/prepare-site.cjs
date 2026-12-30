@@ -35,10 +35,10 @@ fs.copyFileSync(path.join(root, 'platform', 'admin.html'), path.join(site, 'admi
 // 白色 UI (index.html) 的导航「绿色ui版」入口与这里的「返回新版白色ui」链接构成双向切换。
 const classicSource = path.join(__dirname, 'classic.html');
 if (fs.existsSync(classicSource)) {
-  const classroomCode = ['classroom-activities.js','teacher647.js','teacher647-actions.js','campus-character-actions.js']
-    .map(name => fs.readFileSync(path.join(root, 'work', name), 'utf8')).join('\n')
-    .replace('TEACHER_FACE_TEXTURE', '/assets/teacher647.jpg')
-    .replace('/*CLASSIC_AVATAR*/', 'setupClassicTeacher');
+  // Both web editions use the student controller only. The archived desktop
+  // edition has its own embedded model and portrait.
+  const classroomCode = ['classroom-activities.js','campus-character-actions.js']
+    .map(name => fs.readFileSync(path.join(root, 'work', name), 'utf8')).join('\n');
   const desks = fs.readFileSync(path.join(root, 'work', 'desk647.js'), 'utf8')
     .replace('ATLAS_desk647memories', '/assets/desk647memories.jpg');
   let classicHtml = fs.readFileSync(classicSource, 'utf8')
@@ -60,6 +60,7 @@ fs.rmSync(assetsDir, { recursive: true, force: true });
 fs.mkdirSync(assetsDir, { recursive: true });
 const copied = [];
 for (const name of fs.readdirSync(path.join(root, 'work'))) {
+  if (name === 'teacher647.jpg') continue;
   if (/^[a-z0-9]+\.jpg$/i.test(name)) {
     fs.copyFileSync(path.join(root, 'work', name), path.join(assetsDir, name));
     copied.push(name);
