@@ -21,8 +21,12 @@ const assert=require('node:assert/strict')
    await send(0,8,false,{tick:101,signals:{[ids[1]]:'to-1',[ids[2]]:'private'}})
    assert.deepEqual(await send(1,9),[{id:ids[0],pos:[8,0,2,1],tick:101,signal:'to-1'}])
    assert.deepEqual(await send(2,1),[])
-   await send(0,8,false,{tick:102,signals:{[ids[1]]:'x'.repeat(2501)}})
-   assert.deepEqual(await send(1,10),[{id:ids[0],pos:[8,0,2,1],tick:102}])
+   await send(0,8,false,{tick:102,signals:{[ids[1]]:'x'.repeat(12001)}})
+   assert.deepEqual(await send(1,10),[{id:ids[0],pos:[8,0,2,1],tick:102,signal:'to-1'}])
+   for(const act of [[0,-91],[0,-92],[0,-88,3,4,251,21,13,1]]){
+    await send(0,8,false,{tick:103,act})
+    assert.deepEqual((await send(1,10))[0].act,act)
+   }
    await send(0,0,true)
    assert.deepEqual(await send(1,11),[])
   }

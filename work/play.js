@@ -583,7 +583,7 @@ function ringBell(){
 }
 $('bell').onclick=e=>{e.currentTarget.blur();ringBell()}
 function chooseVehicle(){
- if(riding||inside||flying||!mode)return
+ if(window.rideSeat?.active||riding||inside||flying||!mode)return
  rideType=(rideType+1)%3
  $('vehicle').textContent=rideNames[rideType]+' · V'
  actions();dirty=true
@@ -701,7 +701,10 @@ function park(step){
 }
 function resetMotion(){vault=null;basketball.stop();park(false);if(window.heliReset)heliReset();air=vy=speed=0}
 function nearClassPc(){
- return inside&&roomName==='教室'&&Math.hypot(actor.position.x,actor.position.z+3.6)<4.2
+ if(!inside||!mode||roomName!=='教室'||window.__isClassPcOpen?.())return false
+ // Distance to the nearest point on the 2.27-wide screen, in player metres.
+ const {x,z}=actor.position
+ return z>=-4.606&&Math.hypot(max(0,abs(x)-1.135),z+4.606)<=humanScale
 }
 function actions(){
  $('bell').hidden=!(riding&&rideType===1)
@@ -710,12 +713,14 @@ function actions(){
  $('ride').textContent=riding?'下车 · E':nearby()?'上车 · E':'召车 · E'
  const hb=$('heliBtn'),bb=$('boomBtn'),pb=$('pcBtn')
  if(hb){hb.hidden=inside||!mode;hb.textContent=flying?'降落 · F':(typeof heliNear==='function'&&heliNear())?'登机 · F':'直升机 · F'}
- if(bb){bb.hidden=!!window.__campusNoExplosions||inside||!mode||!(flying||(typeof heliOut!=='undefined'&&heliOut))}
+ if(bb){bb.hidden=inside||!mode||!(flying||(typeof heliOut!=='undefined'&&heliOut))}
  if(pb){pb.hidden=!mode||!nearClassPc()}
- if(mode)$('help').textContent=flying?'W/S 前后飞行　·　A/D 转向　·　空格上升 / Shift 下降　·　F 降落'+(window.__campusNoExplosions?'':'　·　G 引爆跳机'):riding?(rideType===1?'Q 响铃　·　':'')+'W 前进　·　S 刹车 / 倒车　·　A D 转向　·　E 下车　·　F 直升机':'WASD 移动　·　P 切换步速　·　空格跳跃'+(inside?(nearClassPc()?'　·　R 使用多媒体':'')+(abs(actor.position.x)<10?'　·　O 开关门':''):'　·　V 切换车型　·　E 上下车　·　F 直升机')+'　·　M 地图'
+ if(mode)$('help').textContent=flying?'W/S 前后飞行　·　A/D 转向　·　空格上升 / Shift 下降　·　F 降落'+('　·　G 引爆跳机'):riding?(rideType===1?'Q 响铃　·　':'')+'W 前进　·　S 刹车 / 倒车　·　A D 转向　·　E 下车　·　F 直升机':'WASD 移动　·　P 切换步速　·　空格跳跃'+(inside?(nearClassPc()?'　·　R 使用多媒体':'')+(abs(actor.position.x)<10?'　·　O 开关门':''):'　·　V 切换车型　·　E 上下车　·　F 直升机')+'　·　M 地图'
 }
 if($('pcBtn'))$('pcBtn').onclick=e=>{e.currentTarget.blur();if(nearClassPc()&&window.__openClassPc)window.__openClassPc()}
 function mount(){
+ if(window.rideSeat?.active)return window.rideSeat.exit()
+ if(proneTime>0)return
  if(vault||inside||flying||air||vy||basketball.busy)return
  if(!mode)switchMode(1)
  if(riding)park(true)
@@ -772,6 +777,7 @@ function advanceVault(dt){
  if(t>=1){p.copy(end);vault=null;stepSound(0,true)}
 }
 function jump(){
+ if(window.rideSeat?.active)return
  if(proneTime>0)return
  if(vault)return
  unlockCampusAudio()
@@ -920,14 +926,26 @@ for(let {area,base,g,m,inst} of batches.values()){
  const f=(g===cube||g.userData.holly) ? .5 : 1
  if(g!==cube&&abs(e[5])<Math.hypot(e[4],e[6]))continue
  let o={x,z,w:w*f,d:d*f,c:e[0]/w,s:-e[2]/w,top:y+hh,bottom:y-hh,round:g!==cube&&!g.userData.holly,teaching}
+ if(teachingFurniture.has(mat))o.furniture=teachingFurniture.get(mat)
  if(half===1&&o.w>2.5)continue
  registerObstacle(o)
  }
 }
+// Use the actual seat mesh in the current spatial cell, including its storey.
+function teachingSeat(x,z,reference){
+ const cell=buckets.get(cellKey(x,z))
+ if(cell)for(const o of cell){
+  if(o.furniture!=='seat'||abs(reference-o.top)>.5)continue
+  if(max(0,abs(x-o.x)-o.w)**2+max(0,abs(z-o.z)-o.d)**2<stoolPad**2)return o
+ }
+}
 function walkY(x,z,reference=actor.position.y){
- if(inside)return classroomFloor(x,z)
+ if(inside){
+  const seat=stoolAt(x,z,stoolPad)
+  return seat&&!seat.occupied?stoolTop:classroomFloor(x,z)
+ }
  const teachingY=teachingWalkHeight(x,z,reference)
- if(teachingY!==null)return teachingY
+ if(teachingY!==null)return teachingSeat(x,z,teachingY)?.top??teachingY
  // Feet rest on the submerged floor, keeping the coping jumpable in both directions.
  if(abs(x)<=5.65)for(const centre of plazaPools){
   const dz=abs(z-centre)
@@ -1009,7 +1027,7 @@ function walkY(x,z,reference=actor.position.y){
  return .036
 }
 function hit(x,z,camera=false,eyeY=null,skip=null,floorY=null){
- if(inside)return interiorHit(x,z,camera,eyeY)
+ if(inside)return interiorHit(x,z,camera,eyeY,actor.position.y+air*humanScale)
  if(!camera&&bikeHit(x,z,skip))return true
  if(x< -280||x>(abs(z+277)<6?146:abs(z+269)<16?140.5:136.4)||z< -433||z>27)return true
  if(window.campusDamageAt?.(x,eyeY??walkY(x,z)+1,z))return false
@@ -1017,8 +1035,9 @@ function hit(x,z,camera=false,eyeY=null,skip=null,floorY=null){
   if(abs(z-door.z)<.29&&abs(x-door.x)<.9&&abs(x-door.x)+.2>.87*(1-cos(door.open*pi/2))&&(eyeY??floorY??actor.position.y)<2.9)return true
  }
  const list=buckets.get(cellKey(x,z));if(!list)return false
- const rad=(camera?.19:.36)*(riding?1:humanScale)
+ const bodyRadius=(camera?.19:.36)*(riding?1:humanScale)
  for(let o of list){
+ const rad=!camera&&o.furniture&&!riding?(o.furniture==='desk'?.134:stoolPad):bodyRadius
 
  if(o.teaching&&!camera){
   const foot=floorY??walkY(x,z)
@@ -1049,7 +1068,7 @@ function move(dx,dz){
  function tryAdvance(a,b){
  const y=walkY(a,b,p.y),rise=y-p.y
  // Keep feet on the active flight at the open side of a stairwell.
- if(rise<-.33&&p.y>1.5&&underTeachingRoof(p.x,p.z)&&underTeachingRoof(a,b))return
+ if(rise<-.33&&p.y>1.5&&!teachingSeat(p.x,p.z,p.y)&&underTeachingRoof(p.x,p.z)&&underTeachingRoof(a,b))return
  if(hit(a,b,false,null,null,y))return
  if(riding?abs(rise)>.28:rise>max(.325,air*humanScale+.018))return
  // Preserve absolute foot height when jumping onto a ledge or leaving it.
@@ -1245,7 +1264,7 @@ onkeydown=e=>{if(window.__rtKeyFilter&&window.__rtKeyFilter(e))return;if(window.
  if(skill){e.preventDefault();if(!e.repeat)skill();return}
  if(e.code==='KeyT'&&!e.repeat&&!inside){timePhase=(timePhase+1)%4;light();return}
  if(e.code==='KeyF'){e.preventDefault();if(!e.repeat&&window.heliToggle)heliToggle();return}
- if(e.code==='KeyG'){e.preventDefault();if(!window.__campusNoExplosions&&!e.repeat&&window.heliExplode)heliExplode();return}
+ if(e.code==='KeyG'){e.preventDefault();if(!e.repeat&&window.heliExplode)heliExplode();return}
  if(e.code==='Space'||e.code==='KeyE'){e.preventDefault();keys[e.code]=1;if(!e.repeat){if(e.code==='Space'){if(!flying)jump()}else mount()}return}
  keys[e.code]=1;if(e.code==='KeyN')north();if(e.code==='KeyH')home();if(/^Digit[123]$/.test(e.code))switchMode(+e.key-1)}
 onkeyup=e=>keys[e.code]=0
@@ -1787,7 +1806,7 @@ function frame(now){
  characterActions?.prepare(dx,dz)
  const classActivities=window.__classroomActivities
  classActivities?.advance(dt)
- const walking=mode&&!riding&&!flying
+ const walking=mode&&!riding&&!flying&&!window.rideSeat?.active
  paceButton.hidden=!walking
  if(walking&&mode===2){
   lookX+=dt*((keys.ArrowLeft||0)-(keys.ArrowRight||0))*1.9
@@ -1810,7 +1829,9 @@ function frame(now){
   if(air<=0){landed=max(0,-vy);if(vy< -2.4&&!riding)stepSound(0,true);air=vy=0;if(typeof heliFall!=='undefined'&&heliFall){heliFall=false;proneTime=recoveryDuration;moving=0};if(!inside)actor.position.y=walkY(actor.position.x,actor.position.z);actions()}
   dirty=true
  }
- if(vault)advanceVault(dt)
+ const passenger=window.rideSeat?.step(dt)
+ if(passenger){moving=0;dirty=true}
+ else if(vault)advanceVault(dt)
  else if(flying)flyHeli(dt,dx,dz)
  else if(riding)drive(dt,dx,dz)
  else if(!proneTime&&!basketball.busy&&!classActivities?.busy&&len>.05&&move(dx*spd,dz*spd)){steps+=dt*(run?9.7:8*gait[2]);moving+=(gait[1]/gait[2]-moving)*(1-Math.exp(-dt*13))}
@@ -1823,7 +1844,7 @@ function frame(now){
  if(proneTime>0)dirty=true
  if(dirty){
  if(mode&&inside&&$('pcBtn')){const showPc=nearClassPc();if($('pcBtn').hidden===showPc){$('pcBtn').hidden=!showPc;actions()}}
- if(mode&&!inside&&!riding&&!flying){let label=nearby()?'上车 · E':'召车 · E';if($('ride').textContent!==label)$('ride').textContent=label;if($('heliBtn')&&typeof heliNear==='function'){let hl=heliNear()?'登机 · F':'直升机 · F';if($('heliBtn').textContent!==hl)$('heliBtn').textContent=hl}}
+ if(mode&&!inside&&!riding&&!flying){let label=passenger?'离座 · E':nearby()?'上车 · E':'召车 · E';if($('ride').textContent!==label)$('ride').textContent=label;if($('heliBtn')&&typeof heliNear==='function'){let hl=heliNear()?'登机 · F':'直升机 · F';if($('heliBtn').textContent!==hl)$('heliBtn').textContent=hl}}
  basketball.advance(dt,run)
  const onFootView=mode===2&&walking
  const steerView=onFootView&&!basketball.busy&&!classActivities?.busy&&!vault&&!proneTime
@@ -1839,6 +1860,7 @@ function frame(now){
  characterActions?.pose(dt)
  if(riding||flying||air>0)proneTime=0
  if(proneTime>0){proneTime=max(0,proneTime-dt);if(proneTime)recoverStudent(recoveryDuration-proneTime)}
+ window.rideSeat?.pose()
  updateStudentCloth()
  let back=V(sin(yaw)*cos(pitch),sin(pitch),cos(yaw)*cos(pitch)),viewRoll=0
  if(!onFootView||basketball.busy||classActivities?.busy){
@@ -1847,6 +1869,7 @@ function frame(now){
  const hideFpArms=basketball.showingHands||(typeof campusFX!=='undefined'&&campusFX.showingView)
  if(!mode){cam.position.copy(target).addScaledVector(back,dist);cam.position.y=max(2.1,cam.position.y);cam.lookAt(target)}
  else{let p=actor.position.clone();if(studentVariants.profile==='girl'&&!riding&&!flying)p.y-=.07*humanScale;p.y+=humanScale*(air+(mode===2?1.63:1.36))+(riding?.17:flying?.28:0)+(characterActions?.eyeOffset??0)+(mode===2?(classActivities?.eyeRise??0):0);let d=0
+ if(passenger)p.y=actor.position.y+(mode===2?.54:.4)
  basketball.camera(p,back)
  cockpit.visible=riding&&mode===2&&rideType!==2
  // First-person equipment and the ball are siblings of the avatar.
@@ -1867,7 +1890,7 @@ function frame(now){
  if(mode===1&&!inside&&!flying&&Math.hypot(p.x-cx,p.z-cz)<13&&pitch<-.45){
    // Keep steep views of the dial clear of the student and the low hedge.
    p.y+=.27;actor.visible=false
- }else if(mode===1){let lim=(flying?8.6:riding?5.05:humanScale*(inside?2.35:5.45))*max(inside?.84:.6,followZoom);for(let r=.2;r<lim;r+=.19){let v=p.clone().addScaledVector(back,r);if(flying&&v.y<hallFlightFloor(v.x,v.z))break;if(!flying&&!vault&&(hit(v.x,v.z,true,v.y)||(!inside&&abs(v.x-cx)<2.98&&abs(v.z-cz)<2.98)))break;d=r}
+ }else if(mode===1){let lim=(passenger?6:flying?8.6:riding?5.05:humanScale*(inside?2.35:5.45))*max(inside?.84:.6,followZoom);for(let r=.2;r<lim;r+=.19){let v=p.clone().addScaledVector(back,r);if(flying&&v.y<hallFlightFloor(v.x,v.z))break;if(!flying&&!vault&&(hit(v.x,v.z,true,v.y)||(!inside&&abs(v.x-cx)<2.98&&abs(v.z-cz)<2.98)))break;d=r}
  actor.visible=flying||d>humanScale*(inside?1.65:2.85);if(!actor.visible)d=0}
  cam.position.copy(p).addScaledVector(back,d);cam.position.y=clamp(cam.position.y,inside?.56:walkY(cam.position.x,cam.position.z)+.63,inside?(p.x<-10?8:3.36):flying?240:200)
  if(onFootView&&!basketball.busy&&!classActivities?.busy&&!characterActions?.posing&&!vault&&!proneTime){

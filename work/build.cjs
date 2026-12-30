@@ -2,6 +2,9 @@ require('fs').mkdirSync('outputs', { recursive: true });
 const fs = require('fs');
 const read = s => fs.readFileSync('work/' + s, 'utf8');
 let scene = read('scene.js').replace('/*DESK647*/', () => read('desk647.js'));
+// Bundle the two user-supplied product photos for both offline and hosted editions.
+scene = scene.replace('SGS_CARDS_DATA', () => fs.readFileSync('work/sgs-cards.jpg').toString('base64'))
+             .replace('SGS_BOX_DATA', () => fs.readFileSync('work/sgs-box.png').toString('base64'));
 const edgeAssets = process.env.EDGEONE_ASSETS === '1';
 const noExplosions = process.env.CAMPUS_NO_EXPLOSIONS === '1';
 scene = scene.replace(/INK_([0-8])/g, (_, i) => edgeAssets ? '/assets/ink' + i + '.png' : fs.readFileSync('work/ink' + i + '.png').toString('base64'));
@@ -33,7 +36,6 @@ const code = [
   studio[0], read('classroom-activities.js'), characterActions
 ].filter(Boolean).join('\n;\n');
 let html = read('page.html');
-if (noExplosions) html = html.replace(/<button id="boomBtn"[^>]*>[\s\S]*?<\/button>/, '');
 const bodyAt = html.indexOf('<body>');
 if (bodyAt < 0) throw new Error('page.html missing <body>');
 html = html.slice(0, bodyAt + 6) + '\n' + read('gate.fragment.html') + html.slice(bodyAt + 6);

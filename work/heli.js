@@ -300,6 +300,7 @@ function heliNear(){
  return heliOut&&parkedHeli.visible&&parkedHeli.position.distanceTo(actor.position)<4.8
 }
 function heliToggle(){
+ if(window.rideSeat?.active||heliFall||proneTime>0)return
  if(basketball.busy)return
  if(inside){$('help').textContent='室内无法召唤直升机，请先到室外再按 F';return}
  initRotorAudio()
@@ -308,7 +309,7 @@ function heliToggle(){
  if(flying){
   const gY=heliFloorY(p.x,p.z,p.y)
   if(p.y-gY>2.6||hit(p.x,p.z)){
-   $('help').textContent=window.__campusNoExplosions?'请按 Shift / C 下降到空地后再按 F 下机':'请按 Shift / C 下降到空地后再按 F 下机，或按 G 引爆跳机';return
+   $('help').textContent='请按 Shift / C 下降到空地后再按 F 下机，或按 G 引爆跳机';return
   }
   parkedHeli.position.set(p.x,gY,p.z);parkedHeli.rotation.set(0,yaw,0,'YXZ')
   parkedHeli.visible=true;heliOut=true;parkedRPM=heliRPM
@@ -351,7 +352,7 @@ function heliToggle(){
   if(placed)break
  }
  if(!placed){$('help').textContent='附近空地不足，请走到开阔处再按 F 召唤直升机';return}
- $('help').textContent=window.__campusNoExplosions?'直升机已召唤！靠近按 F 登机起飞':'直升机已召唤！靠近按 F 登机起飞，按 G 可引爆'
+ $('help').textContent='直升机已召唤！靠近按 F 登机起飞，按 G 可引爆'
  actions();dirty=true
 }
 function flyHeli(dt,dx,dz){
@@ -464,7 +465,6 @@ function ensureExpAudio(ac){
 }
 
 function playExplosionSound(){
- if(window.__campusNoExplosions)return
  try{
   const ac=getHeliAC();if(!ac)return
   const {crackBuf,roarBuf,crBuf}=ensureExpAudio(ac),now=ac.currentTime
@@ -521,7 +521,6 @@ let _explosionPool=null
 function getExplosionPool(){
  if(_explosionPool)return _explosionPool
  const group=new T.Group();group.name='直升机爆炸特效池';group.visible=false;group.frustumCulled=false
- if(window.__campusNoExplosions)return (_explosionPool={group,fireballs:[],debris:[],smokes:[],trailPool:[],trailIdx:0,age:0,life:2.9,cx:0,cy:0,cz:0,active:false})
  land.add(group)
  const coreMat=new T.MeshBasicMaterial({color:0xfff9d6,transparent:true,opacity:1,depthWrite:false,blending:T.AdditiveBlending})
  const core=new T.Mesh(ball,coreMat);core.frustumCulled=false;group.add(core)
@@ -581,7 +580,6 @@ function getExplosionPool(){
 }
 
 function spawnExplosion(cx0,cy0,cz0){
- if(window.__campusNoExplosions)return
  const ex=getExplosionPool()
  ex.cx=cx0;ex.cy=cy0;ex.cz=cz0;ex.age=0;ex.trailIdx=0;ex.active=true
  ex.group.position.set(cx0,cy0,cz0);ex.group.visible=true
@@ -650,7 +648,7 @@ function emitTrail(ex,x,y,z,hot,scale){
  tr.tm.opacity=hot?.72:.46
 }
 function heliExplode(){
- if(window.__campusNoExplosions)return
+ if(window.rideSeat?.active)return
  if(!flying&&!heliOut){$('help').textContent='当前没有可引爆的直升机（先按 F 召唤）';return}
  const p=actor.position
  if(flying){
@@ -666,6 +664,7 @@ function heliExplode(){
   air=max(.65,(hy-gY)/humanScale)
   vy=2.6
   heliFall=true
+  if(mode===2)switchMode(1,false)
   $('help').textContent='直升机已引爆！正在头朝下坠落…'
  }else{
   const hp=parkedHeli.position.clone()
@@ -683,7 +682,7 @@ function heliReset(){
  actor.rotation.z=0
 }
 function heliTick(dt){
- if(!flying&&heliFall&&air<=.05){heliFall=false;body.rotation.set(0,0,0)}
+ // Landing is resolved once, after the physics step in play.js.
  if(heliOut&&parkedHeli.visible){
   if(parkedRPM>.05){
    parkedRPM=max(0,parkedRPM-dt*1.8)
@@ -793,7 +792,6 @@ function heliCamShake(pos){
 $('heliBtn').onclick=e=>{e.currentTarget.blur();heliToggle()}
 const boomBtnEl=$('boomBtn')
 if(boomBtnEl){
- if(window.__campusNoExplosions)boomBtnEl.hidden=true
  boomBtnEl.onclick=e=>{e.currentTarget.blur();heliExplode()}
 }
 

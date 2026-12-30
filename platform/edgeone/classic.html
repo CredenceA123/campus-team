@@ -156,6 +156,15 @@ dialog.donate-dlg::backdrop{background:rgba(2,13,12,.77);-webkit-backdrop-filter
 #nav button:disabled:hover,#modes button:disabled:hover{background:transparent!important;transform:none!important}
 
 
+</style><style>
+#rtKeys .escHint{grid-column:1/-1;display:flex;gap:8px;align-items:center;justify-content:center;background:#084a99;color:white;font-weight:800;font-size:14px;border-radius:10px;padding:7px 12px;border:2px solid white;box-shadow:0 2px 8px #052f663b}
+#rtKeys .escHint kbd{color:#092c55;background:#ffe080;font-weight:900;font-size:13px;height:25px}
+@media(max-width:1180px),(max-height:720px),(pointer:coarse){
+ body.rt-started #rtKeys{display:grid;grid-template-columns:auto;padding:0;left:max(12px,env(safe-area-inset-left));bottom:100px;pointer-events:none}
+ #rtKeys .keyrow:not(.escHint){display:none}
+}
+@media(pointer:coarse){body.rt-started #rtKeys{bottom:212px}}
+@media(pointer:coarse) and (not (any-pointer:fine)){body.rt-started:not(.hasMouse) #rtKeys{display:none}}
 </style></head><body>
 <style>
 #campusGate{position:fixed;inset:0;z-index:500;display:flex;align-items:center;justify-content:center;padding:24px;overflow:auto;color:#eef4ec;font:14px/1.55 "Microsoft YaHei",system-ui,sans-serif;text-align:left;background:radial-gradient(ellipse at 20% 12%,#1c5145 0,#0a2b25 40%,#061714 78%)}
@@ -235,7 +244,9 @@ dialog.donate-dlg::backdrop{background:rgba(2,13,12,.77);-webkit-backdrop-filter
   <button id="teachingWalk">一层连廊漫游</button>
 </section>
 <footer class="hud glass" id="modes"></footer><div id="help" class="hud"></div>
-<div id="rtKeys" class="hud glass"></div>
+<script>window.addEventListener('pointermove',function detectMouse(e){
+ if(e.pointerType==='mouse'){document.body.classList.add('hasMouse');window.removeEventListener('pointermove',detectMouse)}
+});</script><div id="rtKeys" class="hud glass"><div class="keyrow escHint"><kbd>ESC</kbd>释放鼠标</div></div>
 <div id="skills" class="hud" hidden><button id="handle" title="切换运球动作"></button><button id="shoot">跳投 · U</button><button id="layup">上篮 · L</button><button id="finish" title="切换扣篮动作"></button></div>
 <div id="actions" class="hud" hidden><button id="dunk" hidden>扣篮 · J</button><button id="dribble" hidden>运球 · B</button><button id="jump">跳跃 · 空格</button><button id="bell" hidden>响铃 · Q</button><button id="vehicle">电动车 · V</button><button id="ride">骑车 · E</button><button id="heliBtn">直升机 · F</button><button id="boomBtn" hidden>引爆 · G</button></div>
 <button id="mini" class="hud glass" title="展开地图"><canvas id="radar" width="256" height="256"></canvas></button>
@@ -12170,7 +12181,7 @@ function rtUpdateKeys() {
   else if (riding) rows = rtKeyRow(K('W', 'S'), '加速 / 刹车') + rtKeyRow(K('A', 'D'), '转向') + rtKeyRow(K('E'), '下车') + (rideType === 1 ? rtKeyRow(K('Q'), '响铃') : '') + rtKeyRow(K('M'), '校园地图') + rtKeyRow(K('C'), '沉浸设置') + rtKeyRow(K('I'), '隐藏界面') + rtKeyRow(K('Esc'), '释放鼠标');
   else if (inside) rows = rtKeyRow(K('W', 'A', 'S', 'D'), '室内行走') + rtKeyRow(K('鼠标'), '环视') + rtKeyRow(K('Shift'), '奔跑') + rtKeyRow(K('Space'), '跳跃') + rtKeyRow(K('O'), '开关教室门') + rtKeyRow(K('P'), '切换步速') + rtKeyRow(K('M'), '校园地图') + rtKeyRow(K('C'), '沉浸设置') + rtKeyRow(K('I'), '隐藏界面');
   else rows = rtKeyRow(K('W', 'A', 'S', 'D'), '移动') + rtKeyRow(K('鼠标'), '环视') + rtKeyRow(K('Shift'), '奔跑') + rtKeyRow(K('Space'), '跳跃') + rtKeyRow(K('E'), '召车 / 骑行') + rtKeyRow(K('F'), '直升机') + rtKeyRow(K('V'), '切换车型') + rtKeyRow(K('P'), '切换步速') + rtKeyRow(K('M'), '校园地图') + rtKeyRow(K('C'), '沉浸设置') + rtKeyRow(K('I'), '隐藏界面');
-  const el = rt$('rtKeys'); if (el) el.innerHTML = rows;
+  const el = rt$('rtKeys'); if (el) el.innerHTML = '<div class="keyrow escHint"><kbd>ESC</kbd>释放鼠标</div>' + rows.replace(rtKeyRow(K('Esc'), '释放鼠标'),'');
 }
 let rtLastHint = null;
 function rtUpdateHint() {

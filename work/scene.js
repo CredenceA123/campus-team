@@ -316,7 +316,8 @@ function agedFinish(g,c,w,h,d){
  if(g.type==='TorusGeometry'&&c===red)return oldSteel
  return basic
 }
-const teachingFloorMeshes=new WeakSet()
+const teachingFloorMeshes=new WeakSet(),teachingFurniture=new WeakMap()
+let furnitureKind=null
 let markingTeachingFloor=false
 // The export is opt-in. Preserve component identity before instancing.
 const componentSink=typeof window.campusComponentSink==='function'?window.campusComponentSink:null
@@ -359,6 +360,7 @@ function put(g,m,c,x,y,z,w,h,d,a=0,b=0,k=0){
  if(!q)batches.set(key,q={area,base,g,m,inst:[]})
  const matrix=obj.matrix.clone()
  if(markingTeachingFloor)teachingFloorMeshes.add(matrix)
+ if(furnitureKind)teachingFurniture.set(matrix,furnitureKind)
  q.inst.push([matrix,C(c)])
 }
 function B(x,y,z,w,h,d,c=white,a=0,m=basic){put(cube,m,c,x,y,z,w,h,d,a)}
@@ -1832,6 +1834,7 @@ function rebuildTeachingBlock(index){
     const x=c-14-r*(c-a-20)/7
     for(let i=0;i<count;i++){
      const v=start+i*4.2
+     furnitureKind='desk'
      box(x,.72,v,2.85,.057,3.81,white,deskGrain)
      box(x,.54,v,2.62,.028,3.48,0x9aa29e)
      box(x+1.21,.615,v,.17,.158,3.48,0x9aa29e)
@@ -1854,8 +1857,11 @@ function rebuildTeachingBlock(index){
      if(n<7)box(x,.755,v+.29,1.89,.011,2.15,n===2?0xb5c8c7:0xf2eddf)
      if(n<4)box(x+.21,.766,v+.51,1.55,.01,1.86,0xfffaf0)
      if(n%3===0)box(x+.97,.754,v-1.15,.49,.01,.88,0xd9b2aa)
+     furnitureKind='seat'
      box(x-2.59,.43,v,1.8,.08,2.52,seatTable)
+     furnitureKind='leg'
      box(x-2.59,.21,v,.64,.42,1.65,0x87918c)
+     furnitureKind=null
     }
    }
    deck(c-7,11,c-.65,43,wood,.15)
@@ -2587,7 +2593,7 @@ for(let k=0;k<=24;k++){
  const a=arcMin+.04-.67*k/24
  libraryApron.push([arcCenter+60.2*sin(a),tz-60.2*cos(a)])
 }
-libraryApron.push([-56.5,-216.7],[-54,-213.9],[-29,-214],[-18,-229])
+libraryApron.push([-56.5,-216.7],[-54,-213.9],[-41,-213.5],[-40,-209],[-35,-209],[-29,-214],[-18,-229])
 const libraryShape=new T.Shape(libraryApron.map(([x,z])=>new T.Vector2(x,-z)))
 put(new T.ShapeGeometry(libraryShape),paving,0xb5aba1,0,.086,0,1,1,1,0,-pi/2)
 // SE 综合楼① forecourt paving (eliminates abrupt triangular grass wedge and inner curve grass gap).
@@ -2603,7 +2609,7 @@ put(new T.ShapeGeometry(eastShape),paving,0xb5aba1,0,.086,0,1,1,1,0,-pi/2)
 const westWedge=new T.Shape([[-24,-169],[-37,-170],[-46,-177],[-40,-188],[-26,-184]].map(([x,z])=>new T.Vector2(x,-z)))
 put(new T.ShapeGeometry(westWedge),paving,0xc9bfb4,0,.084,0,1,1,1,0,-pi/2)
 function libraryForecourt(x,z){
- return (x>=-59&&x<=-18&&z>=-252&&z<=-214&&enclosed(x,z,libraryApron))||
+ return (x>=-59&&x<=-18&&z>=-252&&z<=-209&&enclosed(x,z,libraryApron))||
   (x>=12&&x<=62&&z>=-252&&z<=-156&&enclosed(x,z,eastApron))||
   (x>=-47&&x<=-23&&z>=-189&&z<=-168&&enclosed(x,z,[[-24,-169],[-37,-170],[-46,-177],[-40,-188],[-26,-184]]))
 }
@@ -4235,7 +4241,7 @@ function outline(x,z,w,d,y=.086,c=white){for(let s of [-1,1]){ground(x+s*w/2,z,.
   panel(fx-55.54,3.79,fz+(i-4.5)*1.531,1.45,2.16,0xffffff,-pi/2,inkMat)
  }
  // Faint marker strokes on adjacent west-facing panes, below the photo inscriptions.
- for(const [i,words,height,angle] of [[4,'double L',2.975,-.052],[5,'lkr ❤lhj',2.915,.037]]){
+ for(const [i,words,height,angle] of [[4,'double L',2.975,-.052],[5,'lkr ❤lhj',2.915,.037],[9,'cjz❤wry',2.94,-.046]]){
   const note=texture(768,160,(g,w,h)=>{
    g.translate(w*.5,h*.49);g.rotate(angle);g.transform(1,0,-.13,1,0,0)
    g.textBaseline='middle';g.textAlign='center'
@@ -5401,9 +5407,13 @@ const bedRoadOutline=[];const timeBeds=[-92,-71.5,-50.4]
  // Match the two 80-sided plaza rims. Overlap the connecting lanes past their kerbs.
  const edge=bedRoadOutline
  for(let i=18;i>=-15;i--)edge.push([cx+23*cos(i*tau/80),cz+23*sin(i*tau/80)])
- edge.push([-122,-230],[-118,-227],[-108,-220],[-99,-218.5],[-56,-218.5],[-55,-216.5],[-54,-215.4],[-52,-214.9],[-32,-214.9])
- for(let i=-4;i<=5;i++)edge.push([-hallPlaza*cos(i*tau/80),tz+hallPlaza*sin(i*tau/80)])
- edge.push([-28.7,-193.3],[-30.4,-192.5],[-31.5,-191.4],[-32,-190],[-31.9,-188.5],[-31.4,-187],[-41,-192],[-96,-192],[-102,-191],[-108,-187],[-113,-182],[-120,-179.6],[-128.4,-176.6])
+ edge.push([-122,-230],[-118,-227],[-108,-220],[-99,-218.5],[-56,-218.5],[-55,-216.5],[-54,-215.4],[-52,-214.9],[-39,-214.9])
+ // Stop the asphalt at the plaza rim and blend into the southern sidewalk.
+ const rim=i=>[-hallPlaza*cos(i*tau/80),tz+hallPlaza*sin(i*tau/80)]
+ const corner=new T.QuadraticBezierCurve(new T.Vector2(...edge.at(-1)),new T.Vector2(-36.55,-214.9),new T.Vector2(...rim(-2)))
+ for(const p of corner.getPoints(10).slice(1))edge.push([p.x,p.y])
+ for(let i=-1;i<=4;i++)edge.push(rim(i))
+ edge.push([-36.6,-192.9],[-37.6,-192.4],[-39,-192.1],[-41,-192],[-96,-192],[-102,-191],[-108,-187],[-113,-182],[-120,-179.6],[-128.4,-176.6])
  const shape=new T.Shape(edge.map(([x,z])=>new T.Vector2(x,-z)))
  put(new T.ShapeGeometry(shape),asphalt,0x54585a,0,.123,0,1,1,1,0,-pi/2)
  const bloom=new T.IcosahedronGeometry(1,0)
@@ -5842,7 +5852,17 @@ function rotatingBlades(x,y,z,wallFan,speed){
 const spacing647=1.3, rowGrowth=7*.876*(spacing647-1), extra647=rowGrowth-1
 const rearExtension=5.5+extra647,rearDoor=9.06+extra647,chipCount=18
 const classRows=[7,8,7],classDesks=[],classAC=[-.27,2.65]
-const classroomSeats=[]
+const classroomSeats=[],stoolFootprints=[]
+// Foot clearance follows the turned seat, independently of the desk behind it.
+function stoolAt(x,z,pad){
+ for(const seat of stoolFootprints){
+  const dx=x-seat.x,dz=z-seat.z
+  if(abs(dx)>.4||abs(dz)>.4)continue
+  const u=max(0,abs(dx*seat.c-dz*seat.s)-.169),v=max(0,abs(dx*seat.s+dz*seat.c)-.135)
+  if(u*u+v*v<pad*pad)return seat
+ }
+}
+const stoolPad=.055,stoolTop=.474
 const classPaint=surface(`
  vec3 face=abs(inverseTransformDirection(normal,viewMatrix));
  vec2 p=vec2(face.x>face.z?wp.z:wp.x,wp.y);
@@ -5900,7 +5920,7 @@ function doorHit(d,x,z,r,a=d.pivot.rotation.y){
  const u=dx*cos(a)-dz*sin(a),v=dx*sin(a)+dz*cos(a)
  return Math.hypot(u-clamp(u,-1.24,0),v)<r+.055
 }
-function interiorHit(x,z,camera=false,eyeY=null){
+function interiorHit(x,z,camera=false,eyeY=null,feet=0){
   const pad=(camera?.135:.306)*humanScale
   function rect(cx,cz,w,d){return abs(cx-x)<w*.5+pad&&abs(cz-z)<d*.5+pad}
   if(x < -10){
@@ -5926,12 +5946,14 @@ function interiorHit(x,z,camera=false,eyeY=null){
   if(camera&&eyeY>1.55)return false
 
   if(rect(2.86,10.02+extra647,.516,.404)||rect(-2.92,3.84+rowGrowth,1.02,.46)||rect(-.65,4.62+rearExtension,6.18,.52)||rect(3.681,7.91+extra647,.39,.87)||rect(lectern.x,lectern.z,lectern.w,lectern.d))return true
-  const radius=camera?pad:.17
+  const radius=camera?pad:.14
   if(Math.hypot(x-.89,z-4.085-rowGrowth)<radius+.147)return true
+  const seat=stoolAt(x,z,camera?pad:stoolPad)
+  if(seat&&(seat.occupied||(camera?(eyeY??0)<stoolTop+.05:feet<stoolTop-.001)))return true
   for(const [cx,cz,inverted,sx,sz,c,s] of classDesks){
    if(abs(cx-x)>.55||abs(cz-z)>.95)continue
    if(Math.hypot(max(0,abs((cx-x)*c-(cz-z)*s)-.29),max(0,abs((cx-x)*s+(cz-z)*c)-.22))<radius)return true
-   if(!inverted&&Math.hypot(x-sx,z-sz)<radius+.147)return true
+
   }
   return false
 }
@@ -6388,6 +6410,7 @@ function interiorHit(x,z,camera=false,eyeY=null){
   const seatAngle=jitter(flip?.56:1.49),key=i*13+j*7
   stool(sx,sz,flip,seatAngle)
   const occupied=!flip&&sz-z>.33&&((j===classRows[group]-1&&[1,3,5,7].includes(i))||key%17===1)
+  if(!flip)stoolFootprints.push({x:sx,z:sz,c:cos(seatAngle),s:sin(seatAngle),occupied})
   if(occupied)studyStack(sx,.474,sz,5+key%7,key,seatAngle+pi/2)
   else if(!flip&&sz-z>.33)classroomSeats.push({x:sx,z:sz,top:.466,yaw:atan2(sx-x,sz-z)})
   deskTransform=turnDesk
@@ -6442,54 +6465,49 @@ function interiorHit(x,z,camera=false,eyeY=null){
  classroomSeats.push({x:-3.22,z:3.75+rowGrowth,top:.466,yaw:-pi/2})
  stool(-2.62,3.92+rowGrowth,false,-.21)
  for(let k=0;k<12;k++)B(-2.62+jitter(.061),.49+k*.013,3.92+rowGrowth+jitter(.02),.294,.012,.246,cream,jitter(.37))
- // 教室后方与宿舍共用的三国杀卡牌程序贴图与摆放函数
- const sgsCardBack=canvas(128,180,(g,w,h)=>{
-  g.fillStyle='#2a1612';g.fillRect(0,0,w,h)
-  g.strokeStyle='#c99a45';g.lineWidth=6;g.strokeRect(7,7,w-14,h-14)
-  g.strokeStyle='#8b5e24';g.lineWidth=2;g.strokeRect(14,14,w-28,h-28)
-  g.fillStyle='#592219';g.beginPath();g.arc(w/2,h/2,36,0,tau);g.fill()
-  g.strokeStyle='#d6aa55';g.lineWidth=3;g.stroke()
-  g.fillStyle='#f3d27d';g.textAlign='center';g.textBaseline='middle';g.font='bold 24px KaiTi,serif'
-  g.fillText('三国杀',w/2,h/2)
- })
- const sgsCardDefs=[
-  ['杀','♠ 7','#a62621','#f4ead5','基本牌'],
-  ['闪','♦ 2','#286b8a','#f4ead5','基本牌'],
-  ['桃','♥ 4','#c94a5a','#f6ece2','基本牌'],
-  ['无中生有','♥ 7','#7a3e8c','#f2ead8','锦囊牌'],
-  ['顺手牵羊','♠ 3','#3b6e4c','#f2ead8','锦囊牌'],
-  ['诸葛连弩','♣ 1','#594a3c','#efe7d5','装备牌'],
-  ['忠臣','★','#b88424','#f7ebd0','身份牌'],
-  ['反贼','★','#2c7848','#eef5e8','身份牌']
- ]
- const sgsFaces=sgsCardDefs.map(([title,suit,col,bg,tag])=>canvas(128,180,(g,w,h)=>{
-  g.fillStyle='#cbb282';g.fillRect(0,0,w,h)
-  g.fillStyle=bg;g.fillRect(6,6,w-12,h-12)
-  g.strokeStyle=col;g.lineWidth=3;g.strokeRect(10,10,w-20,h-20)
-  g.fillStyle=col;g.fillRect(14,14,w-28,28)
-  g.fillStyle='#fffaf0';g.font='bold 15px SimHei';g.textAlign='left';g.textBaseline='middle';g.fillText(suit,20,28)
-  g.font='bold 12px SimHei';g.textAlign='right';g.fillText(tag,w-18,28)
-  g.fillStyle=col;g.globalAlpha=.14;g.beginPath();g.arc(w/2,102,36,0,tau);g.fill();g.globalAlpha=1
-  g.fillStyle=col;g.textAlign='center';g.font=(title.length>2?'bold 24px':'bold 44px')+' KaiTi,STKaiti,serif'
-  g.fillText(title,w/2,104)
-  g.fillStyle='#6c5a44';g.font='11px SimSun';g.fillText('三国杀 · 校园典藏',w/2,156)
- }))
- function placeSgsSet(x,y,z,yaw0=0){
-  // 牌盒（暗红烫金）
-  B(x-.11*cos(yaw0),y+.016,z+.11*sin(yaw0),.072,.032,.102,0x7e1f1c,yaw0+.12)
-  B(x-.11*cos(yaw0),y+.033,z+.11*sin(yaw0),.066,.003,.094,0xd6a74a,yaw0+.12)
-  // 摸牌堆（背面朝上）
-  for(let k=0;k<7;k++){
-   B(x+.08*cos(yaw0),y+.002+k*.0024,z-.08*sin(yaw0),.063,.002,.089,0xe9dfcb,yaw0-.08+k*.015)
-   if(k===6)put(plane,sgsCardBack,white,x+.08*cos(yaw0),y+.0035+k*.0024,z-.08*sin(yaw0),.063,.089,1,yaw0-.08+k*.015,-pi/2)
+ // Select faces directly on the supplied product photos. Each quad uses TL, TR, BR, BL.
+ function photoMaterial(url){
+  const map=new T.TextureLoader().load(url,()=>{dirty=true})
+  map.colorSpace=T.SRGBColorSpace
+  map.anisotropy=min(8,render.capabilities.getMaxAnisotropy())
+  return mat({map,roughness:.59})
+ }
+ const cardsPhoto=photoMaterial('data:image/jpeg;base64,SGS_CARDS_DATA')
+ const boxPhoto=photoMaterial('data:image/png;base64,SGS_BOX_DATA')
+ function photoQuad(w,h,[ax,ay,bx,by,cx,cy,dx,dy]){
+  const geo=new T.PlaneGeometry(1,1,8,8),uv=geo.attributes.uv
+  for(let i=0;i<uv.count;i++){
+   const u=uv.getX(i),v=uv.getY(i)
+   uv.setXY(i,((ax+(bx-ax)*u)*v+(dx+(cx-dx)*u)*(1-v))/w,
+    1-((ay+(by-ay)*u)*v+(dy+(cy-dy)*u)*(1-v))/h)
   }
-  // 摊开的对局手牌与出牌区
-  for(let i=0;i<6;i++){
-   const ang=yaw0+(i-2.5)*.38,rad=.06+.04*(i%2)
-   const cx=x+cos(ang)*rad,cz=z+sin(ang)*rad
-   B(cx,y+.0015+i*.0006,cz,.063,.0016,.089,0xf2ead6,ang+.4)
-   put(plane,sgsFaces[i%sgsFaces.length],white,cx,y+.0026+i*.0006,cz,.063,.089,1,ang+.4,-pi/2)
+  return geo
+ }
+ const lid=photoQuad(800,800,[118,348,578,367,578,713,118,670])
+ const spine=photoQuad(800,800,[582,364,681,329,681,647,582,711])
+ const cards=[
+  [190,482,265,483,239,536,157,534],[285,484,358,485,346,538,264,536],
+  [378,486,452,487,456,541,370,540],[155,539,235,542,201,614,105,612],
+  [262,542,347,544,332,618,232,615],[369,545,455,548,460,622,359,618]
+ ].map(q=>photoQuad(600,986,q))
+ function placeSgsSet(x,y,z,a=0){
+  const X=(u,v)=>x+u*cos(a)+v*sin(a),Z=(u,v)=>z-u*sin(a)+v*cos(a)
+  const bx=X(-.107,-.019),bz=Z(-.107,-.019)
+  B(bx,y+.025,bz,.162,.05,.124,0x752119,a)
+  B(bx,y+.041,bz,.165,.021,.127,0xad2222,a)
+  put(lid,boxPhoto,0xffffff,bx,y+.052,bz,.164,.126,1,a,-pi/2)
+  put(spine,boxPhoto,white,bx+.083*cos(a),y+.026,bz-.083*sin(a),.126,.05,1,a+pi/2)
+  for(let k=0;k<9;k++){
+   const u=.024+.0005*sin(k*3),v=-.06,ang=a-.1+.012*sin(k)
+   B(X(u,v),y+.001+k*.0019,Z(u,v),.063,.0019,.089,k%2?0xd2c6b1:0xefe6d2,ang)
+   if(k===8)put(cards[5],cardsPhoto,white,X(u,v),y+.0176,Z(u,v),.063,.089,1,ang,-pi/2)
   }
+  const spread=[[-.084,.101,-.23],[-.018,.093,.05],[.052,.079,.16],[.116,.063,.37],[.135,-.047,-.15],[.176,-.03,-.46]]
+  spread.forEach(([u,v,turn],i)=>{
+   const level=y+.001+i*.00095
+   B(X(u,v),level,Z(u,v),.063,.0008,.089,0x292023,a+turn)
+   put(cards[(i+3)%6],cardsPhoto,0xffffff,X(u,v),level+.00055,Z(u,v),.063,.089,1,a+turn,-pi/2)
+  })
  }
  // 教室后方书柜顶面摆放两处三国杀牌局装饰
  placeSgsSet(-1.45,.956,4.55+ext,.22)
@@ -6709,7 +6727,7 @@ function interiorHit(x,z,camera=false,eyeY=null){
  B(4.236,1.501,.047,.179,.351,.243,0xd7912b);B(4.35,1.501,.108,.081,.352,.069,ink)
  // 卧室独立参考空间
  area='宿舍 · 双层铺与书桌'
- B(28,-.06,0,6.28,.13,8.68,0xe1dacb,0,paving)
+ B(28,-.06,0,6.28,.13,8.68,0xe1dacb,0,makePaving())
  B(28,3.485,0,6.28,.17,8.68,pale)
  B(28,1.71,4.33,6.3,3.42,.16,wall)
  B(28,1.16,4.22,1.2,2.31,.1,0x8e6245)
@@ -6750,7 +6768,7 @@ function interiorHit(x,z,camera=false,eyeY=null){
   // 宿舍内景书桌与下铺摆放三国杀卡牌装饰
   placeSgsSet(x+s*.16,.786,-.82,s>0?.4:-.35)
   placeSgsSet(x+s*.16,.786,2.95,s>0?-.28:.5)
-  placeSgsSet(x-s*.1,.615,1.02,s>0?.18:-.22)
+  placeSgsSet(x-s*.1,.621,1.02,s>0?.18:-.22)
  }
  area='礼堂 · 舞台与座席'
  const mid=-34,velvet=0x832233,indoorPaving=makePaving()

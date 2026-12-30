@@ -146,7 +146,7 @@ async function handle(req, context) {
   const u = new URL(req.url), p = u.pathname, m = req.method;
   if (m === 'OPTIONS') return preflight();
   if (m === 'POST' && p === '/api/visit') {
-    const { room, id, pos, leave, tick, signals, act } = await bodyJson(req) || {};
+    const { room, id, pos, leave, tick, signals, act, relay: wantsRelay } = await bodyJson(req) || {};
     if (typeof room !== 'string' || !/^[a-zA-Z0-9]{4,24}$/.test(room) ||
         typeof id !== 'string' || !/^[0-9a-f]{16}$/.test(id)) return json({error:'invalid'},400);
     const prefix = 'visits/' + room + '/', key = prefix + id + '.json';
@@ -187,7 +187,8 @@ async function handle(req, context) {
     const cleanAct = visitAct(act);
     const self = {id,pos,time:now,tick:Number.isFinite(tick)?tick:undefined,signals:nextSignals,act:cleanAct};
     roomMap.set(id, self);
-    const needBlobRead = hasSignals || roomMap.size <= 1 || now - meta.lastPull > 450;
+    const relay = wantsRelay === true && roomMap.size > 1;
+    const needBlobRead = hasSignals || roomMap.size <= 1 || now - meta.lastPull > (relay ? 80 : 450);
     if (needBlobRead) {
       // Write our own key in parallel with listing peers to save a Blob round-trip.
       const [keys] = await Promise.all([
@@ -232,7 +233,7 @@ async function handle(req, context) {
       del(key).catch(() => {});
       return json({error:'full'},409);
     }
-    if (!needBlobRead && now - (meta.lastPush.get(id) || 0) > 280) {
+    if (!needBlobRead && now - (meta.lastPush.get(id) || 0) > (relay ? 55 : 280)) {
       const pushPromise = setJson(key, self).catch(() => {});
       if (context && typeof context.waitUntil === 'function') context.waitUntil(pushPromise);
       meta.lastPush.set(id, now);

@@ -206,8 +206,20 @@ function rtUpdateTimeUI() {
   const flow = rt$('rtFlow'); if (flow) flow.checked = rtState.cfg.flow;
   const t = rt$('time');
   if (t) {
-    const html = (atm.sy > -.04 ? RT_SUN_SVG : RT_MOON_SVG) + '<b>' + str + '</b><span>' + atm.period + (rtState.cfg.flow ? ' · 流动' : ' · 暂停') + '</span>';
-    if (rtState.timeBtnSig !== html) { rtState.timeBtnSig = html; t.innerHTML = html; }
+    if (!t.querySelector('#clockPeriod')) {
+      t.innerHTML = '<button type="button" id="clockPeriod" title="切换时段 · T"><i></i><b></b><span></span></button><button type="button" id="clockFlow"></button>';
+      rtState.timeBtnSig = null;
+    }
+    const sig = str + atm.period + rtState.cfg.flow;
+    if (rtState.timeBtnSig !== sig) {
+      rtState.timeBtnSig = sig;
+      const period = rt$('clockPeriod'), toggle = rt$('clockFlow');
+      period.querySelector('i').innerHTML = atm.sy > -.04 ? RT_SUN_SVG : RT_MOON_SVG;
+      period.querySelector('b').textContent = str;
+      period.querySelector('span').textContent = atm.period;
+      toggle.textContent = rtState.cfg.flow ? '流动' : '暂停';
+      toggle.title = rtState.cfg.flow ? '点击暂停时间' : '点击继续流动';
+    }
     t.style.display = 'inline-flex';
   }
 }
@@ -221,7 +233,7 @@ function rtUpdateKeys() {
   else if (riding) rows = rtKeyRow(K('W', 'S'), '加速 / 刹车') + rtKeyRow(K('A', 'D'), '转向') + rtKeyRow(K('E'), '下车') + (rideType === 1 ? rtKeyRow(K('Q'), '响铃') : '') + rtKeyRow(K('M'), '校园地图') + rtKeyRow(K('C'), '沉浸设置') + rtKeyRow(K('I'), '隐藏界面') + rtKeyRow(K('Esc'), '释放鼠标');
   else if (inside) rows = rtKeyRow(K('W', 'A', 'S', 'D'), '室内行走') + rtKeyRow(K('鼠标'), '环视') + rtKeyRow(K('Shift'), '奔跑') + rtKeyRow(K('Space'), '跳跃') + rtKeyRow(K('O'), '开关教室门') + rtKeyRow(K('P'), '切换步速') + rtKeyRow(K('M'), '校园地图') + rtKeyRow(K('C'), '沉浸设置') + rtKeyRow(K('I'), '隐藏界面');
   else rows = rtKeyRow(K('W', 'A', 'S', 'D'), '移动') + rtKeyRow(K('鼠标'), '环视') + rtKeyRow(K('Shift'), '奔跑') + rtKeyRow(K('Space'), '跳跃') + rtKeyRow(K('E'), '召车 / 骑行') + rtKeyRow(K('F'), '直升机') + rtKeyRow(K('V'), '切换车型') + rtKeyRow(K('P'), '切换步速') + rtKeyRow(K('M'), '校园地图') + rtKeyRow(K('C'), '沉浸设置') + rtKeyRow(K('I'), '隐藏界面');
-  const el = rt$('rtKeys'); if (el) el.innerHTML = rows;
+  const el = rt$('rtKeys'); if (el) el.innerHTML = '<div class="keyrow escHint"><kbd>ESC</kbd>释放鼠标</div>' + rows.replace(rtKeyRow(K('Esc'), '释放鼠标'),'');
 }
 let rtLastHint = null;
 function rtUpdateHint() {
@@ -323,8 +335,8 @@ function rtSetTime(h, pause = true) {
 function rtCycleTime() {
   const preset = [[6.45, '晨光'], [12.5, '正午'], [18.35, '黄昏'], [22.3, '星夜']];
   let next = preset[0]; for (const p of preset) { if (p[0] > rtState.time + .22) { next = p; break; } }
-  rtSetTime(next[0], true);
-  if (!rtState.intro) rtToast('已切换到「' + next[1] + '」· 时间已暂停，可在 C 设置中继续流动');
+  rtSetTime(next[0], false); dirty = true;
+  if (!rtState.intro) rtToast('已切换到「' + next[1] + '」');
 }
 function rtOpenPanel(open) {
   open = !!open;
@@ -522,7 +534,11 @@ rt$('rtFull').addEventListener('click', e => { e.currentTarget.blur(); rtToggleF
 rt$('rtPanelClose').addEventListener('click', () => rtOpenPanel(false));
 rt$('rtEnter').addEventListener('click', () => chooseEntry('walk'));
 rt$('rtAerial').addEventListener('click', () => chooseEntry('aerial'));
-rt$('time').addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); e.currentTarget.blur(); rtCycleTime(); });
+rt$('time').addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); const button = e.target.closest('button');
+  if (!button) return;
+  button.blur();
+  if (button.id === 'clockPeriod') { rtCycleTime(); return; }
+  rtState.cfg.flow = !rtState.cfg.flow; rtState.lastNow = performance.now(); rtUpdateTimeUI(); dirty=true; });
 rt$('rtIntro').addEventListener('transitionend', () => { });
 
 const rtDlgEl = rt$('dlg');
