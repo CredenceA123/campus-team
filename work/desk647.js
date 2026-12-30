@@ -6,7 +6,16 @@ memoryAtlas.color.setRGB(1.34,1.36,1.38)
 const cardAtlas=jxPhoto('ATLAS_desk647cards')
 cardAtlas.roughness=.58
 cardAtlas.color.copy(memoryAtlas.color)
+const sixAtlas=jxPhoto('ATLAS_desk647six')
+sixAtlas.roughness=.68
+sixAtlas.color.copy(memoryAtlas.color)
 function memorySeat(i,j){
+ if(i===4&&j===3)return 5
+ if(i===6&&j===1)return 6
+ if(i===3&&j===1)return 7
+ if(i===4&&j===2)return 8
+ if(i===6&&j===0)return 9
+ if(i===0&&j===2)return 10
  if(i===3&&j===0)return 4
  if(i===3&&j===2)return 1
  if(i===8&&j===classRows[2]-1)return 2
@@ -35,14 +44,16 @@ function memoryDesk(id,x,z){
   g.setAttribute('normal',new T.Float32BufferAttribute(normals,3))
   g.setAttribute('uv',new T.Float32BufferAttribute(texcoords,2))
   g.setIndex(indices)
-  put(g,id===4?cardAtlas:memoryAtlas,white,x,y,z,1,1,1)
+  put(g,id>=5?sixAtlas:id===4?cardAtlas:memoryAtlas,white,x,y,z,1,1,1)
  }
  // Atlas islands use source pixel coordinates, measured from top left.
- function uv(g,sample){
+ function uv(g,sample,tile=id-5){
+  const size=[[1279,1706],[3669,2752],[1616,1080],[1440,1118],[1937,1280],[1706,1280],[1216,2640]][tile]
   const a=g.attributes.uv
   for(let k=0;k<a.count;k++){
    const [s,t]=sample(a.getX(k),1-a.getY(k))
-   if(id===4)a.setXY(k,s/1280,1-t/553)
+   if(id>=5)a.setXY(k,(tile%4+s/size[0])/4,1-(Math.floor(tile/4)+t/size[1])/2)
+   else if(id===4)a.setXY(k,s/1280,1-t/553)
    else a.setXY(k,(id===1?1344+s:id===2?s:s*.75)/3072,1-(id===3?1320+t*.75:t)/2304)
   }
   return g
@@ -63,6 +74,93 @@ function memoryDesk(id,x,z){
   uv(g,(a,b)=>[l+(right-l)*(.5+.5*sin((a-.5)*2.62)),top+b*(bottom-top)])
   printMesh(g,u,h,v)
  }
+ // Photograph coordinates, clockwise from upper left.
+ function quad(l,t,r,q,R,Q,L,T){
+  return (a,b)=>[(l+(r-l)*a)*(1-b)+(L+(R-L)*a)*b,(t+(q-t)*a)*(1-b)+(T+(Q-T)*a)*b]
+ }
+ if(id===5){
+  patch(0,.001,0,.578,.436,quad(918,278,947,1473,132,1657,115,147),true)
+  // Rounded pencil pouch and April desk calendar.
+  dot(-.165,.031,-.147,.107,.031,.058,0xf3ddd5)
+  const pouch=new T.PlaneGeometry(.197,.097,32,16),p=pouch.attributes.position
+  for(let i=0;i<p.count;i++){
+   const a=p.getX(i)/.099,b=p.getY(i)/.049
+   p.setXYZ(i,p.getX(i)*(1-.16*b*b),p.getY(i)*(1-.25*a*a),.036-.019*(a*a+b*b))
+  }
+  pouch.computeVertexNormals()
+  printMesh(uv(pouch,(a,b)=>[987-225*b,300+337*a]),-.165,.034,-.147,true)
+  card(.034,-.199,.117,.117,quad(1228,859,1228,1087,953,1044,948,859),ivory)
+  box(.034,.004,-.19,.122,.008,.037,0xd6b89a)
+  return finish()
+ }
+ if(id===6){
+  const sample=quad(319,1090,2227,57,3461,682,1427,2688)
+  patch(0,.001,0,.578,.436,(a,b)=>sample(a/(1.42-.42*a),b/(1.15-.15*b)),true)
+  return finish()
+ }
+ if(id===7){
+  // A 10 cm tray with two separate sketch slips and a hinged cat mirror.
+  box(-.177,.002,-.168,.1,.004,.076,ivory)
+  card(-.177,-.203,.099,.096,quad(308,190,984,197,966,585,351,575),ivory,.004)
+  patch(-.194,.0044,-.154,.061,.04,quad(352,589,649,596,650,775,332,741),true)
+  card(-.147,-.157,.034,.064,quad(664,411,875,413,889,803,667,779),0xf6cabb,.004)
+  box(-.177,.008,-.131,.1,.012,.002,ivory)
+  card(-.089,-.16,.067,.068,quad(1019,399,1498,520,1332,932,932,765),0xbab3ba)
+  box(-.089,.068,-.16,.065,.002,.004,0x837f85)
+  return finish()
+ }
+ if(id===8){
+  // Slip the bottom 12 mm between the wood and enamel rim.
+  box(.055,.0365,-.2204,.12,.097,.0016,0xe57a50)
+  patch(.055,.0425,-.2194,.12,.085,quad(182,297,1382,315,1329,759,217,759))
+  box(.092,.0445,-.2186,.031,.089,.0009,0xa48230)
+  patch(.092,.0445,-.218,.031,.089,quad(1018,278,1323,273,1301,751,1005,751))
+  return finish()
+ }
+ if(id===9){
+  patch(0,.001,0,.578,.436,quad(211,124,1767,124,1895,1220,71,1218),true)
+  return finish()
+ }
+ if(id===10){
+  box(-.089,.003,.039,.233,.006,.30,ivory,-.035)
+  patch(-.09,.0065,.039,.23,.30,quad(5,728,882,637,1112,1266,6,1266),true)
+  cyl(-.198,.072,-.165,.033,.144,0x8ab4cf)
+  label(-.198,.072,-.165,.0334,.142,[107,8,356,616])
+  cyl(-.198,.145,-.165,.033,.003,0xb2b6ba)
+  cyl(-.198,.147,-.165,.011,.001,0x777a79)
+  const red=0xd74a62,blue=0x53afe4
+  // Raised toys with the supplied facial artwork on curved fronts.
+  function face(u,h,v,w,d,rect,tile){
+   const g=new T.PlaneGeometry(w,d,16,10),p=g.attributes.position
+   for(let k=0;k<p.count;k++)p.setZ(k,.003*(1-(2*p.getX(k)/w)**2))
+   g.computeVertexNormals()
+   const [l,t,r,b]=rect
+   printMesh(uv(g,(s,t0)=>[l+s*(r-l),t+t0*(b-t)],tile),u,h,v)
+  }
+  dot(.213,.015,-.156,.021,.015,.018,ivory)
+  dot(.213,.023,-.156,.018,.017,.016,red)
+  dot(.213,.043,-.156,.023,.017,.019,red)
+  face(.213,.039,-.138,.033,.027,[1011,308,1170,455],5)
+  dot(.234,.02,-.158,.01,.013,.01,ivory)
+  dot(.235,.022,-.149,.004,.005,.002,0x758552)
+  for(const s of [-1,1]){
+   dot(.213+s*.01,.009,-.14,.007,.007,.008,red)
+   dot(.213+s*.004,.059,-.156,.003,.005,.003,ivory)
+  }
+  const u=.14,v=-.154
+  dot(u,.01,v,.022,.007,.021,0xe9b93d)
+  dot(u,.017,v,.023,.014,.022,blue)
+  dot(u,.041,v,.02,.018,.018,0xfffbf1)
+  for(const s of [-1,1]){
+   for(const z0 of [-.012,.012])dot(u+s*.021,.006,v+z0,.004,.006,.006,0x505763)
+   dot(u+s*.007,.056,v+.007,.007,.004,.006,blue)
+   dot(u+s*.007,.057,v+.011,.005,.003,.004,0x394652)
+  }
+  face(u,.042,v+.016,.028,.022,[459,915,666,1080],6)
+  face(u,.017,v+.020,.019,.018,[451,1102,594,1250],6)
+  return finish()
+ }
+
  if(id===4){
   // Project the card grid back onto the desktop, widening toward the viewer.
   patch(0,.001,0,.578,.436,(a,b)=>{
