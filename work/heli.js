@@ -516,10 +516,12 @@ function playExplosionSound(){
  }catch{}
 }
 
-// 预分配常驻场景的适度规模爆炸对象池（无 PointLight 动态重编译，彻底消除引爆瞬间掉帧）
-const explosionPool=(()=>{
+// 懒初始化爆炸对象池（无 PointLight 动态重编译，不拖慢首屏加载）
+let _explosionPool=null
+function getExplosionPool(){
+ if(_explosionPool)return _explosionPool
  const group=new T.Group();group.name='直升机爆炸特效池';group.visible=false;group.frustumCulled=false
- if(window.__campusNoExplosions)return {group,fireballs:[],debris:[],smokes:[],trailPool:[],trailIdx:0,age:0,life:2.9,cx:0,cy:0,cz:0,active:false}
+ if(window.__campusNoExplosions)return (_explosionPool={group,fireballs:[],debris:[],smokes:[],trailPool:[],trailIdx:0,age:0,life:2.9,cx:0,cy:0,cz:0,active:false})
  land.add(group)
  const coreMat=new T.MeshBasicMaterial({color:0xfff9d6,transparent:true,opacity:1,depthWrite:false,blending:T.AdditiveBlending})
  const core=new T.Mesh(ball,coreMat);core.frustumCulled=false;group.add(core)
@@ -575,12 +577,12 @@ const explosionPool=(()=>{
   trailPool.push({sp,tm,active:false,age:0,life:.6,vy:0,baseScale:.55,hot:true})
  }
 
- return {group,core,coreMat,halo,haloMat,fireballs,ringMesh,ringMat,vaporRing,vaporMat,debris,smokes,trailPool,trailIdx:0,age:0,life:2.9,cx:0,cy:0,cz:0,active:false}
-})()
+ return (_explosionPool={group,core,coreMat,halo,haloMat,fireballs,ringMesh,ringMat,vaporRing,vaporMat,debris,smokes,trailPool,trailIdx:0,age:0,life:2.9,cx:0,cy:0,cz:0,active:false})
+}
 
 function spawnExplosion(cx0,cy0,cz0){
  if(window.__campusNoExplosions)return
- const ex=explosionPool
+ const ex=getExplosionPool()
  ex.cx=cx0;ex.cy=cy0;ex.cz=cz0;ex.age=0;ex.trailIdx=0;ex.active=true
  ex.group.position.set(cx0,cy0,cz0);ex.group.visible=true
  ex.core.scale.setScalar(.75);ex.coreMat.opacity=1

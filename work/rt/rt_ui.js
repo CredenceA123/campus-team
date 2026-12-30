@@ -412,7 +412,16 @@ function rtShowIntro() {
   rt$('rtGpu').textContent = RT_GPU_SHORT + ' · WebGL2 / D3D11';
   rt$('rtIntroQual').textContent = rtState.q >= 3 ? 'RTX 满载 · MAX' : rtPresets[rtState.q].name + '画质';
   rtSetIntroOverlay(true);
-  if (!rtState.warmed && RT_FAST && !RT_SOFT) { rtState.warmed = true; try { render.compile(scene, cam); rtState.envForce = true; rtState.shadowDirty = true; } catch (e) { console.warn('prewarm', e); } }
+  rtState.warmed = true;
+  setTimeout(() => {
+    if (typeof window.__initDeferredGrass === 'function') {
+      window.__initDeferredGrass();
+    } else if (typeof rtCreateGrass === 'function' && !rtGrass) {
+      rtCreateGrass();
+      if (rtGrass && rtPresets[rtState.q]) rtGrass.count = Math.floor(rtGrassMax * rtPresets[rtState.q].grass);
+      dirty = true;
+    }
+  }, 120);
   rtState.statsAt = 0; rtUpdateStats();
   rtBeacon('ready');
 }
@@ -531,13 +540,13 @@ if (rtDlgEl) new MutationObserver(() => {
   if (RT_FAST) { try { cap = Math.max(cap, 2560); resize(); } catch (e) { console.warn('cap', e); } }
   rtUpdateQualityUI(); rtSyncToggles(); rtUpdateKeys(); rtUpdateTimeUI();
   rtUpdateStats();
-  originalStart();
-  const poll = setInterval(() => {
-    if (!window.ready) return;
-    clearInterval(poll);
+  const onReady = () => {
     rtState.introShown = false; rtState.intro = true; rtState.lastNow = performance.now();
-    rtState.envForce = true; rtState.shadowDirty = true;
+    rtState.shadowDirty = true;
     rtUpdateQualityUI(); rtUpdateTimeUI(); rtUpdateStats();
     rtShowIntro();
-  }, 50);
+  };
+  window.__onCampusReady = onReady;
+  originalStart();
+  if (window.ready && !rtState.introShown) onReady();
 })();

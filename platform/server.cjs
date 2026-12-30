@@ -14,12 +14,20 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
+const zlib = require('zlib');
 
 const HOST = process.env.HOST || '0.0.0.0';
 const PORT = Number(process.env.PORT) || 8787;
 const DATA_DIR = process.env.CAMPUS_DATA_DIR || path.join(__dirname, 'data');
 const STATE_FILE = path.join(DATA_DIR, 'state.json');
-const GAME_FILE = process.env.CAMPUS_GAME_HTML || path.join(__dirname, '..', 'outputs', '介休一中·校园漫游.html');
+const SITE_HTML = path.join(__dirname, 'edgeone', 'site', 'index.html');
+const SITE_ASSETS = path.join(__dirname, 'edgeone', 'site', 'assets');
+const DEFAULT_GAME_FILE = path.join(__dirname, '..', 'outputs', '介休一中·校园漫游.html');
+function resolveGameFile() {
+  if (process.env.CAMPUS_GAME_HTML) return process.env.CAMPUS_GAME_HTML;
+  return fs.existsSync(SITE_HTML) ? SITE_HTML : DEFAULT_GAME_FILE;
+}
+const GAME_FILE = resolveGameFile();
 const ADMIN_FILE = path.join(__dirname, 'admin.html');
 const SESSION_TTL = 12 * 3600 * 1000;
 
@@ -176,11 +184,44 @@ function requireAdmin(req, res) {
 }
 
 /* ----------------------------- game/static ------------------------------ */
-let gameCache = null, gameMtime = 0;
+const ASSETS_DIR = path.join(__dirname, '..', 'work');
+const ASSET_MIME = { '.jpg': 'image/jpeg', '.png': 'image/png', '.mp3': 'audio/mpeg', '.pcm': 'application/octet-stream' };
+let gameCache = null, gameGzipCache = null, gameMtime = 0, gamePath = '';
 function getGame() {
-  const st = fs.statSync(GAME_FILE);
-  if (!gameCache || st.mtimeMs !== gameMtime) { gameCache = fs.readFileSync(GAME_FILE); gameMtime = st.mtimeMs; }
-  return gameCache;
+  const target = resolveGameFile();
+  const st = fs.statSync(target);
+  if (!gameCache || target !== gamePath || st.mtimeMs !== gameMtime) {
+    gameCache = fs.readFileSync(target);
+    gameGzipCache = zlib.gzipSync(gameCache, { level: 6 });
+    gameMtime = st.mtimeMs;
+    gamePath = target;
+  }
+  return { raw: gameCache, gzip: gameGzipCache };
+}
+function serveGame(req, res) {
+  const g = getGame();
+  const ae = String(req.headers['accept-encoding'] || '');
+  if (ae.includes('gzip') && g.gzip) {
+    return html(res, 200, g.gzip, { 'Content-Encoding': 'gzip', 'Vary': 'Accept-Encoding' });
+  }
+  return html(res, 200, g.raw);
+}
+function serveAsset(res, name) {
+  if (!/^(?:[a-z0-9]+\.jpg|ink[0-8]\.png|music\.mp3|(?:sneakers|snowsteps|leaves|contacts)\.pcm)$/i.test(name)) {
+    return text(res, 404, 'Not found');
+  }
+  const siteFp = path.join(SITE_ASSETS, name);
+  const fp = fs.existsSync(siteFp) ? siteFp : path.join(ASSETS_DIR, name);
+  if (!fs.existsSync(fp)) return text(res, 404, 'Not found');
+  const buf = fs.readFileSync(fp);
+  const ext = path.extname(name).toLowerCase();
+  res.writeHead(200, {
+    'Content-Type': ASSET_MIME[ext] || 'application/octet-stream',
+    'Content-Length': buf.length,
+    'Cache-Control': 'public, max-age=86400',
+    'X-Content-Type-Options': 'nosniff'
+  });
+  res.end(buf);
 }
 function serveAdmin(res) { html(res, 200, fs.readFileSync(ADMIN_FILE)); }
 
@@ -215,7 +256,8 @@ async function route(req, res) {
   }
 
   if (m === 'GET' && (p === '/' || p === '/index.html')) { res.writeHead(302, { Location: '/game', 'Cache-Control': 'no-store' }); return res.end(); }
-  if (m === 'GET' && (p === '/game' || p === '/game/')) return html(res, 200, getGame());
+  if (m === 'GET' && (p === '/game' || p === '/game/')) return serveGame(req, res);
+  if (m === 'GET' && p.startsWith('/assets/')) return serveAsset(res, p.slice('/assets/'.length));
   if (m === 'GET' && p === '/game/health.txt') return text(res, 200, 'ok');
   if (m === 'GET' && p === '/admin') return serveAdmin(res);
   if (m === 'GET' && p === '/favicon.ico') { res.writeHead(204); return res.end(); }

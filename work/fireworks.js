@@ -4,12 +4,15 @@
   // ---------------------------------------------------------------------------
   // Schedule: 2026-12-31 24:00 (2027-01-01 00:00:00) -> 00:30:00 local time
   // ---------------------------------------------------------------------------
-  const START_MS = new Date(2027, 0, 1, 0, 0, 0, 0).getTime();
-  const END_MS = new Date(2027, 0, 1, 0, 30, 0, 0).getTime();
+  const DEFAULT_START_MS = new Date(2027, 0, 1, 0, 0, 0, 0).getTime();
+  const DEFAULT_DURATION_MS = 30 * 60 * 1000;
+  let scheduleStartMs = DEFAULT_START_MS;
+  let scheduleEndMs = DEFAULT_START_MS + DEFAULT_DURATION_MS;
+  let customSchedule = false;
 
   function isInScheduleWindow() {
     const now = Date.now();
-    return now >= START_MS && now < END_MS;
+    return now >= scheduleStartMs && now < scheduleEndMs;
   }
 
   // ---------------------------------------------------------------------------
@@ -1278,7 +1281,7 @@
     active = true;
     if (!wasActive) {
       handleActivation();
-      if (demoMode && pendingLaunches.length === 0 && shells.length === 0) {
+      if (pendingLaunches.length === 0 && shells.length === 0) {
         queueOpeningShowcase();
         salvoTimer = 1.1;
       } else {
@@ -1347,6 +1350,87 @@
 
     updateShaderUniforms();
     uploadBuffers();
+    if (typeof refreshTestUi === 'function') {
+      const nowPerf = (typeof performance !== 'undefined' ? performance.now() : Date.now());
+      if (nowPerf - lastUiTick >= 250) refreshTestUi(nowPerf);
+    }
+  }
+
+  function pad2(n) {
+    return n < 10 ? '0' + n : '' + n;
+  }
+
+  function fmtLocalInput(ms) {
+    const d = new Date(ms);
+    return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()) +
+      'T' + pad2(d.getHours()) + ':' + pad2(d.getMinutes()) + ':' + pad2(d.getSeconds());
+  }
+
+  function fmtLocalDisplay(ms) {
+    const d = new Date(ms);
+    return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()) +
+      ' ' + pad2(d.getHours()) + ':' + pad2(d.getMinutes()) + ':' + pad2(d.getSeconds());
+  }
+
+  function fmtClock(ms) {
+    const d = new Date(ms);
+    return pad2(d.getHours()) + ':' + pad2(d.getMinutes()) + ':' + pad2(d.getSeconds());
+  }
+
+  function fmtRemain(ms) {
+    const s = Math.max(0, Math.ceil(ms / 1000));
+    const h = Math.floor(s / 3600);
+    const m = Math.floor((s % 3600) / 60);
+    const sec = s % 60;
+    if (h > 0) return h + ':' + pad2(m) + ':' + pad2(sec);
+    return pad2(m) + ':' + pad2(sec);
+  }
+
+  function parseLocalInput(val) {
+    if (!val || typeof val !== 'string') return NaN;
+    const m = val.match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2}))?/);
+    if (m) {
+      return new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +(m[6] || 0), 0).getTime();
+    }
+    return new Date(val).getTime();
+  }
+
+  function setSchedule(startMs, durationMs) {
+    const dur = (Number.isFinite(durationMs) && durationMs > 0) ? durationMs : DEFAULT_DURATION_MS;
+    if (!Number.isFinite(startMs)) return window.__fireworksStatus();
+    scheduleStartMs = startMs;
+    scheduleEndMs = startMs + dur;
+    customSchedule = true;
+    demoMode = false;
+    audioUnlockTried = false;
+    tryUnlockAudioOnce();
+    if (Date.now() < scheduleStartMs && active) {
+      active = false;
+      nightTransitioned = false;
+      toastShown = false;
+      clearAll();
+    } else if (isInScheduleWindow()) {
+      nightTransitioned = false;
+      toastShown = false;
+    }
+    if (typeof refreshTestUi === 'function') refreshTestUi();
+    return window.__fireworksStatus();
+  }
+
+  function resetSchedule() {
+    scheduleStartMs = DEFAULT_START_MS;
+    scheduleEndMs = DEFAULT_START_MS + DEFAULT_DURATION_MS;
+    customSchedule = false;
+    demoMode = false;
+    if (!isInScheduleWindow() && active) {
+      active = false;
+      nightTransitioned = false;
+      toastShown = false;
+      audioUnlockTried = false;
+      clearAll();
+    }
+    if (typeof refreshTestUi === 'function') refreshTestUi();
+    return window.__fireworksStatus();
   }
 
   function fireworksDemo(on) {
@@ -1366,6 +1450,7 @@
       salvoTimer = 1.1;
       volleyTimer = 12.0;
       queueOpeningShowcase();
+      if (typeof refreshTestUi === 'function') refreshTestUi();
       return window.__fireworksStatus();
     } else {
       demoMode = false;
@@ -1376,12 +1461,171 @@
         audioUnlockTried = false;
         clearAll();
       }
+      if (typeof refreshTestUi === 'function') refreshTestUi();
       return window.__fireworksStatus();
     }
   }
 
+  // Self-contained UI wiring for #rtPanel fireworks schedule tester
+  let lastUiTick = 0;
+  let uiBound = false;
+  let elState = null, elInput = null, elSetBtn = null, elSoonBtn = null;
+  let elNowBtn = null, elResetBtn = null, elNote = null, elPanel = null;
+
+  function refreshTestUi(nowPerf) {
+    if (!uiBound) return;
+    lastUiTick = nowPerf || (typeof performance !== 'undefined' ? performance.now() : Date.now());
+    const now = Date.now();
+    const until = scheduleStartMs - now;
+    const remWindow = scheduleEndMs - now;
+    if (elNowBtn) {
+      elNowBtn.textContent = (demoMode || active) ? '停止燃放' : '立即燃放';
+    }
+    if (elState) {
+      if (demoMode) {
+        elState.textContent = '手动试放中';
+      } else if (isInScheduleWindow()) {
+        elState.textContent = '燃放中 · 剩余 ' + fmtRemain(remWindow);
+      } else if (customSchedule && until > 0) {
+        elState.textContent = '倒计时 ' + (until / 1000).toFixed(1) + ' 秒';
+      } else if (customSchedule && until <= 0) {
+        elState.textContent = '测试窗口已结束';
+      } else {
+        elState.textContent = '默认 · 12.31 24:00';
+      }
+    }
+    if (elNote) {
+      const clock = '当前现实时间：' + fmtClock(now);
+      if (demoMode) {
+        elNote.textContent = clock + ' · 正在手动试放烟花与音效，点击“停止燃放”可关闭。';
+      } else if (isInScheduleWindow()) {
+        elNote.textContent = clock + ' · 已到达触发时间 ' + fmtLocalDisplay(scheduleStartMs) + '，全图烟花燃放中。';
+      } else if (customSchedule && until > 0) {
+        elNote.textContent = clock + ' · 将于 ' + fmtLocalDisplay(scheduleStartMs) + ' 自动触发（还剩 ' + (until / 1000).toFixed(1) + ' 秒）。';
+      } else if (customSchedule && until <= 0) {
+        elNote.textContent = clock + ' · 上次测试时间 ' + fmtLocalDisplay(scheduleStartMs) + ' 已过，请重新设定。';
+      } else {
+        elNote.textContent = clock + ' · 默认 2026-12-31 24:00:00 自动触发；可指定任意时间测试。';
+      }
+    }
+  }
+
+  function showToast(msg, ms) {
+    if (typeof rtToast === 'function') {
+      try { rtToast(msg, ms || 3800); } catch (e) {}
+    }
+  }
+
+  function unlockGestureAudio() {
+    audioUnlockTried = false;
+    tryUnlockAudioOnce();
+  }
+
+  function bindTestUi() {
+    if (uiBound) return;
+    elInput = document.getElementById('fwTestTime');
+    if (!elInput) return;
+    elState = document.getElementById('fwTestState');
+    elSetBtn = document.getElementById('fwSetTimeBtn');
+    elSoonBtn = document.getElementById('fwSoonBtn');
+    elNowBtn = document.getElementById('fwNowBtn');
+    elResetBtn = document.getElementById('fwResetBtn');
+    elNote = document.getElementById('fwTestNote');
+    elPanel = document.getElementById('rtPanel');
+    uiBound = true;
+
+    elInput.value = fmtLocalInput(Date.now() + 10000);
+
+    elInput.addEventListener('keydown', function (e) { e.stopPropagation(); });
+    elInput.addEventListener('keyup', function (e) { e.stopPropagation(); });
+    elInput.addEventListener('keypress', function (e) { e.stopPropagation(); });
+
+    if (elSetBtn) {
+      elSetBtn.addEventListener('click', function (e) {
+        e.preventDefault();
+        e.stopPropagation();
+        elSetBtn.blur();
+        unlockGestureAudio();
+        const ms = parseLocalInput(elInput.value);
+        if (!Number.isFinite(ms)) {
+          showToast('请先选择有效的日期和时间', 2800);
+          return;
+        }
+        setSchedule(ms);
+        const diff = ms - Date.now();
+        if (diff > 0) {
+          showToast('已设定触发时间：' + fmtLocalDisplay(ms) + '（' + (diff / 1000).toFixed(1) + ' 秒后）', 3800);
+        } else if (diff > -DEFAULT_DURATION_MS) {
+          showToast('已到达设定时间窗口，正在触发烟花！', 3800);
+        } else {
+          showToast('设定时间已超过 30 分钟窗口，请选择更近或未来的时间', 3800);
+        }
+      });
+    }
+
+    if (elSoonBtn) {
+      elSoonBtn.addEventListener('click', function (e) {
+        e.preventDefault();
+        e.stopPropagation();
+        elSoonBtn.blur();
+        unlockGestureAudio();
+        const waitMs = Date.now() + 5000;
+        elInput.value = fmtLocalInput(waitMs);
+        setSchedule(waitMs);
+        showToast('已设定 5 秒后按现实时间触发烟花！', 3500);
+      });
+    }
+
+    if (elNowBtn) {
+      elNowBtn.addEventListener('click', function (e) {
+        e.preventDefault();
+        e.stopPropagation();
+        elNowBtn.blur();
+        unlockGestureAudio();
+        if (demoMode || active) {
+          demoMode = false;
+          if (customSchedule && isInScheduleWindow()) {
+            resetSchedule();
+          } else {
+            fireworksDemo(false);
+          }
+          showToast('已停止烟花燃放', 2600);
+        } else {
+          fireworksDemo(true);
+        }
+      });
+    }
+
+    if (elResetBtn) {
+      elResetBtn.addEventListener('click', function (e) {
+        e.preventDefault();
+        e.stopPropagation();
+        elResetBtn.blur();
+        resetSchedule();
+        elInput.value = fmtLocalInput(DEFAULT_START_MS);
+        showToast('已恢复默认时间：2026-12-31 24:00:00', 3200);
+      });
+    }
+
+    setInterval(function () {
+      if (elPanel && elPanel.classList.contains('open')) {
+        refreshTestUi();
+      }
+    }, 250);
+
+    refreshTestUi();
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', bindTestUi, { once: true });
+  } else {
+    bindTestUi();
+  }
+
   window.updateFireworks = updateFireworks;
   window.__fireworksDemo = fireworksDemo;
+  window.__fireworksSetSchedule = setSchedule;
+  window.__fireworksResetSchedule = resetSchedule;
   Object.defineProperty(window, '__fireworksActive', {
     configurable: true,
     get: function () { return active; }
@@ -1391,6 +1635,10 @@
       active: active,
       demo: demoMode,
       scheduled: isInScheduleWindow(),
+      customSchedule: customSchedule,
+      scheduleStartMs: scheduleStartMs,
+      scheduleEndMs: scheduleEndMs,
+      msUntilStart: Math.max(0, scheduleStartMs - Date.now()),
       initialized: initialized,
       visible: !!(group && group.visible),
       particles: activeCount,

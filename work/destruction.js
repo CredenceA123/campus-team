@@ -465,7 +465,7 @@ const campusFX=(()=>{
   for(const root of [land,room])root.traverse(o=>{
    if(o.isSprite||!o.isMesh||o.isSkinnedMesh||o.geometry===plane||o.material===ao||o.material===leafMat||o.name==='地面')return
    if(!o.material.isMaterial||o.material.isShaderMaterial)return
-   if(o.parent===explosionPool.group||!o.material.isMeshStandardMaterial&&!o.material.isMeshPhongMaterial&&!o.material.isMeshLambertMaterial&&!o.material.isMeshBasicMaterial)return
+   if((typeof _explosionPool!=='undefined'&&_explosionPool&&o.parent===_explosionPool.group)||!o.material.isMeshStandardMaterial&&!o.material.isMeshPhongMaterial&&!o.material.isMeshLambertMaterial&&!o.material.isMeshBasicMaterial)return
    if(o.material.isMeshBasicMaterial&&o.material.transparent)return
    if(root===room)roomTargets.push(o);else targets.push(o)
    patch(o.material)

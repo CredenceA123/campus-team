@@ -1441,10 +1441,11 @@ if(!safeMode){
   turf.count=n;turf.receiveShadow=true;land.add(turf)
   meadowTiles.push({o:turf,center:V(x0+w/2,0,z0+d/2),limit:32})
  }
- for(let k=0;k<9;k++)tile(-111+k*10,-187,10,28,forestPlots[0])
+ window.__buildMeadowTiles=()=>{if(meadowTiles.length)return;for(let k=0;k<9;k++)tile(-111+k*10,-187,10,28,forestPlots[0])}
  // Recycle a bounded set of nearby patches, filling the nearest missing ones first.
  const patches=new Map(),pool=[],blade=new T.Object3D()
  fillGrass=p=>{
+  if(!window.__pavedReady)return
   const u=Math.floor(p.x/4),v=Math.floor(p.z/4)
   const enabled=!inside&&!snowy&&p.y<17
   for(const [key,o] of patches)if(!enabled||abs(o.userData.u-u)>3||abs(o.userData.v-v)>3){
@@ -1481,6 +1482,7 @@ if(!safeMode){
  const sparse=blades.clone()
  sparse.setDrawRange(0,4*9)
  fillDistantGrass=p=>{
+  if(!window.__pavedReady)return
   const range=grassRadius.value,extent=Math.ceil(range/10)+1
   const u=Math.floor(p.x/10),v=Math.floor(p.z/10)
   const active=!inside&&!snowy&&p.y<range+8
@@ -1889,4 +1891,25 @@ function frame(now){
  for(const tile of meadowTiles)tile.o.visible=!inside&&!snowy&&tile.center.distanceToSquared(cam.position)<max(tile.limit,grassRadius.value+16)**2
  fillGrass(cam.position);fillDistantGrass(cam.position);drift(cam.position);blowLeaves(cam.position,dt);cam.position.multiplyScalar(siteScale);winterFrame(dt);updateDriveAudio();captureClassroom();window.updateCampusFX?.(dt);window.updateFireworks?.(dt);window.visitFrame?.(dt);renderCampusView(onFootView);window.visitPhoto?.();renderedWinterFrames++;dirty=false}
  requestAnimationFrame(frame)}
-window.__startCampus=()=>Promise.all(jxMaps).then(()=>{home(true);actor.position.set(0,walkY(0,14),14);yaw=0;pitch=.08;switchMode(1,false);last=fpsLast=performance.now();frame(last);$('load').style.display='none';window.ready=true})
+window.__startCampus=async()=>{
+ home(true);actor.position.set(0,walkY(0,14),14);yaw=0;pitch=.08;switchMode(1,false)
+ cam.position.set(0,2.2,18.5).multiplyScalar(siteScale)
+ cam.lookAt(V(0,1.8,6).multiplyScalar(siteScale))
+ cam.updateMatrixWorld(true)
+ world.visible=true;land.visible=true
+ if(window.__rtActive&&typeof rtBuildTargets==='function'){
+  rtBuildTargets()
+  if(typeof rtTick==='function')rtTick(performance.now())
+  if(typeof render.compileAsync==='function'&&rtTargets&&rtTargets.scene){
+   const hadRoom=room.parent===project
+   if(hadRoom)project.remove(room)
+   render.setRenderTarget(rtTargets.scene)
+   try{await render.compileAsync(scene,cam)}catch(e){console.warn('compileAsync',e)}
+   finally{render.setRenderTarget(null);if(hadRoom)project.add(room)}
+  }
+ }
+ last=fpsLast=performance.now();frame(last)
+ $('load').style.display='none';window.ready=true
+ if(typeof window.__onCampusReady==='function')window.__onCampusReady()
+ setTimeout(()=>{if(typeof runJxDeferred==='function')runJxDeferred()},1200)
+}

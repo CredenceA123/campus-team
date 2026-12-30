@@ -349,15 +349,17 @@ function hideParticles(hide) {
 
 /* ------------------------- pooled lamp point lights ----------------------- */
 const rtLampLights = [];
-for (let i = 0; i < 8; i++) {
+let rtLampsAdded = false;
+for (let i = 0; i < 4; i++) {
   const l = new T.PointLight(0xffb36a, 0, 26 * siteScale, 2);
-  l.position.set(0, 4.2, 0); l.castShadow = false; project.add(l); rtLampLights.push(l);
+  l.position.set(0, 4.2, 0); l.castShadow = false; rtLampLights.push(l);
 }
 lampPositions.push([-6, 10], [6, 10]);
 let rtLampOffsets = [];
 function rtUpdateLamps(now, focusLocal, active) {
   const moved = !rtState.lampFocus || rtState.lampFocus.distanceToSquared(focusLocal) > 100;
-  if (!active) { for (const l of rtLampLights) l.intensity = 0; rtState.lampFocus = null; return; }
+  if (!active) { if (rtLampsAdded) for (const l of rtLampLights) l.intensity = 0; rtState.lampFocus = null; return; }
+  if (!rtLampsAdded) { rtLampsAdded = true; for (const l of rtLampLights) project.add(l); }
   if (moved || now - rtState.lampAt > 900) {
     rtState.lampAt = now; rtState.lampFocus = focusLocal.clone();
     const sorted = lampPositions.map(p => [p[0], p[1], (p[0] - focusLocal.x) ** 2 + (p[1] - focusLocal.z) ** 2]).sort((a, b) => a[2] - b[2]).slice(0, rtLampLights.length);
@@ -367,12 +369,11 @@ function rtUpdateLamps(now, focusLocal, active) {
     }
   }
   const power = rtState.lampPower || 0;
-  const nActive = rtState.q >= 3 ? 8 : rtState.q === 2 ? 6 : rtState.q === 1 ? 4 : 2;
+  const nActive = Math.min(rtLampLights.length, rtState.q >= 3 ? 4 : rtState.q === 2 ? 3 : rtState.q === 1 ? 2 : 1);
   for (let i = 0; i < rtLampLights.length; i++) {
     const l = rtLampLights[i], p = rtLampOffsets[i];
     l.intensity = (i < nActive && p) ? power * (1 - Math.min(1, p[2] / (46 * 46)) * .45) : 0;
   }
 }
 
-rtCreateGrass();
 rtCreateParticles();

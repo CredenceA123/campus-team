@@ -459,8 +459,27 @@ void main(){
 });
 
 /* sky / PMREM environment */
+// Fast gradient sky shader for PMREM (no 5-octave procedural clouds or stars)
+const RT_ENV_SKY_FRAG = `
+varying vec3 vSkyDir;
+uniform vec3 uSunDir,uZenith,uHorizon,uGround,uSunColor;
+uniform float uNight,winter,dusk;
+void main(){
+ vec3 r=normalize(vSkyDir);
+ float y=r.y;
+ float t=pow(1.-clamp(y,0.,1.),4.2);
+ vec3 col=mix(uZenith,uHorizon,t);
+ float below=smoothstep(0.,-.14,y);
+ col=mix(col,uGround,below);
+ float sd=max(dot(r,uSunDir),0.);
+ float sunVis=smoothstep(-.16,.08,uSunDir.y);
+ col+=uSunColor*(pow(sd,24.)*.35+pow(sd,6.)*.10)*sunVis*(1.-below);
+ col=mix(col,mix(vec3(.74,.79,.83),vec3(.34,.46,.57),smoothstep(0.,.85,r.y)),winter*(1.-uNight)*(.82-.54*dusk));
+ gl_FragColor=vec4(max(col,0.),1.);
+}`;
+const rtEnvSkyMat = new T.ShaderMaterial({ uniforms: rtSkyU, vertexShader: RT_SKY_VERT, fragmentShader: RT_ENV_SKY_FRAG, side: T.BackSide, depthTest: false, depthWrite: false, fog: false });
 const rtEnvScene = new T.Scene();
-const rtEnvSky = new T.Mesh(new T.SphereGeometry(40, 32, 16), rtSkyMat);
+const rtEnvSky = new T.Mesh(new T.SphereGeometry(40, 16, 8), rtEnvSkyMat);
 rtEnvSky.frustumCulled = false;
 rtEnvScene.add(rtEnvSky);
 let rtPmrem = null, rtEnvRT = null;
@@ -502,10 +521,10 @@ function rtDrawFrame() {
   rtMatAoBlur.uniforms.uTexel.value.set(1 / R.aw, 1 / R.ah);
   rtMatAoBlur.uniforms.uNear.value = cam.near; rtMatAoBlur.uniforms.uFar.value = cam.far;
 
-  // planar water reflection (only when the pond can be in view)
+  // planar water reflection (deferred on frame 0 for instant startup)
   let reflect = 0;
   const waterOn = rtState.cfg.water && qp.water > 0 && !inside && rtWater && rtWater.visible;
-  if (waterOn && rtPondInView()) {
+  if (waterOn && rtState.frameCount > 0 && rtPondInView()) {
     rtUpdateMirrorCamera(cam);
     let every = Math.max(1, qp.reflectEvery);
     // Adaptive planar cadence: a large on-screen pond refreshes at full cadence, tiny/far ponds less often.
@@ -540,15 +559,17 @@ function rtDrawFrame() {
   rtWaterU.uNight.value = atm.nightW;
   rtWaterU.uTextureMatrix.value.copy(rtTextureMatrix);
 
-  // main HDR pass
-  render.shadowMap.needsUpdate = rtState.shadowNow;
+  // main HDR pass (defer shadow map bake to frame 1 so frame 0 renders immediately)
+  const doShadow = rtState.frameCount > 0 && rtState.shadowNow;
+  render.shadowMap.needsUpdate = doShadow;
+  if (rtState.frameCount === 0 && rtState.shadowNow) rtState.shadowDirty = true;
   render.setRenderTarget(R.scene);
   RT_RENDER0(scene, cam);
   rtState.triangles = render.info.render.triangles;
   rtState.calls = render.info.render.calls;
 
-  // GTAO-style screen-space AO
-  const useAO = rtState.aoMode > 0 && qp.ao > 0 && !RT_SOFT;
+  // GTAO-style screen-space AO (defer frame 0 so first frame renders immediately)
+  const useAO = rtState.frameCount > 0 && rtState.aoMode > 0 && qp.ao > 0 && !RT_SOFT;
   if (useAO) {
     rtMatAo.uniforms.tDepth.value = R.scene.depthTexture;
     rtDrawQuad(rtMatAo, R.aoA);
@@ -574,8 +595,8 @@ function rtDrawFrame() {
     rtCompU.tSsr.value = R.ssr.texture; rtCompU.uSsrOn.value = 1;
   } else { rtCompU.tSsr.value = rtWhiteTex; rtCompU.uSsrOn.value = 0; }
 
-  // HDR bloom
-  const useBloom = rtState.cfg.bloom && qp.bloom > 0;
+  // HDR bloom (defer frame 0 so first frame renders immediately)
+  const useBloom = rtState.frameCount > 0 && rtState.cfg.bloom && qp.bloom > 0;
   rtCompU.tBloom.value = rtWhiteTex; rtCompU.uBloom.value = 0;
   if (useBloom) {
     rtMatPre.uniforms.tScene.value = R.scene.texture;
@@ -621,4 +642,5 @@ function rtDrawFrame() {
   rtMatFxaa.uniforms.uTexel.value.set(1 / rw, 1 / rh);
   rtDrawQuad(rtMatFxaa, null);
   render.setRenderTarget(null);
+  rtState.frameCount++;
 }

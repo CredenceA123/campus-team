@@ -1,6 +1,6 @@
 // Inserted inside the 647 room builder, where deskTransform applies to every part.
 // Rows start at the lectern. Columns run from exterior windows to corridor.
-const memoryAtlas=jxPhoto('ATLAS_desk647memories')
+const memoryAtlas=jxPhoto('ATLAS_desk647memories',true)
 memoryAtlas.roughness=.72
 memoryAtlas.color.setRGB(1.34,1.36,1.38)
 const cardAtlas=jxPhoto('ATLAS_desk647cards')

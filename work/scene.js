@@ -158,16 +158,28 @@ const leafClock={value:0}
 const foliageEnabled={value:!safeMode},leafSources=[]
 let meadowSeed=173
 function scatter(){meadowSeed=(Math.imul(meadowSeed,1664525)+1013904223)>>>0;return meadowSeed/4294967296}
-const lawnMap=texture(1024,1024,c=>{
- c.fillStyle='#556f24';c.fillRect(0,0,1024,1024)
- for(let i=0;i<135000;i++){
+const lawnMap=texture(512,512,c=>{
+ c.fillStyle='#556f24';c.fillRect(0,0,512,512)
+ c.scale(.5,.5)
+ const cols=['#455f1e','#668724','#91b437','#bedc51','#749a2f','#95af34']
+ const buckets=cols.map(()=>[])
+ for(let i=0;i<28000;i++){
   const x=scatter()*1024,y=scatter()*1024,d=(scatter()-.5)*17+5*sin(x*.025+y*.05),h=3+scatter()*17
-  c.fillStyle=['#455f1e','#668724','#91b437','#bedc51','#749a2f','#95af34'][i%6]
-  c.beginPath();c.moveTo(x-1.7,y);c.lineTo(x+d,y-h);c.lineTo(x+1.7,y);c.fill()
+  buckets[i%6].push(x,y,d,h)
+ }
+ for(let k=0;k<6;k++){
+  c.fillStyle=cols[k];c.beginPath()
+  const arr=buckets[k]
+  for(let i=0;i<arr.length;i+=4){
+   const x=arr[i],y=arr[i+1],d=arr[i+2],h=arr[i+3]
+   c.moveTo(x-2.1,y);c.lineTo(x+d,y-h);c.lineTo(x+2.1,y)
+  }
+  c.fill()
  }
 })
-const leafAtlas=texture(1024,1024,c=>{
- for(let i=0;i<3500;i++){
+const leafAtlas=texture(512,512,c=>{
+ c.scale(.5,.5)
+ for(let i=0;i<1200;i++){
   let x=scatter()*1024,y=scatter()*1024,a=scatter()*tau,size=7+scatter()*10
   for(let u of [x,x<25?x+1024:x-1024])for(let v of [y,y<25?y+1024:y-1024]){
    if(u< -26||u>1050||v< -26||v>1050)continue
@@ -218,15 +230,16 @@ let area='地面',base=land,batches=new Map(),obj=new T.Object3D(),blocks=[],tre
 function patinaMap(metal){
  let state=metal?157:914
  const random=()=>((state=Math.imul(state,1664525)+1013904223>>>0)/4294967296)
- return texture(1024,1024,(g,w,h)=>{
+ return texture(512,512,(g,w,h)=>{
   g.fillStyle=metal?'#f4f3ef':'#faf8f4';g.fillRect(0,0,w,h)
+  g.save();g.scale(.5,.5)
   function patch(x,y,r,tone){
    const grad=g.createRadialGradient(x,y,0,x,y,r)
    grad.addColorStop(0,tone);grad.addColorStop(1,'rgba(90,77,55,0)')
    g.fillStyle=grad;g.fillRect(x-r,y-r,r*2,r*2)
   }
   for(let i=0;i<90;i++){
-   const x=random()*w,y=random()*h
+   const x=random()*1024,y=random()*1024
    patch(x,y,6+random()*64,metal?'#6753432a':'#827a691c')
    if(metal){
     for(let j=0;j<20;j++){
@@ -244,6 +257,7 @@ function patinaMap(metal){
     for(let k=0;k<6;k++)g.fillRect(x+random()*13,y,random()*4,len*random())
    }
   }
+  g.restore()
   const img=g.getImageData(0,0,w,h),d=img.data
   for(let i=0;i<d.length;i+=4){
    const v=(random()-.5)*(metal?31:18)-(random()<.009?48:0)
@@ -360,11 +374,12 @@ function sign(txt,x,y,z,w,h,col='#ffc355',a=0,vertical=false,bg='',font='STXingk
  const inRoom=base===room
  let key=[txt,col,vertical,bg,font,inRoom?1:0,shaded?1:0].join('-')
  if(!labels[key]){
- let t=texture(vertical?160:Math.min(4096,150*txt.length),vertical?150*txt.length:170,(ctx,w,h)=>{
+ let t=texture(vertical?104:Math.min(2048,96*txt.length),vertical?96*txt.length:112,(ctx,w,h)=>{
  if(bg){ctx.fillStyle=bg;ctx.fillRect(0,0,w,h)}
- ctx.fillStyle=col;ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='bold 128px '+font
- ctx.shadowColor='#261800';ctx.shadowOffsetX=3;ctx.shadowOffsetY=5;ctx.shadowBlur=5;if(col==='#ffbd42'){ctx.shadowColor='#ff7e12';ctx.shadowBlur=16;ctx.shadowOffsetX=ctx.shadowOffsetY=0}
- Array.from(txt).forEach((ch,i)=>ctx.fillText(ch,vertical?w/2:w*(i+.5)/txt.length,vertical?h*(i+.53)/txt.length:h*.54,148))})
+ ctx.fillStyle=col;ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='bold 84px '+font
+ ctx.shadowColor='#261800';ctx.shadowOffsetX=2;ctx.shadowOffsetY=3;ctx.shadowBlur=3;if(col==='#ffbd42'){ctx.shadowColor='#ff7e12';ctx.shadowBlur=11;ctx.shadowOffsetX=ctx.shadowOffsetY=0}
+ Array.from(txt).forEach((ch,i)=>ctx.fillText(ch,vertical?w/2:w*(i+.5)/txt.length,vertical?h*(i+.53)/txt.length:h*.54,96))})
+ t.anisotropy=4
  labels[key]=(inRoom||shaded)?mat({map:t,alphaTest:.4,roughness:.86,metalness:0,envMapIntensity:.24}):new T.MeshBasicMaterial({map:t,alphaTest:col==="#ffbd42"?.09:.4})}
  panel(x,y,z,w,h,0xffffff,a,labels[key])}
 const ao=new T.MeshBasicMaterial({map:texture(128,128,(g,w,h)=>{let f=g.createRadialGradient(64,64,0,64,64,64);f.addColorStop(0,'rgba(26,20,24,0.56)');f.addColorStop(.5,'rgba(25,21,28,0.22)');f.addColorStop(1,'rgba(24,18,20,0)');g.fillStyle=f;g.fillRect(0,0,w,h)}),transparent:true,depthWrite:false})
@@ -385,10 +400,11 @@ function underpassLevel(x,z){
 const holes=[[-259,-137,-424,-236],[garageX-garageHalf,garageX+garageHalf,-54,-19],[garageX-garageHalf,garageX+garageHalf,-168,-133],[underpassX-underpassHalf,underpassX+underpassHalf,underpassZ1,underpassZ0]]
 // 实景树荫下的灰红旧砖，双砖交错铺设。贴图按场景坐标连续平铺。
 const brickPeriod=5.12
-const brickWalk=mat({side:T.DoubleSide,map:texture(2048,2048,(g,w,h)=>{
+const brickWalk=mat({side:T.DoubleSide,map:texture(1024,1024,(g,w,h)=>{
  let seed=735
  const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
  g.fillStyle='#604f43';g.fillRect(0,0,w,h)
+ g.save();g.scale(.5,.5)
  for(let i=0;i<32;i++)for(let j=0;j<32;j++){
   g.save();g.translate(i*64+32,j*64+32)
   if((i+j)%2)g.rotate(pi/2)
@@ -419,6 +435,7 @@ const brickWalk=mat({side:T.DoubleSide,map:texture(2048,2048,(g,w,h)=>{
   }
   g.restore()
  }
+ g.restore()
  const img=g.getImageData(0,0,w,h),d=img.data
  for(let i=0;i<d.length;i+=4){
   const v=(rand()+rand()-1)*58+(rand()<.018?-45:0)
@@ -441,8 +458,9 @@ function brickRect(x,z,w,d,y){
 // 独立随机序列，避免改变树木和建筑的分布。
 let wearSeed=891232
 const wearRand=()=>((wearSeed=Math.imul(wearSeed,1664525)+1013904223>>>0)/4294967296)
-const wornRoad=mat({map:texture(2048,2048,(g,w,h)=>{
+const wornRoad=mat({map:texture(1024,1024,(g,w,h)=>{
  g.fillStyle='#eee';g.fillRect(0,0,w,h)
+ g.save();g.scale(.5,.5)
  function fissure(x,y,a,n,width,branch){
   g.beginPath();g.moveTo(x,y)
   const forks=[]
@@ -457,7 +475,8 @@ const wornRoad=mat({map:texture(2048,2048,(g,w,h)=>{
   g.strokeStyle='#484544';g.lineWidth=width;g.stroke()
   for(const f of forks)fissure(...f)
  }
- for(let i=0;i<50;i++)fissure(wearRand()*w,wearRand()*h,wearRand()*tau,6+wearRand()**2*65,.65+wearRand()*2.1,true)
+ for(let i=0;i<50;i++)fissure(wearRand()*2048,wearRand()*2048,wearRand()*tau,6+wearRand()**2*65,.65+wearRand()*2.1,true)
+ g.restore()
  const img=g.getImageData(0,0,w,h),data=img.data
  for(let i=0;i<data.length;i+=4){
   const shade=(wearRand()+wearRand()-1)*68
@@ -534,7 +553,16 @@ function roadRibbon(nodes,link=false,wrapHall=false){
   const pt=[],idx=[]
   frames.forEach(([x,z,u,v],i)=>{
    // Widen only the stadium side, taper at both junctions
-   const off=w=>roads9.length===1&&w>0&&x< -125&&x> -140?w+3.6*clamp(min((-z-239)/12,(z+420)/12),0,1):w
+   const rawOff=w=>roads9.length===1&&w>0&&x< -125&&x> -140?w+3.6*clamp(min((-z-239)/12,(z+420)/12),0,1):w
+   const off=w=>{
+    let d=rawOff(w)
+    // Keep east-road brick sidewalk flush with east stadium parapet (fx+backR = -146.385, east face -146.295)
+    if(roads9.length===1&&material===brickWalk&&w>roadRadius&&u<-0.5&&z<-236&&z>-424){
+     const maxD=(x+146.32)/(-u)
+     if(d>maxD)d=maxD
+    }
+    return d
+   }
    pt.push(x+u*off(a),y+h0,z+v*off(a),x+u*off(b),y+h1,z+v*off(b))
    if(i){let j=i*2;idx.push(j-2,j,j-1,j-1,j,j+1)}
   })
@@ -2666,23 +2694,41 @@ const hallMasonry=mat({map:auditoriumTile,roughness:.84,envMapIntensity:.28})
 Y(0,6.3,tz,hallRadius,12.6,0xffffff,cyl64,hallMasonry);Y(0,12.64,tz,hallRadius+.39,.48,0x4e545c,cyl64);Y(0,14,tz,drum,2.52,0xebe6da,cyl64,hallMasonry);Y(0,15.33,tz,hallRoof,.24,0x2b7fe0,cyl64)
 
 const jxMaps=[]
-function jxPhoto(data){
- let tex
+const jxDeferred=[]
+let jxDeferredStarted=false
+function runJxDeferred(){
+ if(jxDeferredStarted)return;jxDeferredStarted=true
+ for(const fn of jxDeferred)try{fn()}catch(e){}
+}
+function jxPhoto(data,defer=false){
  const src=/^(?:data:|https?:\/\/|\/assets\/)/.test(data)?data:'data:image/jpeg;base64,'+data
- jxMaps.push(new Promise((resolve,reject)=>{
-  tex=new T.TextureLoader().load(src,()=>resolve(),undefined,reject)
- }))
+ const c=document.createElement('canvas');c.width=2;c.height=2
+ let tex=new T.CanvasTexture(c)
  tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=8
-
- return mat({map:tex})
+ const m=mat({map:tex})
+ const load=()=>{
+  const loader=new T.TextureLoader().load(src,()=>{dirty=true},undefined,()=>{})
+  loader.colorSpace=T.SRGBColorSpace;loader.anisotropy=8
+  m.map=loader;m.needsUpdate=true;tex.dispose()
+ }
+ if(defer){
+  jxDeferred.push(load)
+ }else{
+  jxMaps.push(new Promise(resolve=>{
+   tex=new T.TextureLoader().load(src,()=>{dirty=true;resolve()},undefined,()=>resolve())
+   tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=8
+   m.map=tex
+  }))
+ }
+ return m
 }
 // 拟录取名单隐私模糊贴图：加载后在离屏 Canvas 上对指定区域（默认全图）做下采样马赛克 + 高斯模糊，避免显示真实姓名与成绩信息
-function blurredPhoto(data,boxes=null,blurPx=18){
+function blurredPhoto(data,boxes=null,blurPx=18,defer=false){
  const src=/^(?:data:|https?:\/\/|\/assets\/)/.test(data)?data:'data:image/jpeg;base64,'+data
  const c=document.createElement('canvas');c.width=1024;c.height=576
  const g=c.getContext('2d');g.fillStyle='#243b35';g.fillRect(0,0,c.width,c.height)
  const tex=new T.CanvasTexture(c);tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=8
- jxMaps.push(new Promise(resolve=>{
+ const start=resolve=>{
   const img=new Image()
   img.onload=()=>{
    const w=Math.min(1280,img.naturalWidth||1024),h=Math.round(w*(img.naturalHeight||576)/(img.naturalWidth||1024))
@@ -2704,11 +2750,13 @@ function blurredPhoto(data,boxes=null,blurPx=18){
     ctx.drawImage(tmp,x-blurPx,y-blurPx,bw+blurPx*2,bh+blurPx*2)
     ctx.restore()
    }
-   tex.needsUpdate=true;dirty=true;resolve()
+   tex.needsUpdate=true;dirty=true;if(resolve)resolve()
   }
-  img.onerror=()=>resolve()
+  img.onerror=()=>{if(resolve)resolve()}
   img.src=src
- }))
+ }
+ if(defer)jxDeferred.push(()=>start(null))
+ else jxMaps.push(new Promise(resolve=>start(resolve)))
  return mat({map:tex,roughness:.9})
 }
 // 647班实物的局部纹理坐标，按照片左上角归一化
@@ -4137,7 +4185,8 @@ function outline(x,z,w,d,y=.086,c=white){for(let s of [-1,1]){ground(x+s*w/2,z,.
  // 每扇玻璃独立使用实拍笔迹的透明纹理。
  const windowInk=['INK_0','INK_1','INK_2','INK_3','INK_4','INK_5','INK_6','INK_7','INK_8']
  for(const [i,src] of windowInk.entries()){
-  const decal=new T.TextureLoader().load('data:image/png;base64,'+src,()=>{dirty=true})
+  const url=/^(?:data:|https?:\/\/|\/assets\/)/.test(src)?src:'data:image/png;base64,'+src
+  const decal=new T.TextureLoader().load(url,()=>{dirty=true})
   decal.colorSpace=T.SRGBColorSpace;decal.anisotropy=4
   const inkMat=new T.MeshBasicMaterial({map:decal,side:T.DoubleSide,transparent:true,depthWrite:false,alphaTest:.025})
   panel(fx-55.54,3.79,fz+(i-4.5)*1.531,1.45,2.16,0xffffff,-pi/2,inkMat)
@@ -5271,7 +5320,7 @@ for(const r of fieldExits)if(r.t>0)patchGround(r.x,r.z0+6.75,r.width,13.5,exitPa
   for(let side of [-1,1])B(x+side*w/2,.074,z,.12,.156,d,0xc6c0af)
  }
  // Keep the stadium wall visible beside a continuous brick footway.
- brickRect(-144.45,-330,3.85,168,.072)
+ brickRect(-144.42,-330,3.80,168,.072)
  brickRect(-132,-316.5,5.8,141,.071)
  brickRect(-132,-408.5,5.8,11,.071)
  brickRect(-133.3,-395,3.2,16,.071)
@@ -5440,8 +5489,8 @@ seed=4048261035
  }
  seed=hold
 }
-const leaves=texture(1536,1536,g=>{
- g.scale(2,2);g.translate(384,384);g.lineCap='round';let ls=64197
+const leaves=texture(1024,1024,g=>{
+ g.scale(4/3,4/3);g.translate(384,384);g.lineCap='round';let ls=64197
  const lr=(a,b)=>a+((ls=Math.imul(ls,1664525)+1013904223>>>0)/4294967296)*(b-a)
  for(let i=0;i<22;i++){
   g.save();g.rotate(2.399*i+lr(-.14,.14));const L=lr(224,344),bend=lr(-34,34)
@@ -5560,9 +5609,21 @@ area='田径场 · 东侧地下通道'
   B(wx,.88,-395,.36,.12,16,0x5c666d)
   block(wx,-395,.36,16)
  }
- // Rear portal wall + dark tunnel recess.
+ // Fully sealed north headwall + parabolic arch gable matching barrelCanopy.
  B(underpassX,-1.18,underpassZ1-.08,underpassHalf*2+.3,2.95,.22,0x1a222b)
- B(underpassX,.38,underpassZ1-.02,underpassHalf*2+.3,.24,.28,0x4c5862)
+ B(underpassX,.28,underpassZ1-.10,underpassHalf*2+.34,.56,.26,0x4c5862)
+ B(underpassX,1.36,underpassZ1-.08,underpassHalf*2+.26,1.62,.26,0xb2b6b6)
+ B(underpassX,2.15,underpassZ1-.08,underpassHalf*2+.32,.18,.32,0x344f65)
+ for(const mx of [-2.2,0,2.2])B(underpassX+mx,1.36,underpassZ1-.20,.14,1.60,.12,0x344f65)
+ B(underpassX,1.22,underpassZ1+.06,underpassHalf*2+.06,1.88,.08,0x1c252f)
+ {
+  const uw=6.8,uh=2.15,ur=1.35
+  const upArch=new T.Shape()
+  upArch.moveTo(-uw/2,uh)
+  for(let i=1;i<=14;i++)upArch.lineTo(uw*(i/14-.5),uh+ur*(1-(i/7-1)**2))
+  upArch.closePath()
+  put(new T.ExtrudeGeometry(upArch,{depth:.24,bevelEnabled:false}),basic,0x9fa8ae,underpassX,0,underpassZ1-.20,1,1,1)
+ }
  block(underpassX,underpassZ1-.1,underpassHalf*2+.3,.35)
 }
 
@@ -5695,16 +5756,19 @@ for(let tree of trees){
  if(foot<.02){let radius=tree[5]===2?3.35:w*3.8;shade(x,z,radius,radius)}
 }
 seed=3094450676
-const occlusion=texture(2048,2048,(g,w,h)=>{
+const occlusion=texture(512,512,(g,w,h)=>{
  g.fillStyle='#fff';g.fillRect(0,0,w,h)
- function masks(b){
- let {x,z,w,d,s,c}=b
- g.save();g.translate((x+320)*4,(452+z)*4);g.rotate(-atan2(s,c))
- g.fillRect(-w*4,-d*4,8*w,8*d);g.restore()
+ const mask=document.createElement('canvas');mask.width=w;mask.height=h
+ const mg=mask.getContext('2d')
+ mg.fillStyle='#000'
+ for(const b of blocks){
+  if(!(b.w>1&&b.d>1))continue
+  mg.save();mg.translate(b.x+320,452+b.z);mg.rotate(-atan2(b.s,b.c))
+  mg.fillRect(-b.w,-b.d,2*b.w,2*b.d);mg.restore()
  }
- for(let [blur,strength] of [[15,.25],[4,.36]]){
- g.filter='blur('+blur+'px)';g.fillStyle='rgba(0,0,0,'+strength+')'
- blocks.filter(b=>b.w>1&&b.d>1).forEach(masks)
+ for(const [blur,strength] of [[4,.25],[1.5,.36]]){
+  g.save();g.filter='blur('+blur+'px)';g.globalAlpha=strength
+  g.drawImage(mask,0,0);g.restore()
  }
 })
 occlusion.flipY=false;occlusion.colorSpace=T.NoColorSpace;occlusion.wrapS=occlusion.wrapT=T.ClampToEdgeWrapping
@@ -5991,14 +6055,14 @@ function interiorHit(x,z,camera=false,eyeY=null){
    ['ATLAS_boardddb0',[.08,0,.849,.945,.084,0,.858]],
    ['ATLAS_boardbcaa',[.137,.084,.842,.999,.11,0,.843]]
   ][j+1]
-  artifact(jxPhoto(photo),j*2,1.71,4.747+ext,1.96,1.43,pi,uv)
+  artifact(jxPhoto(photo,j<1),j*2,1.71,4.747+ext,1.96,1.43,pi,uv)
  }
  // The upper wall is recessed 38 mm behind the wainscot. Fill only behind the print.
  const noticeZ=8.105,noticeY=1.365,noticeW=1.54,noticeH=.89
  const topY=noticeY+noticeH/2,trimY=1.052
  B(3.916,(topY+trimY)/2,noticeZ,.038,topY-trimY,noticeW,wall)
  B(3.896,noticeY,noticeZ,.002,noticeH,noticeW,0x933336)
- artifact(blurredPhoto('ATLAS_admission55',[[0,.16,1,.84]],20),3.894,noticeY,noticeZ,noticeW,noticeH,-pi/2,[0,.041,1,.973,.047,0,.944])
+ artifact(blurredPhoto('ATLAS_admission55',[[0,.16,1,.84]],20,true),3.894,noticeY,noticeZ,noticeW,noticeH,-pi/2,[0,.041,1,.973,.047,0,.944])
  for(const x of [-3,-1,1,3]){
   B(x,1.71,4.742+ext,.046,1.48,.041,0xb0a99c)
   B(x,1.48,4.715+ext,.021,.114,.016,edge)
