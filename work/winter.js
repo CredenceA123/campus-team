@@ -177,7 +177,15 @@ function samplePCM(encoded){
  for(let i=0;i<pcm.length;i++)dst[i]=pcm[i]/32768
  return b
 }
-let boots,contacts,grassIndex=0,ballIndex=0
+/* Footsteps - sneakers on concrete (running) by AlexMurphy53
+https://freesound.org/people/AlexMurphy53/sounds/580432/
+CC BY 4.0 https://creativecommons.org/licenses/by/4.0/
+concrete_11a_sneakers_walk.wav by sturmankin
+https://freesound.org/people/sturmankin/sounds/272259/
+CC0 https://creativecommons.org/publicdomain/zero/1.0/
+Edited into individual steps, resampled, normalized and filtered.
+ */
+let sneakers,lastSole=-1,boots,contacts,grassIndex=0,ballIndex=0
 // v55-MAX: 环境白噪/风噪的独立音量（只缩放 canopy/wind 两个环境总线，不影响脚步、球声、master）。
 let ambientVolume=.30
 try{const av=parseFloat(localStorage.getItem('campusAmbientVolume'));if(Number.isFinite(av))ambientVolume=Math.min(1,Math.max(0,av))}catch(e){}
@@ -218,7 +226,7 @@ function unlockCampusAudio(){
   limiter.threshold.value=-9;limiter.knee.value=6;limiter.ratio.value=8
   limiter.attack.value=.002;limiter.release.value=.13
   master.connect(limiter).connect(aud.destination)
-  boots=samplePCM('PCM_snowsteps');contacts=samplePCM('PCM_contacts')
+  sneakers=samplePCM('PCM_sneakers');boots=samplePCM('PCM_snowsteps');contacts=samplePCM('PCM_contacts')
   canopy=aud.createGain();canopy.gain.value=0;canopy.connect(master)
   const leavesLoop=aud.createBufferSource()
   leavesLoop.buffer=samplePCM('PCM_leaves');leavesLoop.loop=true
@@ -290,25 +298,26 @@ function impactSound(kind,side=0,heavy=false){
  else if(kind==='grass'){
   // 草地：柔和草叶摩擦 + 低沉松软泥土闷响
   grassIndex=(grassIndex+1+Math.floor(Math.random()*4))%5
-  recorded(grassIndex,heavy?.34:.22)
-  hit(125*r,.055,.15,0,64)
-  hit(680*r,.025,.14,.025,0,.7)
- }else if(kind==='asphalt'){
-  // 沥青：低沉橡胶鞋底触地闷响 + 轻微粗粒摩擦
-  hit(140*r,.18,.13,0,68)
-  hit(520*r,.065,.11,.015,0,.85)
-  hit(1350*r,.028,.09,.042,0,.9)
- }else if(kind==='brick'){
-  // 砖面：柔和清脆但不刺耳的双拍（脚跟→脚掌）
-  hit(210*r,.12,.085,0,115)
-  hit(860*r,.05,.07,.008,0,1.0)
-  hit(185*r,.075,.075,.055,95)
-  hit(1420*r,.03,.065,.062,0,.95)
+  recorded(grassIndex,heavy?.76:.54)
+  hit(155,.065,.17,0,78)
  }else{
-  // 水泥/室内：沉稳硬地胶底轻叩
-  hit(155*r,.16,.11,0,76)
-  hit(480*r,.055,.085,.012,0,.9)
-  hit(980*r,.024,.065,.048,0,1.0)
+  const fast=heavy||keys.ShiftLeft||keys.ShiftRight||Math.hypot(joyX,joyY)>.86
+  let pair=Math.floor(Math.random()*6)
+  if(pair===lastSole)pair=(pair+1)%6
+  lastSole=pair
+  const index=(fast?12:0)+pair*2+(side>0?1:0)
+  const sole=aud.createBufferSource(),tone=aud.createBiquadFilter(),gain=aud.createGain()
+  sole.buffer=sneakers;sole.playbackRate.value=(heavy?.88:1)*(.97+.06*Math.random())
+  tone.type='lowpass';tone.frequency.value=kind==='asphalt'?4100:kind==='brick'?7800:9600
+  gain.gain.value=(heavy?.91:fast?.69:.56)*(.93+.12*Math.random())
+  sole.connect(tone).connect(gain).connect(pan)
+  if(inside||underTeachingRoof(actor.position.x,actor.position.z)){
+   const delay=aud.createDelay(),echo=aud.createGain()
+   delay.delayTime.value=.047;echo.gain.value=.13
+   gain.connect(delay).connect(echo).connect(pan)
+  }
+  sole.start(t,index*.3,.3)
+  return
  }
  if(heavy){
   hit(118,kind==='snow'?.085:.11,.22,0,54)
@@ -446,7 +455,7 @@ function stepSound(side,heavy=false){
  if(heavy)landingTime=uTime.value
  else if(uTime.value-landingTime<.24)return
  const {x,z,y}=actor.position
- impactSound(inside?'cement':snowy?'snow':y>.15&&hill(x,z)<=.025?'cement':surfaceAt(x,z),side,heavy)
+ impactSound(inside||underTeachingRoof(x,z)?'cement':snowy?'snow':teachingPavement(x,z)||y>.15&&hill(x,z)<=.025?'cement':surfaceAt(x,z),side,heavy)
 }
 
 const tread=texture(64,128,g=>{
