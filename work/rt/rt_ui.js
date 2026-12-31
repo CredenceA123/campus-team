@@ -415,7 +415,7 @@ window.addEventListener('pointerdown', e => {
 /* ---------------------------- intro / starting ---------------------------- */
 function rtSetIntroOverlay(show) {
   const el = rt$('rtIntro'); if (!el) return;
-  if (show) { el.style.display = ''; requestAnimationFrame(() => el.classList.add('show')); }
+  if (show) { el.classList.remove('hide'); el.style.display = ''; requestAnimationFrame(() => el.classList.add('show')); }
   else { el.classList.remove('show'); el.classList.add('hide'); setTimeout(() => { if (!rtState.intro) el.style.display = 'none'; }, 820); }
 }
 function rtShowIntro() {
@@ -474,6 +474,7 @@ function rtEnterGame(choice) {
     rtRequestLock();
     rtToast('已进入校园 · 点击画面锁定鼠标视角，Esc 释放，按 C 打开设置', 3500);
   }
+  window.startCampusCelebration?.();
   window.__rtBlockGameplay = false;
   rtState.uiAt = 0; rtUpdateLiveUI(performance.now());
   rtBeacon('entered', '&mode=' + mode);
@@ -488,7 +489,7 @@ window.__rtFrameHook = (now, dt) => {
   if (rtState.panel) stop();
 };
 window.__rtKeyFilter = e => {
-  if(rt$('entryChoice').open)return true;
+  if(document.querySelector('#entryChoice[open],#campusFilm[open],#aboutCampus[open]'))return true;
   if (window.__campusGateLocked) return true; // let the admission gate handle input; gameplay stays frozen
   if (window.__isClassPcOpen && window.__isClassPcOpen()) {
     if (e.code === 'Escape' && !e.repeat) { e.preventDefault(); window.__closeClassPc(); }
@@ -533,7 +534,7 @@ rt$('rtSettings').addEventListener('click', e => { e.currentTarget.blur(); rtOpe
 rt$('rtFull').addEventListener('click', e => { e.currentTarget.blur(); rtToggleFull(); });
 rt$('rtPanelClose').addEventListener('click', () => rtOpenPanel(false));
 rt$('rtEnter').addEventListener('click', () => chooseEntry('walk'));
-rt$('rtAerial').addEventListener('click', () => chooseEntry('aerial'));
+
 rt$('time').addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); const button = e.target.closest('button');
   if (!button) return;
   button.blur();

@@ -65,7 +65,7 @@ fs.mkdirSync(assetsDir, { recursive: true });
 const copied = [];
 for (const name of fs.readdirSync(path.join(root, 'work'))) {
   if (name === 'teacher647.jpg') continue;
-  if (/^[a-z0-9]+\.jpg$/i.test(name) || /^ink[0-8]\.png$/i.test(name) || /^(sneakers|snowsteps|leaves|contacts)\.pcm$/i.test(name) || /^fw(?:boom|whistle|barrage)\.mp3$/i.test(name) || /^fwreverb\.ogg$/i.test(name)) {
+  if (name === 'campus-tour.mp4' || /^[a-z0-9]+\.jpg$/i.test(name) || /^ink[0-8]\.png$/i.test(name) || /^(sneakers|snowsteps|leaves|contacts)\.pcm$/i.test(name) || /^fw(?:boom|whistle|barrage)\.mp3$/i.test(name) || /^fwreverb\.ogg$/i.test(name)) {
     fs.copyFileSync(path.join(root, 'work', name), path.join(assetsDir, name));
     copied.push(name);
   }

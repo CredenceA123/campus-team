@@ -2,24 +2,47 @@
   'use strict';
 
   // ---------------------------------------------------------------------------
-  // Schedule: 2026-12-31 24:00 (2027-01-01 00:00:00) -> 00:30:00 local time
-  // ---------------------------------------------------------------------------
-  const START_MS = new Date(2027, 0, 1, 0, 0, 0, 0).getTime();
-  const DURATION_MS = 30 * 60 * 1000;
-  const END_MS = START_MS + DURATION_MS;
-
+  const START_MS = Date.parse('2027-01-01T00:00:00+08:00');
+  const END_MS = START_MS + 86400000;
+  const TEST_START = Date.parse('2026-12-31T13:50:00+08:00');
+  const TEST_END = TEST_START + 60000;
+  const preview = ['localhost','127.0.0.1','[::1]'].includes(location.hostname)
+    && new URLSearchParams(location.search).get('newyear') === '1';
+  const hide = document.getElementById('hideFireworks');
+  try { hide.checked = localStorage.getItem('hideFireworks') === '1'; } catch {}
+  hide.onchange = () => {
+    try { localStorage.setItem('hideFireworks', hide.checked ? '1' : '0'); } catch {}
+    if (window.campusFireworksDue()) tryUnlockAudioOnce();
+    dirty = true;
+  };
   function isInScheduleWindow() {
     const now = Date.now();
-    return now >= START_MS && now < END_MS;
+    return preview || (now >= TEST_START && now < TEST_END) || (now >= START_MS && now < END_MS);
   }
+  let inEvent = false;
+  window.startCampusCelebration = () => {
+    inEvent = isInScheduleWindow();
+    if (!inEvent) return;
+    rtSetTime(21, false);
+    if (!hide.checked) {
+      if (mode === 1 && !inside && !riding && !flying) pitch = -.48;
+      tryUnlockAudioOnce();
+    }
+    dirty = true;
+  };
+  window.campusFireworksDue = () => {
+    if (!rtState.started || rtState.intro) return false;
+    if (!isInScheduleWindow()) { inEvent = false; return false; }
+    if (!inEvent) window.startCampusCelebration();
+    return !hide.checked && (rtState.time >= 19.7 || rtState.time < 5);
+  };
 
-  // ---------------------------------------------------------------------------
   // Map-wide launch sites in campus-local coordinates (group lives in `project`)
   // ---------------------------------------------------------------------------
   const LAUNCH_SITES = [
     { name: '校门广场', x: 0, z: 14, y: 0.2, minH: 44, maxH: 64 },
-    { name: '心声广场西', x: -10, z: -56, y: 0.2, minH: 48, maxH: 72 },
-    { name: '心声广场东', x: 14, z: -52, y: 0.2, minH: 48, maxH: 72 },
+    { name: '心声广场西', x: -43, z: -56, y: 0.2, minH: 48, maxH: 72 },
+    { name: '心声广场东', x: 43, z: -52, y: 0.2, minH: 48, maxH: 72 },
     { name: '礼堂上空西', x: -6, z: -196, y: 0.5, minH: 56, maxH: 82 },
     { name: '礼堂上空东', x: 18, z: -172, y: 0.5, minH: 52, maxH: 78 },
     { name: '教学楼南', x: -62, z: -40, y: 0.2, minH: 50, maxH: 76 },
@@ -54,7 +77,7 @@
   const SHAPE_CROSSETTE = 5;
   const SHAPE_PALM = 6;
   const SHAPE_2027 = 7;
-  const SHAPE_COUNT = 8;
+  const SHAPE_COUNT = 7; // Random shapes exclude the scheduled greeting.
 
   // ---------------------------------------------------------------------------
   // Math helpers
@@ -184,7 +207,7 @@
   let flashDecay = 2.6;
 
   let active = false;
-  let nightTransitioned = false;
+
   let toastShown = false;
   let audioUnlockTried = false;
   let simTime = 0;
@@ -907,6 +930,7 @@
   }
 
   function clearAll() {
+    for (const sprite of glows) sprite.visible = false;
     activeCount = 0;
     shells.length = 0;
     pendingLaunches.length = 0;
@@ -917,82 +941,64 @@
   }
 
   // ---------------------------------------------------------------------------
-  // 8 Burst Shapes (including crisp viewer-facing "2027")
-  // ---------------------------------------------------------------------------
-  function build2027Offsets() {
-    function sampleArc(cx, cy, rx, ry, a0, a1, count) {
-      const steps = 64;
-      const pts = [];
-      const cum = [0];
-      let total = 0;
-      for (let i = 0; i <= steps; i++) {
-        const a = a0 + (a1 - a0) * (i / steps);
-        const px = cx + Math.cos(a) * rx;
-        const py = cy + Math.sin(a) * ry;
-        pts.push([px, py]);
-        if (i > 0) {
-          total += Math.hypot(px - pts[i - 1][0], py - pts[i - 1][1]);
-          cum.push(total);
-        }
-      }
-      const out = [];
-      for (let k = 0; k < count; k++) {
-        const target = (count > 1 ? (k / (count - 1)) : 0) * total;
-        let lo = 0;
-        while (lo < steps - 1 && cum[lo + 1] < target) lo++;
-        const seg = cum[lo + 1] - cum[lo];
-        const f = seg > 1e-6 ? (target - cum[lo]) / seg : 0;
-        out.push([
-          pts[lo][0] + (pts[lo + 1][0] - pts[lo][0]) * f,
-          pts[lo][1] + (pts[lo + 1][1] - pts[lo][1]) * f
-        ]);
-      }
-      return out;
+  // Sample the glyphs only during the event. Narrow screens get two lines.
+  const lettering = new Map();
+  function greeting(narrow) {
+    if (lettering.has(narrow)) return lettering.get(narrow);
+    const canvas = document.createElement('canvas');
+    canvas.width = narrow ? 420 : 700;
+    canvas.height = narrow ? 224 : 116;
+    const ctx = canvas.getContext('2d');
+    ctx.font = 'bold 96px "Microsoft YaHei", "PingFang SC", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    const w = canvas.width, h = canvas.height;
+    if (narrow) {
+      ctx.fillText('2027', w/2, 55);
+      ctx.fillText('新年快乐', w/2, 161);
+    } else ctx.fillText('2027 新年快乐', w/2, 56, w-8);
+    const pixels = ctx.getImageData(0,0,w,h).data, points = [];
+    for (let y=2; y<h; y+=4) for (let x=2; x<w; x+=4) {
+      if (pixels[(y*w+x)*4+3] > 96) points.push([x/w-.5, (h/2-y)/w]);
     }
-
-    function sampleLine(x0, y0, x1, y1, count, skipFirst) {
-      const out = [];
-      const start = skipFirst ? 1 : 0;
-      const denom = skipFirst ? count : Math.max(1, count - 1);
-      for (let i = start; i <= (skipFirst ? count : count - 1); i++) {
-        const f = i / denom;
-        out.push([x0 + (x1 - x0) * f, y0 + (y1 - y0) * f]);
-      }
-      return out;
-    }
-
-    function makeTwo(cx) {
-      // Semicircular top arch + diagonal to bottom-left + crisp horizontal bottom bar (54 stars)
-      const arch = sampleArc(cx, 0.43, 0.39, 0.41, Math.PI * 0.88, -Math.PI * 0.18, 22);
-      const endArch = arch[arch.length - 1];
-      const diag = sampleLine(endArch[0], endArch[1], cx - 0.39, -0.84, 19, true);
-      const bar = sampleLine(cx - 0.39, -0.84, cx + 0.40, -0.84, 13, true);
-      return arch.concat(diag, bar);
-    }
-
-    function makeZero(cx) {
-      // Evenly arc-length-spaced tall ellipse rx=0.39, ry=0.84 (56 stars)
-      const pts = sampleArc(cx, 0, 0.39, 0.84, 0, Math.PI * 2, 57);
-      pts.pop();
-      return pts;
-    }
-
-    function makeSeven(cx) {
-      // Crisp horizontal top bar + angled diagonal downstroke (46 stars)
-      const top = sampleLine(cx - 0.39, 0.84, cx + 0.40, 0.84, 15, false);
-      const diag = sampleLine(cx + 0.40, 0.84, cx - 0.14, -0.84, 31, true);
-      return top.concat(diag);
-    }
-
-    const centers = [-2.15, -0.72, 0.72, 2.15];
-    return makeTwo(centers[0]).concat(
-      makeZero(centers[1]),
-      makeTwo(centers[2]),
-      makeSeven(centers[3])
-    );
+    lettering.set(narrow, points);
+    return points;
   }
 
-  const OFFSETS_2027 = build2027Offsets();
+  // Antonio Borrillo, CC0 https://commons.wikimedia.org/wiki/File:Fireworks40.JPG
+  const glows = [];
+  let photo;
+  function ignitePhoto(x,y,z,scale) {
+    if (!photo) {
+      photo = new T.TextureLoader().load('FW_SKY_PHOTO');
+      photo.colorSpace = T.SRGBColorSpace;
+    }
+    let sprite = glows.find(s => !s.visible);
+    if (!sprite) {
+      if (glows.length >= 8) return;
+      const material = new T.SpriteMaterial({map:photo, fog:false, transparent:true,
+        blending:T.AdditiveBlending, depthWrite:false});
+      sprite = new T.Sprite(material);
+      sprite.center.set(.38,.43);
+      glows.push(sprite);
+      group.add(sprite);
+    }
+    sprite.visible = true;
+    sprite.position.set(x,y,z);
+    sprite.material.color.set(pick([0xfffaf0,0xffdfaf,0xff8aba,0xf6c7ff,0x96caff]));
+    sprite.material.rotation = rand(0,Math.PI*2);
+    sprite.userData = {age:0, scale};
+  }
+  function stepGlows(dt) {
+    for (const sprite of glows) {
+      if (!sprite.visible) continue;
+      const t = (sprite.userData.age += dt)/1.95;
+      if (t >= 1) { sprite.visible = false; continue; }
+      const size = sprite.userData.scale*(1-Math.exp(-5*t));
+      sprite.scale.set(52*size,39*size,1);
+      sprite.material.opacity = Math.min(1,t*10)*(1-t)*.89;
+    }
+  }
 
   function triggerFlash(x, y, z, r, g, b, intensity) {
     if (!flashLight) return;
@@ -1030,6 +1036,7 @@
     const pal = shell.palette;
     const c1 = pal[0], c2 = pal[1];
 
+    if (shape !== SHAPE_2027 && (shell.grand || Math.random()<.4)) ignitePhoto(x,y,z,scale);
     playBurstAudio(x, y, z, shape, scale);
     triggerFlash(x, y, z, c1[0], c1[1], c1[2], (shell.grand ? 520 : 340) * scale);
 
@@ -1299,32 +1306,15 @@
       const len = Math.hypot(nx, nz);
       const baseYaw = len > 4 ? Math.atan2(nx, nz) : 0;
       const ux = Math.cos(baseYaw), uz = -Math.sin(baseYaw);
-      const vScale = 7.2 * scale;
-      const gold = [3.6, 2.75, 0.95];
-      const ruby = [3.6, 0.72, 0.58];
-      const white = [3.6, 3.28, 2.48];
-      for (let i = 0; i < OFFSETS_2027.length; i++) {
-        const pt = OFFSETS_2027[i];
-        const gx = pt[0] * vScale;
-        const gy = pt[1] * vScale;
-        const mod = i % 7;
-        const col = mod === 0 ? white : (mod === 3 ? ruby : gold);
-        const shimmer = (mod === 0 || mod === 3) ? (Math.floor(rand(1, 24)) + rand(0.05, 0.25)) : 0;
-        spawnParticle(
-          x, y, z,
-          ux * gx + rand(-0.08, 0.08),
-          gy + rand(-0.08, 0.08),
-          uz * gx + rand(-0.08, 0.08),
-          col[0], col[1], col[2],
-          mod === 0 ? rand(1.05, 1.32) : rand(0.86, 1.15),
-          rand(2.75, 3.35),
-          2.55,
-          1.55,
-          shimmer,
-          0,
-          0,
-          1.35
-        );
+      const narrow = cam.aspect < .92;
+      const vScale = Math.min(1, cam.aspect / 1.05) * 205;
+      let i = 0;
+      for (const [u,v] of greeting(narrow)) {
+        const twinkle = (++i % 7 === 0);
+        const col = twinkle ? [3.6,3.25,2.3] : [3.6,2.15,.48];
+        spawnParticle(x,y,z, ux*u*vScale, v*vScale, uz*u*vScale,
+          ...col, rand(.73,.93)*(narrow ? .85 : 1), rand(3.85,4.5), 2.55, 1.75,
+          twinkle ? rand(1,22) : 0, 0, 0, .78);
       }
     }
   }
@@ -1397,6 +1387,23 @@
     if (!site || shells.length >= 84) return;
     opts = opts || {};
     const shape = typeof opts.shape === 'number' ? opts.shape : pickShape();
+    if (shape === SHAPE_2027) {
+      // Anchor each volley once in world space, so turning never drags the fireworks.
+      const eye = getListenerLocal(tmpListener);
+      const dir = cam.getWorldDirection(new T.Vector3());
+      dir.y = 0;
+      dir.normalize();
+      site = {x:eye.x+dir.x*110, y:.3, z:eye.z+dir.z*110};
+      opts = {...opts, targetY:eye.y+78, jitter:0, dur:1.1};
+      for (const side of [-1,1]) for (let row=0; row<3; row++) {
+        const offset = side*(57+14*row)*Math.min(1,cam.aspect);
+        pendingLaunches.push({
+          site:{x:site.x-dir.z*offset, y:.3, z:site.z+dir.x*offset},
+          delay:row*.57+rand(0,.3), targetY:eye.y+[60,86,72][row],
+          scale:rand(.85,1.15), grand:true
+        });
+      }
+    }
     const scale = opts.scale || rand(0.9, 1.25);
     const palette = opts.palette || (shape === SHAPE_2027 ? PALETTE_2027 : pick(PALETTES));
     const jitter = typeof opts.jitter === 'number' ? opts.jitter : 5.5;
@@ -1434,20 +1441,14 @@
       const tmp = pool[i]; pool[i] = pool[j]; pool[j] = tmp;
     }
     const basePalette = pick(PALETTES);
-    const want2027 = Math.random() < 0.5 ? 1 : 2;
-    const centerSites = [
-      { name: '心声广场中', x: 0, z: -54, y: 0.2, minH: 50, maxH: 58 },
-      LAUNCH_SITES[2]
-    ];
-    playVolleyWhistle(centerSites[0].x, centerSites[0].z);
-    playBarrageLayer(centerSites[0].x + rand(-18, 18), centerSites[0].z, 0.64);
-    const slot2027A = 0;
-    const slot2027B = Math.floor(count * 0.5);
+    const center = LAUNCH_SITES[1];
+    playVolleyWhistle(center.x, center.z);
+    playBarrageLayer(center.x, center.z, .64);
     for (let i = 0; i < count; i++) {
-      const is2027 = i === slot2027A || (want2027 === 2 && i === slot2027B);
+      const is2027 = i === 0;
       pendingLaunches.push({
-        delay: i * rand(0.06, 0.14),
-        site: is2027 ? centerSites[i === slot2027A ? 0 : 1] : pool[i % pool.length],
+        delay: i * rand(.06,.14),
+        site: is2027 ? center : pool[i % pool.length],
         shape: is2027 ? SHAPE_2027 : ((i + Math.floor(Math.random() * SHAPE_COUNT)) % SHAPE_COUNT),
         scale: is2027 ? rand(1.22, 1.38) : rand(1.06, 1.35),
         palette: is2027 ? PALETTE_2027 : (i % 2 === 0 ? basePalette : pick(PALETTES)),
@@ -1640,14 +1641,7 @@
   function handleActivation() {
     tryUnlockAudioOnce();
     ensureSfxLoaded();
-    if (!nightTransitioned) {
-      nightTransitioned = true;
-      if (typeof rtState !== 'undefined' && rtState.atm && rtState.atm.nightW < 0.7) {
-        if (typeof rtSetTime === 'function') {
-          try { rtSetTime(23.5, true); } catch (e) {}
-        }
-      }
-    }
+    if (fwMasterGain) fwMasterGain.gain.setTargetAtTime(.95, fwBusCtx.currentTime, .04);
     if (!toastShown) {
       toastShown = true;
       if (typeof rtToast === 'function') {
@@ -1661,12 +1655,12 @@
   // ---------------------------------------------------------------------------
   function updateFireworks(dt) {
     const safeDt = clamp(Number.isFinite(dt) ? dt : 0.016, 0.0, 0.08);
-    const shouldRun = isInScheduleWindow();
+    const shouldRun = window.campusFireworksDue();
 
     if (!shouldRun) {
       if (active) {
         active = false;
-        nightTransitioned = false;
+        if (fwMasterGain) fwMasterGain.gain.setTargetAtTime(0, fwBusCtx.currentTime, .03);
         toastShown = false;
         audioUnlockTried = false;
         syncAmbienceAudio(false);
@@ -1754,6 +1748,7 @@
     // Update shells, particles, and pooled flash light
     stepShells(safeDt);
     stepParticles(safeDt);
+    stepGlows(safeDt);
 
     if (flashLight) {
       if (flashPower > 0.5) {
@@ -1784,6 +1779,8 @@
       initialized: initialized,
       visible: !!(group && group.visible),
       particles: activeCount,
+      greetingReady: lettering.size > 0,
+      photoReady: !!photo?.image,
       maxParticles: MAX_PARTICLES,
       shells: shells.length,
       pendingLaunches: pendingLaunches.length,

@@ -1,0 +1,29 @@
+#rtIntro .rt-intro-actions{display:grid;grid-template-columns:1.45fr 1fr 1fr;gap:12px}
+#rtIntro .rt-intro-actions .rt-ghost{margin:0;min-height:60px;font-size:16px;font-weight:750;padding:8px 12px;display:flex;align-items:center;justify-content:center;gap:8px;border:1px solid #acd6ef;border-radius:15px;background:#f6fbffed;color:#125780}
+#rtIntro .rt-ghost:hover{background:#def3ff}
+#rtIntro .rt-ghost svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8}
+#nav #menuBack,#nav #gameAbout{display:inline-flex;gap:5px;align-items:center;justify-content:center;flex:none;color:#0c5286;font-weight:700}
+#nav #menuBack{background:#e1f2ff}
+#campusFilm{width:min(96vw,170dvh);max-width:96vw;max-height:96dvh;padding:0;border:0;border-radius:16px;background:#081a2b;color:white;overflow:hidden}
+#campusFilm::backdrop{background:#021020eb;backdrop-filter:blur(12px)}
+#campusFilm header{display:flex;align-items:center;justify-content:space-between;padding:10px 18px;font-size:14px}
+#closeFilm{background:#ffffff20;color:white;padding:8px 14px;border-radius:10px}
+#tourVideo{display:block;width:100%;aspect-ratio:20/9;max-height:calc(95dvh - 65px);background:black}
+#tourError{padding:10px 18px}
+@media(max-width:710px){
+ #rtIntro .rt-intro-actions{grid-template-columns:1fr 1fr;gap:8px}
+ #rtIntro #rtEnter{grid-column:1/-1;min-width:0}
+ #rtIntro .rt-intro-actions .rt-ghost{min-height:48px;font-size:14px;padding:6px}
+}
+@media(max-width:560px){#rtIntro .rt-ghost svg{display:none}}
+@media(max-height:570px){#rtIntro{overflow-y:auto;align-items:flex-start}#rtIntro .rt-intro-card{margin:auto 0;padding-block:12px}}
+
+@media(min-width:1060px){#nav #menuBack span,#nav #gameAbout span{display:inline}}
+@media(max-width:560px){
+ #rtIntro .rt-intro-card{width:100%;min-width:0}
+ #rtIntro .rt-intro-card h1{font-size:9.3vw}
+ #rtIntro .rt-gpu{max-width:100%}
+ #rtIntro .rt-lead{color:#103754;text-shadow:0 1px 3px #fff}
+ #rtIntro{background:linear-gradient(180deg,#eef8ffeb 0%,#eef8ffdc 44%,#eef8ff50 80%)}
+}
+body:not(.rt-started) #joy{display:none!important}

@@ -206,6 +206,25 @@ function serveGame(req, res) {
   }
   return html(res, 200, g.raw);
 }
+function serveTour(req,res) {
+  const file=path.join(ASSETS_DIR,'campus-tour.mp4')
+  if(!fs.existsSync(file))return text(res,404,'Film unavailable')
+  const size=fs.statSync(file).size
+  let start=0,end=size-1
+  const headers={'Content-Type':'video/mp4','Accept-Ranges':'bytes'}
+  const range=/^bytes=(\d*)-(\d*)$/.exec(req.headers.range||'')
+  if(range){
+    start=range[1]?Number(range[1]):Math.max(0,size-Number(range[2]))
+    if(range[1]&&range[2])end=Math.min(end,Number(range[2]))
+    if(start>end){res.writeHead(416,{'Content-Range':'bytes */'+size});return res.end()}
+    headers['Content-Range']='bytes '+start+'-'+end+'/'+size
+  }
+  res.writeHead(range?206:200,{...headers,'Content-Length':end-start+1})
+  if(req.method==='HEAD')return res.end()
+  const stream=fs.createReadStream(file,{start,end})
+  res.on('close',()=>stream.destroy())
+  stream.on('error',()=>res.destroy()).pipe(res)
+}
 function serveAsset(res, name) {
   if (!/^(?:[a-z0-9]+\.jpg|ink[0-8]\.png|music\.mp3|fw(?:boom|whistle|barrage)\.mp3|fwreverb\.ogg|(?:sneakers|snowsteps|leaves|contacts)\.pcm)$/i.test(name)) {
     return text(res, 404, 'Not found');
@@ -258,6 +277,7 @@ async function route(req, res) {
 
   if (m === 'GET' && (p === '/' || p === '/index.html')) { res.writeHead(302, { Location: '/game', 'Cache-Control': 'no-store' }); return res.end(); }
   if (m === 'GET' && (p === '/game' || p === '/game/')) return serveGame(req, res);
+  if ((m==='GET'||m==='HEAD')&&p==='/assets/campus-tour.mp4')return serveTour(req,res);
   if (m === 'GET' && p.startsWith('/assets/')) return serveAsset(res, p.slice('/assets/'.length));
   if (m === 'GET' && p === '/game/health.txt') return text(res, 200, 'ok');
   if (m === 'GET' && p === '/admin') return serveAdmin(res);

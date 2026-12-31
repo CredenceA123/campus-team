@@ -812,10 +812,10 @@ function drive(dt,dx,dz){
 }
 const buttons=['航拍','第三人称','第一人称'].map((v,i)=>{let b=document.createElement('button');b.innerHTML=ico(paths[i])+' '+v;b.onclick=()=>{b.blur();switchMode(i)};$('modes').append(b);return b})
 function aerialAllowed(){return window.__campusAerialAllowed !== false}
-const aerialNavButtons=[['rtAerial','先看校园全景'],['overview','全校鸟瞰（F）'],['north','北区鸟瞰（N）'],['home','回到校门（H）']];
+const aerialNavButtons=[['overview','全校鸟瞰（F）'],['north','北区鸟瞰（N）'],['home','回到校门（H）']];
 window.__campusApplyAerialAccess=function(flag){
  let ok=flag===undefined?aerialAllowed():flag===true;
- for(const [id,orig] of aerialNavButtons){const el=$(id);if(!el)continue;el.disabled=!ok;if(id==='rtAerial')el.textContent=ok?'先看校园全景':'先看校园全景 · 未开启';if(ok){if(orig==='先看校园全景')el.removeAttribute('title');else el.title=orig;}else el.title='航拍视角暂未开放 · 管理员后台可开启';}
+ for(const [id,orig] of aerialNavButtons){const el=$(id);if(!el)continue;el.disabled=!ok;if(ok){el.title=orig;}else el.title='航拍视角暂未开放 · 管理员后台可开启';}
  if(buttons[0]){buttons[0].disabled=!ok;buttons[0].title=ok?'航拍视角 · 自由环绕校园':'航拍视角暂未开放 · 管理员后台可开启';}
  if(!ok&&mode===0&&!touring&&typeof rtState!=='undefined'&&rtState.started){
   switchMode(1);
@@ -914,9 +914,10 @@ for(let {area,base,g,m,inst} of batches.values()){
  let half=sphere?1:.5,hh=(abs(e[1])+abs(e[5])+abs(e[9]))*half
  const teaching=area.startsWith(teachingPrefix)||area.startsWith(teachingExterior)
  if(area.startsWith(teachingExterior)&&y+hh<.54)continue
- const level=teaching?0:walkY(x,z)
- if(!teaching&&(y+hh<level+.23||y-hh>level+1.79*humanScale))continue
- if(teaching&&y+hh<.02)continue
+ const vestibule=area==='允升堂餐厅'&&x>76.6&&x<82.2&&z>=-238.6&&z<=-227
+ const level=teaching||vestibule?0:walkY(x,z)
+ if(!teaching&&!vestibule&&(y+hh<level+.23||y-hh>level+1.79*humanScale))continue
+ if((teaching||vestibule)&&y+hh<.02)continue
  if(area==='篮球场 · 西侧台阶')continue
  if(area.endsWith('公寓门厅')&&y+hh<.5)continue
   if(area==='知辛阁 · 旧食堂'&&abs(z+318)<dining.half&&x>dining.foot&&x<92.85&&y+hh<=dining.height+.04)continue
@@ -925,7 +926,7 @@ for(let {area,base,g,m,inst} of batches.values()){
  if((w<.025||d<.025)&&m!==teachingGlass)continue
  const f=(g===cube||g.userData.holly) ? .5 : 1
  if(g!==cube&&abs(e[5])<Math.hypot(e[4],e[6]))continue
- let o={x,z,w:w*f,d:d*f,c:e[0]/w,s:-e[2]/w,top:y+hh,bottom:y-hh,round:g!==cube&&!g.userData.holly,teaching}
+ let o={x,z,w:w*f,d:d*f,c:e[0]/w,s:-e[2]/w,top:y+hh,bottom:y-hh,round:g!==cube&&!g.userData.holly,teaching,vestibule}
  if(teachingFurniture.has(mat))o.furniture=teachingFurniture.get(mat)
  if(half===1&&o.w>2.5)continue
  registerObstacle(o)
@@ -969,7 +970,11 @@ function walkY(x,z,reference=actor.position.y){
   const u=z+255.5,k=u>=9.5?1:0
   return .057+1.8665*(k+min(14,1+Math.floor((u-k*9.5)*2))/14)
  }
- if(x>72.41&&x<81.7&&z>=-238.3&&z<-227.3)return 3.79
+ if(x>72.41&&x<81.7&&z>=-238.3&&z<-227.3){
+  // The upper stair landing spans a walk-through vestibule.
+  if(x>77&&x<81.11&&reference<3.3)return .061
+  return 3.79
+ }
  if(abs(z+378.5)<2.7){const d=x<0?-116-x:x-42;if(d>=0&&d<2.24)return d<1.48?.36:d<1.86?.24:.12}
  if(x>=-38.32&&x<=-20.68)for(let center of [-43,-92,-141]){
   const v=z-center
@@ -1039,7 +1044,7 @@ function hit(x,z,camera=false,eyeY=null,skip=null,floorY=null){
  for(let o of list){
  const rad=!camera&&o.furniture&&!riding?(o.furniture==='desk'?.134:stoolPad):bodyRadius
 
- if(o.teaching&&!camera){
+ if((o.teaching||o.vestibule)&&!camera){
   const foot=floorY??walkY(x,z)
   if(o.top<=foot+.105||o.bottom>=foot+1.24*humanScale)continue
  }
@@ -1361,7 +1366,7 @@ function chart(){
  for(let m of marks){mc.beginPath();mc.arc(m.x,m.y,17,0,tau);mc.fillStyle='#22493e';mc.strokeStyle='white';mc.lineWidth=2;mc.fill();mc.stroke();mc.fillStyle='white';mc.fillText(m.i+1,m.x,m.y+1)}
  let rc=$('radar').getContext('2d');rc.fillStyle='#ebeadc';rc.fillRect(0,0,256,256);rc.drawImage(atlas,128-x,128-y);rc.fillStyle='#163953';rc.font='bold 16px sans-serif';rc.fillText('北',120,24)
  for(let c of [mc,rc]){c.save();c.translate(c===mc?x:128,c===mc?y:128);c.rotate(-yaw);c.fillStyle='#d64b27';c.lineWidth=3;c.strokeStyle='white';c.beginPath();c.moveTo(0,-19);c.lineTo(12,12);c.lineTo(0,7);c.lineTo(-12,12);c.closePath();c.fill();c.stroke();c.restore()}}
-spots.forEach(([name],i)=>{let b=document.createElement('button');b.innerHTML='<b>'+(i+1)+'</b>'+name;b.onclick=()=>go(i);$('places').append(b)})
+spots.forEach(([name],i)=>{let b=document.createElement('button');b.innerHTML='<b>'+(i+1)+'</b>'+(name==='教室'?'647教室':name);b.onclick=()=>go(i);$('places').append(b)})
 $('map').onclick=e=>{let r=$('map').getBoundingClientRect(),x=e.offsetX*920/r.width,y=e.offsetY*960/r.height;let k=marks.find(m=>Math.hypot(x-m.x,y-m.y)<22);if(k)go(k.i)}
 function overview(){if(!home())return;dist=max(cam.aspect<.8?443:578, (cam.aspect<.8?397:530)/cam.aspect);pitch=1.49;target.set(-65,0,-207);yaw=0;dirty=true}
 function north(){if(!home())return;dist=max(308,(cam.aspect<.8?295:388)/cam.aspect);pitch=1.12;target.set(-24,0,-310);yaw=0;dirty=true}
@@ -1841,7 +1846,7 @@ function frame(now){
  if(!inside&&cam.position.x/siteScale< -135&&cam.position.z/siteScale> -184&&cam.position.y/siteScale<35)dirty=true
  if(!inside&&meadowTiles.some(t=>(t.center.x-cam.position.x/siteScale)**2+(t.center.z-cam.position.z/siteScale)**2+(cam.position.y/siteScale)**2<625))dirty=true
  if(foliageEnabled.value&&!inside&&cam.position.y/siteScale<24&&leafSources.some(([x,z])=>Math.hypot(x-cam.position.x/siteScale,z-cam.position.z/siteScale)<34))dirty=true
- if(proneTime>0)dirty=true
+ if(proneTime>0||window.__fireworksActive||window.campusFireworksDue?.())dirty=true
  if(dirty){
  if(mode&&inside&&$('pcBtn')){const showPc=nearClassPc();if($('pcBtn').hidden===showPc){$('pcBtn').hidden=!showPc;actions()}}
  if(mode&&!inside&&!riding&&!flying){let label=passenger?'离座 · E':nearby()?'上车 · E':'召车 · E';if($('ride').textContent!==label)$('ride').textContent=label;if($('heliBtn')&&typeof heliNear==='function'){let hl=heliNear()?'登机 · F':'直升机 · F';if($('heliBtn').textContent!==hl)$('heliBtn').textContent=hl}}

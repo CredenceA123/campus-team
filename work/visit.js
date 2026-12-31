@@ -221,6 +221,7 @@
   for(const key of peers.keys())remove(key)
   dirty=true
  }
+ window.leaveVisit=leave
  window.addEventListener('pagehide',leave)
  function createPeer(key,pos){
   const group=new T.Group(),model=body.clone()

@@ -2097,9 +2097,7 @@ function rebuildTeachingBlock(index){
    }
   }
   if(level===2){
-   const center=(northEdge+southEdge)/2
-   box(657.25,1.78,center,20.5,3.56,.64,wood)
-   for(let u=648;u<667;u+=1.7)box(u,1.78,center, .14,3.54,.76,0x805130)
+   // Continuous second-floor passage between teaching buildings.
    area=teachingPrefix+'roof/连廊'
    floor=2*teachingFloorHeight
    deck(646.5,northEdge,668,southEdge)
@@ -2262,7 +2260,8 @@ for(let s of [-1,1]){
   B(-30.91,h-.1,z+10.1,8,.3,2.93,con)
   B(-35.4,(h+5.38)/2,z+10.04,1.07,h-2.22,3.15,0xe4ded1)
 
-  if(j>0)B(-36.4,3.86,z+10.94,2.8,.18,1.35,0xe4ded1)
+  // End the exterior ledge at the east face of the bridge (-36.36).
+  if(j>0)B(-35.68,3.86,z+10.94,1.36,.18,1.35,0xe4ded1)
   grid(-35.41,(h+4)/2,z+11.67,.68,h-4.12,1,7,0,0x314f61)
 
   // The glazed corner returns to the existing stairwell, behind the thin sign wall.
@@ -3281,7 +3280,23 @@ sideFront(102-10/siteScale,-138.5,()=>{
  B(-6.3,7.89,14.92,12,8.1,.54,0x737f87)
  grid(-6.3,8.02,15.24,10.97,7.6,8,4)
 
- B(-6.3,1.81,19.66,11,3.62,9.46,0xd3c4b3)
+ // Open both ends of the ground-floor vestibule under the stair landing.
+ const entranceV=17.82,wallStone=0xd3c4b3
+ B(-6.3,1.81,22.13,11,3.62,4.52,wallStone)
+ B(-6.3,1.81,15.35,11,3.62,.84,wallStone)
+ ground(-6.3,entranceV,11.24,4.1,0xe2ddd3,.061,paving)
+ for(const end of [-1,1]){
+  const u=-6.3+end*5.4
+  B(u,3.24,entranceV,.2,.76,4.1,wallStone)
+  grid(u,2.58,entranceV,4.1,.56,4,1,end*pi/2)
+  // Fixed glass sidelights flank a clear 2.5 m opening.
+  for(const side of [-1,1]){
+   const v=entranceV+side*1.65
+   grid(u,1.18,v,.8,2.24,1,1,end*pi/2)
+   B(u,1.18,entranceV+side*1.25,.21,2.28,.085,0x566776)
+  }
+  for(const side of [-1,1])B(u-end*1.6,3.49,entranceV+side*.92,.65,.05,.24,0xfff2ca,0,lit)
+ }
 
 
  B(-6.3,3.65,19.66,11.4,.28,9.71,0xeee6d8)
@@ -3320,7 +3335,7 @@ sideFront(102-10/siteScale,-138.5,()=>{
  B(-.8,4.2,19.58,.18,1.06,9.48,0xd8d1c3)
  B(-11.8,4.2,17.58,.18,1.06,5.48,0xd8d1c3)
  grid(-6.3,5.2,15.38,4.92,2.81,4,2)
- grid(-11.87,1.42,17.82,4.1,2.78,4,2,-pi/2)
+
  for(let k=0;k<2;k++){
   const start=-29+k*9.5,base=.057+k*1.8665
   for(let i=0;i<14;i++){

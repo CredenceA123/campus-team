@@ -20,7 +20,7 @@ if (!studio) throw Error('Missing character studio in classic.html');
 // The white edition shares student actions and has no guest avatar or portrait.
 const characterActions = read('campus-character-actions.js');
 const fireworks = fs.existsSync('work/fireworks.js')
-  ? read('fireworks.js').replace(/FW_SFX_(boom|whistle|barrage|reverb)/g, (_, id) => {
+  ? read('fireworks.js').replace('FW_SKY_PHOTO',()=>edgeAssets?'/assets/fwsky.jpg':'data:image/jpeg;base64,'+fs.readFileSync('work/fwsky.jpg').toString('base64')).replace(/FW_SFX_(boom|whistle|barrage|reverb)/g, (_, id) => {
       const ext = id === 'reverb' ? 'ogg' : 'mp3';
       const mime = id === 'reverb' ? 'audio/ogg' : 'audio/mpeg';
       const name = 'fw' + id + '.' + ext;
@@ -32,10 +32,10 @@ const code = [
   scene, read('play.js').replace('/*STUDENT_MOTION*/', () => read('student-motion.js')),
   read('basketball.js'), read('heli.js'), winter, read('ambience.js'),
   read('music.js'), read('donate.js'), read('gate.js'), read('rt/rt_core.js'), read('rt/rt_world.js'),
-  read('rt/rt_ui.js'), noExplosions ? '' : read('destruction.js'), fireworks, read('visit.js'),
+  read('rt/rt_ui.js'), noExplosions ? '' : read('destruction.js'), fireworks, read('visit.js'), read('menu-festival.js'),
   studio[0], read('classroom-activities.js'), characterActions
 ].filter(Boolean).join('\n;\n');
-let html = read('page.html');
+let html = read('page.html').replace('/*MENU_CSS*/',()=>read('menu-festival.css'));
 const bodyAt = html.indexOf('<body>');
 if (bodyAt < 0) throw new Error('page.html missing <body>');
 html = html.slice(0, bodyAt + 6) + '\n' + read('gate.fragment.html') + html.slice(bodyAt + 6);
