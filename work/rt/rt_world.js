@@ -74,6 +74,9 @@ const RT_WATER_VERT = `uniform mat4 uTextureMatrix;varying vec3 vWorld;varying v
 void main(){vUv=uv;vec4 wp=modelMatrix*vec4(position,1.);vWorld=wp.xyz;vRefl=uTextureMatrix*wp;gl_Position=projectionMatrix*viewMatrix*wp;}`;
 const RT_WATER_FRAG = `varying vec3 vWorld;varying vec4 vRefl;varying vec2 vUv;
 uniform sampler2D tReflection;uniform float uTime,uReflect,uNight;uniform vec3 uSunDir,uSunColor,uSkyColor,uDeepColor,uShallowColor;uniform vec2 uPondCenter;
+#ifdef ROCK_POND
+uniform float uSpray;
+#endif
 float wh(vec2 p){
  float t=uTime;
  float h=sin(p.x*2.15+p.y*1.32+t*1.15)*.058+sin(p.x*4.8-p.y*3.25-t*1.8)*.028+sin(p.y*8.4+p.x*1.65+t*2.65)*.015;
@@ -84,6 +87,17 @@ float wh(vec2 p){
 void main(){
  vec2 p=vWorld.xz/${siteScale};float e=.055;
  float h0=wh(p);vec2 g=vec2(wh(p+vec2(e,0.))-h0,wh(p+vec2(0.,e))-h0)/e;
+ #ifdef ROCK_POND
+ vec2 delta=p-uPondCenter;
+ float radius=length(delta);
+ float wave=radius*27.-uTime*8.+sin(delta.x*8.+uTime)*sin(delta.y*6.-uTime);
+ float impact=max(abs(delta.x),abs(delta.y))-1.35;
+ float boil=exp(-impact*impact*4.8);
+ float chop=sin(delta.x*41.-uTime*3.)*cos(delta.y*39.+delta.x*12.-uTime*5.);
+ g*=.24+.52*uSpray;
+ g+=uSpray*(delta/(radius+.03)*(.25*sin(wave)+.09*cos(wave*1.35))*exp(-abs(impact)*.65)
+   +vec2(chop,sin(chop*7.))*(.26*boil+.044));
+ #endif
  vec3 N=normalize(vec3(-g.x,1.,-g.y));
  vec3 V=normalize(cameraPosition-vWorld);
  float ndv=max(dot(N,V),0.);
@@ -94,6 +108,9 @@ void main(){
  refl*=.82;
  vec3 body=mix(uDeepColor,uShallowColor,clamp(ndv*.8+.08,0.,1.));
  vec3 sd=normalize(uSunDir);
+ #ifdef ROCK_POND
+ body=mix(vec3(.03,.051,.027),vec3(.159,.176,.057),ndv)*(1.-.8*uNight);
+ #endif
  body*=.68+.42*max(dot(N,sd),0.);
  vec3 R=reflect(-V,N);float spec=pow(max(dot(R,sd),0.),320.);
  vec3 col=mix(body,refl,clamp(F*1.05+.19,0.,.96));
@@ -101,19 +118,134 @@ void main(){
  float edge=min(min(vUv.x,1.-vUv.x),min(vUv.y,1.-vUv.y));
  float foam=smoothstep(.03,.0,edge)*(.55+.45*sin(uTime*2.2+p.x*13.+p.y*9.));
  col+=vec3(.22,.33,.3)*foam*.11;
+ #ifdef ROCK_POND
+ float froth=boil*(.43+.34*chop+.14*sin(wave))+.14*exp(-abs(impact)*.88)*pow(.5+.5*cos(wave+chop),4.);
+ col=mix(col,vec3(.8,.91,.93)*(1.-.86*uNight),clamp(froth*uSpray,0.,1.));
+ #endif
  gl_FragColor=vec4(col,1.);
 }`;
 const rtWater=new T.Group()
 land.add(rtWater)
 const rtBasins=[[pondX,.219,pondZ,12.55,12.55],...plazaPools.map(z=>[0,.625,z,5.56,17.12])].map(([x,y,z,w,d])=>{
  const uniforms={...rtWaterU,uPondCenter:{value:new T.Vector2(x,z)},uReflect:{value:0}}
- const mesh=new T.Mesh(new T.PlaneGeometry(w,d),new T.ShaderMaterial({uniforms,vertexShader:RT_WATER_VERT,fragmentShader:RT_WATER_FRAG}))
+ const mesh=new T.Mesh(new T.PlaneGeometry(w,d),new T.ShaderMaterial({defines:x===pondX?{ROCK_POND:1}:{},uniforms,vertexShader:RT_WATER_VERT,fragmentShader:RT_WATER_FRAG}))
  mesh.rotation.x=-Math.PI/2
  mesh.position.set(x,y,z)
  mesh.renderOrder=3
  rtWater.add(mesh)
  return {uniforms,center:mesh.position.clone().multiplyScalar(siteScale),half:new T.Vector3(w/2,.03,d/2).multiplyScalar(siteScale)}
 })
+// The clock-road fountain has one square of 64 nozzles. Use a single GPU point
+// stream for spray, coarse drops, fog and splash. Each prefix covers all 4 sides.
+const rtFountain=(()=>{
+ const rand=rtR(574),origins=[],travel=[],params=[],noise=[]
+ const power={value:1},scale={value:1},brightness={value:1}
+ const jets=pondNozzles.map(([x,y,z],k)=>{
+  const h=(k%4===0?6.53:4.95)+.44*cos(k*.8)+.21*rand()
+  const extent=k%4===0?.61:1.67
+  return {x,y,z,h,dx:-x*(extent+.28*rand()),dz:-z*(extent+.28*rand())}
+ })
+ const stems=[],vectors=[]
+ for(const {x,y,z,h,dx,dz} of jets)for(let j=0;j<12;j++)for(const t of [j/48,(j+1)/48]){
+  stems.push(x,y,z);vectors.push(dx,h,dz,t)
+ }
+ const lineGeom=new T.BufferGeometry()
+ lineGeom.setAttribute('position',new T.Float32BufferAttribute(stems,3))
+ lineGeom.setAttribute('arc',new T.Float32BufferAttribute(vectors,4))
+ const lines=new T.LineSegments(lineGeom,new T.ShaderMaterial({
+  uniforms:{uTime:rtWaterU.uTime,uNight:rtWaterU.uNight,power},
+  transparent:true,depthWrite:false,
+  vertexShader:`
+   uniform float uTime,power;
+   attribute vec4 arc;
+   varying float alpha;
+   void main(){
+    float f=arc.w;
+    vec3 p=position+arc.xyz*f;
+    p.y=position.y*(1.-f)+4.*f*(1.-f)*arc.y*power*(1.+.043*sin(uTime*1.7+position.x+position.z));
+    p.x+=.055*sin(uTime*.94+p.z)*p.y;
+    gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
+    alpha=power*(1.-smoothstep(.01,.22,f))*(.49+.09*sin(f*95.-uTime*26.));
+   }`,
+  fragmentShader:`
+   uniform float uNight;
+   varying float alpha;
+   void main(){gl_FragColor=vec4(mix(vec3(.91,1.,1.13),vec3(.1,.19,.27),uNight),alpha);}
+  `
+ }))
+ for(let i=0;i<540;i++)for(const {x,y,z,h,dx,dz} of jets){
+  const splash=rand()<.195,fog=!splash&&rand()<.063
+  const angle=rand()*tau,scatter=(splash?.96:fog?1.59:1.17)*rand()**2
+  const du=cos(angle)*scatter,dv=sin(angle)*scatter
+  if(splash){
+   origins.push(x+dx+(rand()-.5)*.62,.012,z+dz+(rand()-.5)*.62)
+   travel.push(du,.04+.38*rand()**2,dv)
+  }else{
+   origins.push(x,y,z)
+   travel.push(dx+du,h*(1-(fog?.57:.18)*rand()**2),dz+dv)
+  }
+  params.push(rand(),fog?.13+.23*rand():.011+.027*rand(),splash?1:0)
+  noise.push(fog?.046:splash?.44:.35+.38*rand(),(rand()-.5)*(fog?1.45:.49),rand())
+ }
+ const geom=new T.BufferGeometry()
+ for(const [name,data] of Object.entries({position:origins,travel,params,noise}))
+  geom.setAttribute(name,new T.Float32BufferAttribute(data,3))
+ geom.boundingSphere=new T.Sphere(V(0,3.2,0),6.3)
+ const spray=new T.Points(geom,new T.ShaderMaterial({
+  uniforms:{uTime:rtWaterU.uTime,uNight:rtWaterU.uNight,power,scale,brightness},
+  transparent:true,depthWrite:false,
+  vertexShader:`
+   attribute vec3 travel,params,noise;
+   uniform float uTime,power,scale,brightness;
+   varying float opacity,glint;
+   void main(){
+    float f=fract(params.x+uTime*sqrt(1.22625/travel.y));
+    float pulse=1.+.043*sin(uTime*1.7+position.x+position.z);
+    vec3 p=position;
+    p.xz+=travel.xz*f;
+    p.y*=1.-f;
+    p.y+=4.*f*(1.-f)*travel.y*pulse*power;
+    float t=params.x*632.43+f*7.;
+    p.xz+=f*noise.y*vec2(sin(t),cos(t*1.37));
+    p.x+=.055*sin(uTime*.94+p.z)*p.y;
+    vec4 mv=modelViewMatrix*vec4(p,1.);
+    gl_Position=projectionMatrix*mv;
+    float size=params.y*scale/max(1.,-mv.z);
+    gl_PointSize=clamp(size,1.,42.);
+    glint=.64+.36*sin(t*5.+noise.z*76.);
+    opacity=noise.x*power*min(size,1.)*brightness*(1.-smoothstep(.95,1.,f));
+    if(params.z<.5)opacity*=.66+.34*smoothstep(.07,.36,f);
+   }`,
+  fragmentShader:`
+   varying float opacity,glint;
+   uniform float uNight;
+   void main(){
+    vec2 uv=gl_PointCoord*2.-1.;
+    float d=dot(uv,uv);
+    if(d>1.)discard;
+    float a=(1.-d)*opacity;
+    vec3 tint=mix(vec3(.93,1.02,1.07),vec3(.11,.185,.28),uNight);
+    gl_FragColor=vec4(tint*(.71+glint*.94),a);
+   }`
+ }))
+ spray.position.set(pondX,.219,pondZ);spray.name='时光路 · 喷泉水雾';spray.renderOrder=6
+ lineGeom.boundingSphere=geom.boundingSphere
+ lines.renderOrder=5;lines.position.copy(spray.position);land.add(spray,lines)
+ rtBasins[0].uniforms.uSpray=power
+ return (camera,rh,q,sec)=>{
+  const distance=camera.position.distanceTo(rtBasins[0].center)/siteScale
+  // A short still-water interval lets the stone reflect in the basin.
+  const t=sec%44
+  power.value=1-smooth((t-32)/2.5)+smooth((t-41.5)/2.5)
+  lines.visible=spray.visible=!inside&&distance<140&&power.value>.002
+  if(!spray.visible)return
+  const level=distance>70?0:distance>36?1:q
+  geom.setDrawRange(0,jets.length*[144,260,420,540][level])
+  scale.value=siteScale*rh/(2*Math.tan(camera.fov*pi/360))
+  brightness.value=[1.75,1.39,1.12,1][level]*clamp((140-distance)/40,0,1)
+ }
+})()
+
 const rtOldPond = [];
 land.traverse(o => { if (o.isMesh && o.material === pondSurface) rtOldPond.push(o); });
 

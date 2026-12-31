@@ -559,6 +559,7 @@ function rtDrawFrame() {
   rtWaterU.uNight.value = atm.nightW;
   rtWaterU.uTextureMatrix.value.copy(rtTextureMatrix);
 
+  rtFountain(cam, R.rh, rtState.q, rtState.sec);
   // main HDR pass (defer shadow map bake to frame 1 so frame 0 renders immediately)
   const doShadow = rtState.frameCount > 0 && rtState.shadowNow;
   render.shadowMap.needsUpdate = doShadow;

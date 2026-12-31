@@ -959,6 +959,8 @@ function walkY(x,z,reference=actor.position.y){
  }
  const pondEdge=max(abs(x-pondX),abs(z-pondZ))
  if(pondEdge<=6.58)return pondEdge>=6.08?.398:.04
+ const sports=sportsStepY(x,z)
+ if(sports!==null)return sports
  const west=westSteps.edge-x
  if(west>=0&&west<westSteps.tread*westSteps.count){
   const tier=Math.floor(west/westSteps.tread)
@@ -1009,7 +1011,7 @@ function walkY(x,z,reference=actor.position.y){
   return dining.height+.012+Math.ceil(f*steps)*rise/steps
  }
  if(abs(abs(z+318)-18.6)<9.5&&x>=77.265&&x<=88)return .146+.137*min(6,Math.floor((x-77.265)/.42))
- if(abs(x)<=5.95&&abs(z+62)<=6.5)return .219+.16*min(3,Math.floor(min((5.95-abs(x))/.32,(6.5-abs(z+62))/.34)))
+ if(abs(x)<=5.95&&abs(z-heartZ)<=6.5)return heartTerraceY(x,z-heartZ)
  const dist=Math.hypot((x-lectureX)*lectureRadius/lectureDepth,z+116.5)
  if(dist<lectureRadius+.95)return dist<lectureRadius+.5?.404:.284
  if(z< -155&&z> -255&&abs(x)<56)for(const {local,bay} of wingDoors){
