@@ -79,6 +79,11 @@ td.msgcell{max-width:380px;word-break:break-word;color:#1e3a5f}
     <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap"><span class="small" style="margin:0">版本入口：<a href="index.html" style="color:#0284c7;font-weight:700">新版白色ui</a> · <a href="classic.html" style="color:#0284c7;font-weight:700">绿色ui经典版</a></span><button id="logoutBtn" class="ghost hidden">退出管理</button></div>
   </div>
 
+  <section id="serviceView" class="card auth hidden">
+    <h1>暂时无法读取管理员状态</h1>
+    <p class="lead" id="serviceMsg" role="alert"></p>
+    <button type="button" class="primary" id="retryService">重新连接</button>
+  </section>
   <section id="setupView" class="card auth hidden">
     <p class="eyebrow">FIRST RUN · 首次启动</p>
     <h1>创建管理员</h1>
@@ -179,7 +184,7 @@ td.msgcell{max-width:380px;word-break:break-word;color:#1e3a5f}
   const $=id=>document.getElementById(id);
   let token=sessionStorage.getItem('campusAdminToken')||'';
   const fmt=t=>{if(!t)return '—';const d=new Date(t);if(isNaN(d))return '—';return d.toLocaleString('zh-CN',{month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false});};
-  const show=view=>{for(const id of ['setupView','loginView','dashView']) $(id).classList.toggle('hidden',id!==view);$('logoutBtn').classList.toggle('hidden',view!=='dashView');};
+  const show=view=>{for(const id of ['serviceView','setupView','loginView','dashView']) $(id).classList.toggle('hidden',id!==view);$('logoutBtn').classList.toggle('hidden',view!=='dashView');};
   const err=(id,msg,ok)=>{$(id).textContent=msg||'';$(id).classList.toggle('ok',!!ok);};
   async function api(path,opt){const o=opt||{};const h={'Content-Type':'application/json'};if(token)h.Authorization='Bearer '+token;const r=await fetch(path,{method:o.method||'GET',headers:h,body:o.body?JSON.stringify(o.body):undefined,cache:'no-store'});let j={};try{j=await r.json();}catch(e){}if(!r.ok)throw Object.assign(new Error(j.error||('请求失败 ('+r.status+')')),{status:r.status,data:j});return j;}
   function render(s){
@@ -235,15 +240,18 @@ td.msgcell{max-width:380px;word-break:break-word;color:#1e3a5f}
     }
   }
   async function loadState(){
-    try{const s=await api('/api/admin/state');render(s);show('dashView');return true;}catch(e){if(e.status===401){token='';sessionStorage.removeItem('campusAdminToken');}return false;}
+    try{const s=await api('/api/admin/state');render(s);show('dashView');return true;}catch(e){if(e.status===401){token='';sessionStorage.removeItem('campusAdminToken');show('loginView');}else{show('serviceView');document.getElementById('serviceMsg').textContent=e.message;}return false;}
   }
   async function enter(s){token=s.token;sessionStorage.setItem('campusAdminToken',token);render(s);show('dashView');}
+  $('retryService').onclick=boot;
   async function boot(){
-    try{const st=await (await fetch('/api/admin/status',{cache:'no-store'})).json();
-      if(!st.initialized){show('setupView');return;}
+    $('retryService').disabled=true;
+    try{const st=await api('/api/admin/status?scope=account');
+      if(typeof st?.initialized!=='boolean')throw new Error('平台返回的账号状态无效');
+      if(st.initialized===false){show('setupView');return;}
       if(!token){show('loginView');return;}
-      if(!await loadState())show('loginView');
-    }catch(e){show('loginView');err('loginMsg','无法连接平台服务：'+e.message);}
+      await loadState();
+    }catch(e){show('serviceView');$('serviceMsg').textContent=e.message+'。请稍后重试，无需重新创建管理员。'}finally{$('retryService').disabled=false}
   }
   async function toggleApprove(id,approved){try{render(await api('/api/admin/checkin/approve',{method:'POST',body:{id,approved}}));err('dashMsg',approved?'已公开该留言':'已隐藏该留言',true);}catch(ex){err('dashMsg',ex.message);}}
   async function deleteCheckin(id){if(!confirm('确定删除这条打卡记录吗？'))return;try{render(await api('/api/admin/checkin/delete',{method:'POST',body:{id}}));err('dashMsg','已删除打卡记录',true);}catch(ex){err('dashMsg',ex.message);}}

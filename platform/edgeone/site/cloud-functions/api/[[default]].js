@@ -246,6 +246,11 @@ async function handle(req, context) {
     return json({ ok: true, service: 'campus-gate-edgeone-blob', time: new Date().toISOString(), checkinCount: checkins.length, initialized: !!admin });
   }
   if (m === 'GET' && p === '/api/admin/status') {
+    if (u.searchParams.get('scope') === 'account') {
+      const account = await getAdmin();
+      if (account !== null && (!account?.hash || !account?.salt)) return json({error:'管理员记录无法读取'},503);
+      return json({ initialized: account !== null });
+    }
     const settings = await getSettings(), a = await getAdmin(), checkins = await allCheckins();
     return json({ initialized: !!a, adminName: a ? a.name : null, allowAll: settings.allowAll !== false, aerialEnabled: settings.aerialEnabled !== false, checkinCount: checkins.length });
   }
@@ -311,7 +316,7 @@ async function handle(req, context) {
     if (password.length < 6) return json({ error: '管理员密码至少 6 位' }, 400);
     if (password.length > 200) return json({ error: '管理员密码过长' }, 400);
     const salt = randomHex(16), hash = await hashPassword(password, salt);
-    await setJson('admin.json', { name, salt, hash, createdAt: new Date().toISOString() });
+    await store().setJSON('admin.json', { name, salt, hash, createdAt: new Date().toISOString() }, { onlyIfNew: true });
     const token = await createSession();
     return json(Object.assign({ token, admin: { name } }, await publicState()));
   }
@@ -402,6 +407,33 @@ export async function onRequest(context) {
   try { return await handle(context.request, context); }
   catch (e) {
     console.error('[campus-gate-edgeone]', e && (e.stack || e));
+    const storageErrors = {
+      RATE_LIMITED:'云存储请求过于频繁', CREDENTIAL_ERROR:'云存储授权暂时失败',
+      MISSING_ENVIRONMENT:'云存储配置不可用', COS_ERROR:'云存储访问失败',
+      QUOTA_EXCEEDED:'云存储配额超限', STORE_NOT_FOUND:'云存储未连接'
+    };
+    // A denied GET can arrive as COS 403 even when the platform reports an
+    // egress quota. Inspect only the cached quota flags, never serialize credentials.
+    let quota;
+    if (e?.code === 'COS_ERROR' && e.statusCode === 403) {
+      try {
+        const manager = store().cosClient?.credentialManager;
+        const flags = await manager?.getCredential();
+        if (flags?.writeAllowed === false) quota = flags.writeDeniedReason;
+      } catch {}
+    }
+    let code = e?.code;
+    if (code==='CREDENTIAL_ERROR' && /quota exceeded/i.test(e.message)) code='QUOTA_EXCEEDED';
+    if (code==='CREDENTIAL_ERROR' && /rate limited/i.test(e.message)) code='RATE_LIMITED';
+    if (Object.hasOwn(storageErrors,code)) {
+      const reason=['storage','complex-operations','egress','simple-operations'].includes(e.reason || quota)?(e.reason || quota):undefined;
+      if (reason==='egress') return json({error:'云存储下行流量已超出套餐额度，数据暂时无法读取',code:'QUOTA_EXCEEDED',reason},503);
+      if (code==='COS_ERROR' && e.statusCode===403) {
+        const detail=String(e.message).match(/<Code>([a-zA-Z0-9]{1,48})<\/Code>/)?.[1];
+        return json({error:'云存储拒绝访问，请检查项目存储权限与用量',code,detail,reason,upstreamStatus:403},503);
+      }
+      return json({ error:storageErrors[code], code, reason, upstreamStatus:Number.isInteger(e.statusCode)?e.statusCode:undefined },503);
+    }
     const status = (e && e.status) || 500;
     return json({ error: status === 500 ? '服务器内部错误' : String(e.message || '请求失败') }, status);
   }
