@@ -1069,51 +1069,192 @@ function jxCasting(rings,color,sides=20,metal=basic,flute=0){
 }
 {
  // Cross sections digitised in the front view (baseline 1064, centre 996).
- // z, half-depth and shear are constrained by the oblique and rear views.
- const lacquer=mat({roughness:.174,metalness:.32,envMapIntensity:.66})
- lacquer.name='心声 · 朱红烤漆'
- const sz=heartZ,pos=[],idx=[]
- function ribbon(rows,horizontal=false,crease=0){
-  const N=40,steps=5,M=(rows.length-1)*steps,start=pos.length/3
-  const soft=x=>Math.sign(x)*abs(x)**(horizontal?.66:.50)
-  for(let i=0;i<=M;i++){
-   const j=min(rows.length-2,Math.floor(i/steps)),t=i/steps-j
-   let [h,l,r,z,d,tw]=rows[j].map((b,k)=>{
-    const a=rows[max(0,j-1)][k],c=rows[j+1][k],e=rows[min(rows.length-1,j+2)][k]
-    return b+.5*t*(c-a+t*(2*a-5*b+4*c-e+t*(3*(b-c)+e-a)))
-   })
-   for(let k=0;k<N;k++){
-    const a=tau*k/N,u=soft(cos(a)),v=soft(sin(a))
-    const groove=crease*Math.exp(-12*(u-.1)**2)*min(1,i/12,(M-i)/8)
-    let q=(l+r)/2+(r-l)*u/2,w=z+d*v*(1-groove)+tw*u
-    if(horizontal){
-     // A lifted red lip rolls around a recessed valley, like an unfolding page.
-     const f=Math.exp(-((abs(h-996)-98)**2)/3700)
-     q+=(1-u*u)*abs(v)*(16-30*f+22*(1-f)*min(1,abs(h-996)/140))*min(1,i/8,(M-i)/8)
-     w+=v*(1-abs(u))*(36+21*f)-5*u
-    }
-    pos.push(((horizontal?h:q)-996)/74,2.279+(1064-(horizontal?q:h))/74,w/74)
-    if(i){let b=start+(i-1)*N+k,c=start+(i-1)*N+(k+1)%N;idx.push(b,b+N,c,c,b+N,c+N)}
+ // A single closed quad cage. The folds, webs and stems share their boundary
+ // vertices, so the highlights flow through the joins even from above.
+ const sz=heartZ
+ function heartCasting(){
+  let pts=[],quads=[]
+  const grid=(nx,nz,fn)=>Array.from({length:nx+1},(_,i)=>
+   Array.from({length:nz+1},(_,j)=>pts.push(fn(i,j))-1))
+  const patch=(a,l,r,b=0,f=a[0].length-1)=>a.slice(l,r+1).map(col=>col.slice(b,f+1))
+  function cap(a,up=true,skip=()=>false){
+   for(let i=0;i<a.length-1;i++)for(let j=0;j<a[i].length-1;j++)if(!skip(i,j)){
+    const q=[a[i][j],a[i][j+1],a[i+1][j+1],a[i+1][j]]
+    quads.push(up?q:q.reverse())
    }
   }
-  for(let end of [0,M]){
-   let o=start+end*N
-   for(let k=1;k<N-1;k++)if(end)idx.push(o,o+k+1,o+k);else idx.push(o,o+k,o+k+1)
+  function rim(a){
+   const b=a.slice(1,-1)
+   return [...a[0],...b.map(c=>c[c.length-1]),...a[a.length-1].slice().reverse(),...b.reverse().map(c=>c[0])]
   }
+  function join(low,high){
+   const a=rim(low),b=rim(high)
+   for(let i=0;i<a.length;i++){
+    const j=(i+1)%a.length
+    quads.push([a[i],a[j],b[j],b[i]])
+   }
+   return high
+  }
+  // Ribbon running across the hands. Each station defines x, upper fold,
+  // thin rolled edge, underside and the fore/aft reach of the fold.
+  const band=[
+   [775,695,718,724,20],[778,670,729,742,39],[790,642,735,752,65],
+   [803,618,736,758,81],[824,616,722,758,103],[844,614,707,750,117],
+   [861,614,695,738,128],[890,620,682,726,140],[916,631,681,727,135],
+   [937,650,687,732,129],[943,656,690,740,125],[952,661,693,748,119],
+   [976,665,699,749,107],[990,666,700,750,105],[1002,666,700,750,105],
+   [1018,665,697,749,111],[1042,659,690,748,120],[1051,651,686,741,124],
+   [1056,643,684,733,128],[1074,627,679,728,137],[1098,614,678,723,142],
+   [1121,604,688,731,137],[1146,600,704,745,123],[1162,598,718,752,105],
+   [1183,631,731,749,78],[1196,657,727,742,46],[1199,680,707,723,25]
+  ]
+  const across=[-1,-.967,-.62,-.49,-.34,-.2,-.07,.07,.2,.34,.49,.62,.967,1]
+  const skin=top=>grid(band.length-1,13,(i,j)=>{
+   const [x,crest,edge,base,d]=band[i],t=across[j],w=abs(t)
+   const wing=clamp((abs(x-996)-58)/95,0,1),outer=wing*wing*(3-2*wing)
+   // The back of each folded wing turns up. Its front edge projects
+   // forward past a hollow cheek and returns in a narrow rolled lip.
+   const up=crest+(edge-crest-2)*w**1.34
+   const down=base+(edge-base+3)*w**2.8
+   const depth=d*(.83+.09*outer)
+   const z=depth*t-outer*54*(1-d/138)
+   const hollow=(1-w*w)*outer*min(1,d/80)
+   const inset=top?13+9*t:3
+   const h=top?edge+(up-edge)*.78:edge+(down-edge)*.83
+   // Round the rear return in profile, leaving a fine slit below the palm.
+   const rise=outer*clamp((-z+15)/91,0,1)
+   const shoulder=crest-(x>996?19:9)
+   const crown=top?rise*(h-shoulder):rise*8
+   const roll=outer*clamp((d-30)/65,0,1)*(j===0?1:j===1?.21:0)
+   return [x-Math.sign(x-996)*inset*hollow,h+hollow*(top?6:-4)-crown+roll*(top?37:-20),
+    z+roll*(top?0:14)+outer*(j===1?.10*d:0)]
+  })
+  const upper=skin(true),lower=skin(false)
+  join(lower,upper)
+  cap(upper,true,(i,j)=>j>=2&&j<11&&((i>=5&&i<9)||(i>=18&&i<22)))
+  cap(lower,false,(i,j)=>j>=3&&j<10&&((i>=9&&i<13)||(i>=14&&i<18)))
+  // A shallow, tapered opening separates the two uprights.
+  const foot=(n,y,l,r,d)=>grid(n,7,(i,j)=>[l+(r-l)*i/n,y,d*(j/3.5-1)])
+  let root=foot(9,1003,950,1041,43)
+  cap(root,true,i=>i!==4)
+  for(const left of [true,false]){
+   let part=patch(root,left?0:5,left?4:9)
+   for(const [y,x1,x2,x3,x4,d] of [[987,950,995,997,1041,43],[948,949,994,998,1042,44],
+    [807,942,993,1008,1049,47],[766,941,993,1009,1051,48],[753,940,993,1009,1053,50]])
+    part=join(part,left?foot(4,y,x1,x2,d):foot(4,y,x3,x4,d))
+   join(part,patch(lower,left?9:14,left?13:18,3,10))
+  }
+  for(const [y,l,r,d] of [[1034,949,1042,44],[1059,945,1046,48],[1065,945,1046,48]]){
+   const next=foot(9,y,l,r,d)
+   join(next,root);root=next
+  }
+  cap(root,false)
+  // Four transverse stations per palm, back to front. The palm turns
+  // edge-on as it reaches the outside of the curl.
+  const palm=([turn,...row],hand)=>grid(4,9,(i,j)=>{
+   const k=min(2,Math.floor(j/3)),v=j/3-k,u=i/4
+   const [y,l,r,z]=row[k].map((p,m)=>p+(row[k+1][m]-p)*v)
+   // Thin the palm diagonally, retaining both projected edges.
+   const w=hand<0?j/9:1-j/9
+   const shoulder=turn*(1.45-.16*abs(w-.5))
+   const x=l+(r-l)*(u+(w-u)*shoulder)
+   return [x,y,z*.82]
+  })
+  const blade=(nz,y,l,r,b,f,tilt=0,sweep=0)=>grid(4,nz,(i,j)=>{
+   const u=i/4,v=j/nz
+   return [l+(r-l)*u,y+tilt*u+sweep*v,(b+(f-b)*v)*.82]
+  })
+  const leftPalm=[
+   [.1,[631,883,925,-44],[623,882,925,-11],[625,890,933,18],[642,896,938,50]],
+   [.28,[611,865,901,-80],[606,860,927,-34],[610,877,946,31],[619,909,953,76]],
+   [.33,[604,822,853,-99],[598,833,918,-42],[605,866,946,35],[611,922,965,80]],
+   [.39,[596,816,855,-105],[588,820,923,-42],[589,858,946,36],[590,930,971,86]],
+   [.4,[583,818,868,-104],[576,837,930,-40],[573,884,953,38],[569,945,978,87]],
+   [.37,[563,834,883,-84],[547,872,938,-19],[541,916,960,42],[545,952,978,86]],
+   [.28,[536,884,919,-18],[525,920,948,22],[520,940,963,51],[519,954,975,83]],
+   [.13,[506,935,952,29],[496,944,959,49],[492,950,969,69],[492,953,972,80]]
+  ]
+  let left=patch(upper,5,9,2,11)
+  const wrists=rim(left)
+  for(const row of leftPalm)left=join(left,palm(row,-1))
+  for(const row of [[460,948,972,47,80],[419,951,972,48,80],[363,952,971,48,79],
+   [342,950,967,48,78,6,7],[332,949,960,48,74,3,7],[330,949,955,48,66,1,4]])
+   left=join(left,blade(9,...row))
+  cap(left)
+  const rightPalm=[
+   [.12,[630,1069,1113,-42],[618,1061,1099,-14],[626,1053,1090,16],[642,1047,1079,42]],
+   [.28,[604,1097,1125,-76],[597,1060,1107,-27],[604,1048,1084,32],[618,1039,1065,76]],
+   [.33,[592,1110,1147,-114],[583,1072,1138,-49],[569,1043,1110,36],[568,1023,1065,99]],
+   [.4,[585,1103,1152,-119],[569,1071,1136,-49],[551,1041,1104,38],[548,1013,1058,112]],
+   [.39,[570,1095,1146,-110],[551,1063,1126,-36],[535,1032,1080,45],[534,1005,1045,119]],
+   [.35,[546,1086,1129,-67],[527,1056,1102,0],[519,1024,1063,57],[520,999,1035,122]],
+   [.24,[510,1065,1105,-22],[501,1047,1081,28],[503,1021,1059,69],[504,998,1029,121]],
+   [.05,[482,1058,1079,6],[468,1048,1068,42],[471,1019,1049,83],[477,996,1029,124]]
+  ]
+  let right=patch(upper,18,22,2,11)
+  wrists.push(...rim(right))
+  for(const row of rightPalm)right=join(right,palm(row,1))
+  // Each finger grows out of a third of the same grid. Shared rows
+  // form the two valleys without any interior end caps.
+  const tips=[
+   [[455,1059,1078,8,37],[440,1060,1076,9,37,1,5],[423,1061,1073,10,32,2,14],[418,1063,1070,11,21,1,7]],
+   [[438,1036,1063,46,79],[408,1039,1062,46,79],[383,1041,1061,46,78,1,4],
+    [361,1039,1056,44,75,4,15],[351,1037,1048,43,66,3,13],[348,1037,1043,42,52,1,6]],
+   [[430,996,1030,86,123],[406,997,1030,87,123],[327,1000,1030,87,122],
+    [282,1002,1029,87,120,4,6],[261,1003,1026,86,119,10,19],[250,1003,1018,86,105,7,12],[248,1004,1009,86,93,2,4]]
+  ]
+  tips.forEach((rows,k)=>{
+   let tip=patch(right,0,4,k*3,k*3+3)
+   for(const row of rows)tip=join(tip,blade(3,...row))
+   cap(tip)
+  })
+  // Two Catmull–Clark passes keep the silhouette smooth while holding
+  // the narrow edges. Only the referenced points of each section survive.
+  const avg=(...ps)=>[0,1,2].map(k=>ps.reduce((s,p)=>s+p[k],0)/ps.length)
+  // Relax only the fillets where the palms meet the band. This rounds
+  // the four corners of each opening without dulling the outer lip.
+  const links=new Map(wrists.map(id=>[id,[]]))
+  for(const q of quads)q.forEach((id,i)=>links.get(id)?.push(q[(i+1)%4]))
+  for(let pass=0;pass<3;pass++){
+   const smooth=wrists.map(id=>avg(pts[id],avg(...links.get(id).map(j=>pts[j]))))
+   wrists.forEach((id,i)=>{pts[id]=smooth[i]})
+  }
+  for(let pass=0;pass<2;pass++){
+   const out=[],faces=[],edges=new Map(),corners=new Map()
+   for(const q of quads){
+    const center=avg(...q.map(i=>pts[i])),fc=out.push(center)-1
+    const mids=q.map((a,k)=>{
+     const b=q[(k+1)%4],key=min(a,b)*pts.length+max(a,b)
+     let c=corners.get(a)
+     if(!c){c={id:out.push(null)-1,sum:[0,0,0],n:0};corners.set(a,c)}
+     c.n++
+     for(let j=0;j<3;j++)c.sum[j]+=center[j]+pts[b][j]
+     if(edges.has(key)){
+      const e=edges.get(key)
+      out[e]=avg(pts[a],pts[b],out[e],center)
+      return e
+     }
+     const e=out.push(center)-1
+     edges.set(key,e)
+     return e
+    })
+    q.forEach((a,k)=>faces.push([corners.get(a).id,mids[k],fc,mids[(k+3)%4]]))
+   }
+   for(const [a,{id,sum,n}] of corners)
+    out[id]=pts[a].map((p,k)=>p*(1-2/n)+sum[k]/(n*n))
+   pts=out;quads=faces
+  }
+  const pos=[],idx=[]
+  for(const [x,y,z] of pts)pos.push((x-996)/74,2.279+(1064-y)/74,z/74)
+  for(const [a,b,c,d] of quads)idx.push(a,b,c,a,c,d)
+  const g=new T.BufferGeometry()
+  g.setAttribute('position',new T.Float32BufferAttribute(pos,3))
+  g.setIndex(idx);g.computeVertexNormals()
+  return g
  }
- // Two tapered legs with an open vertical slit and rounded return under the fold.
- ribbon([[1065,946,997,0,45,0],[1034,949,996,0,41,0],[994,950,996,0,39,1],[826,943,990,0,41,1],[766,940,988,0,43,0],[751,937,995,0,44,-2],[733,923,1009,0,48,-5],[708,922,1014,0,46,-6]])
- ribbon([[1065,995,1045,0,45,0],[1034,995,1042,0,41,0],[994,996,1042,0,39,-1],[826,1003,1049,0,41,-1],[766,1005,1052,0,43,0],[751,997,1056,0,44,2],[733,990,1069,0,48,5],[708,990,1072,0,46,6]])
- ribbon([[775,700,716,0,9,0],[780,677,735,0,35,4],[795,635,750,0,59,9],[823,620,755,0,79,11],[868,623,733,0,78,16],[905,631,727,0,82,6],[936,658,739,0,76,3],[963,669,750,0,63,0],[1001,671,751,0,63,0],[1038,666,748,0,75,-3],[1076,629,728,0,83,-8],[1114,604,728,0,98,-11],[1156,600,750,0,83,-7],[1183,619,742,0,56,-4],[1196,645,713,0,32,-2],[1199,665,690,0,6,0]],true)
- ribbon([[677,885,932,-12,42,6],[646,867,929,-16,52,-6],[619,841,964,-18,87,-10],[596,818,978,-17,91,-20],[575,824,987,-14,88,-18],[553,844,988,-10,83,-21],[523,911,982,-9,63,-16],[500,937,978,-7,42,-8],[466,946,976,-6,30,0],[363,949,974,-6,26,0],[342,949,969,-5,23,1],[331,948,962,-6,18,0],[330,948,952,-6,7,0]],false,.14)
- ribbon([[674,1043,1103,2,43,0],[643,1055,1114,2,66,12],[624,1045,1123,1,65,16],[595,1024,1143,0,95,21],[577,1013,1150,0,98,23],[545,994,1137,0,91,19],[519,989,1116,0,85,15],[499,989,1082,1,78,5],[479,989,1076,0,74,0],[466,990,1075,0,62,0],[449,1004,1070,0,48,0]],false,.13)
- // Three unequal fins unfold in depth. Their top edges are bevelled, not flat cut.
- ribbon([[527,992,1059,35,41,0],[483,989,1046,41,40,-4],[448,990,1035,45,29,-3],[396,993,1033,49,22,-2],[287,999,1030,53,18,0],[266,1000,1027,54,16,1],[255,1002,1016,55,12,0],[249,1003,1006,54,4,0]])
- ribbon([[511,1018,1075,-4,34,0],[476,1022,1068,-1,31,-3],[427,1032,1064,-1,22,-2],[385,1040,1062,-3,18,1],[360,1040,1056,-5,15,0],[349,1038,1045,-7,5,0]])
- ribbon([[512,1042,1085,-45,34,0],[481,1044,1078,-43,31,-6],[445,1052,1077,-43,21,-4],[423,1058,1074,-47,14,0],[417,1060,1066,-48,5,0]])
- const red=new T.BufferGeometry()
- red.setAttribute('position',new T.Float32BufferAttribute(pos,3));red.setIndex(idx);red.computeVertexNormals()
- put(red,lacquer,0xd6070d,0,0,sz,1,1,1)
+ const lacquer=new T.MeshPhysicalMaterial({roughness:.199,metalness:.39,clearcoat:.49,clearcoatRoughness:.134,envMapIntensity:.75})
+ lacquer.name='心声 · 朱红烤漆'
+ put(heartCasting(),lacquer,0xc7080c,0,0,sz,1,1,1)
  const bowl=turned([[0,0],[.34,0],[.34,.04],[.25,.085],[.215,.18],[.29,.235],[.46,.286],[.65,.38],[.78,.51],[.815,.53],[.814,.56],[.83,.59],[.86,.665],[.86,.705],[.79,.705],[.748,.645],[.66,.42],[0,.39]],40)
  const sandstone=stoneFinish(122,.68,41),flowers=mat({roughness:.8})
  for(let s of [-1,1])for(let t of [-1,1]){
