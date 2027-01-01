@@ -1039,7 +1039,7 @@ function hit(x,z,camera=false,eyeY=null,skip=null,floorY=null){
  if(x< -280||x>(abs(z+277)<6?146:abs(z+269)<16?140.5:136.4)||z< -433||z>27)return true
  if(window.campusDamageAt?.(x,eyeY??walkY(x,z)+1,z))return false
  for(const door of lobbyDoors){
-  if(abs(z-door.z)<.29&&abs(x-door.x)<.9&&abs(x-door.x)+.2>.87*(1-cos(door.open*pi/2))&&(eyeY??floorY??actor.position.y)<2.9)return true
+  if(abs(z-door.z)<.29&&abs(x-door.x)<door.hinge+.035&&abs(x-door.x)+.2>door.hinge*(1-cos(door.open*pi/2))&&(eyeY??floorY??actor.position.y)<2.9)return true
  }
  const list=buckets.get(cellKey(x,z));if(!list)return false
  const bodyRadius=(camera?.19:.36)*(riding?1:humanScale)
@@ -1782,7 +1782,7 @@ function firstPersonStep(dt,run,lateral,landed,back,position){
  function updateLobbyDoors(dt){
  if(!inside)for(const door of lobbyDoors){
   const p=actor.position
-  const target=mode&&!flying&&abs(p.x-door.x)<3.2&&abs(p.z-door.z)<3.8?1:0
+  const target=mode&&!flying&&abs(p.x-door.x)<door.hinge+1.1&&abs(p.z-door.z)<3.8?1:0
   if(door.open===target)continue
   door.open+=clamp(target-door.open,-dt*1.65,dt*1.65)
   for(const leaf of door.leaves)leaf.rotation.y=leaf.userData.side*door.open*pi/2

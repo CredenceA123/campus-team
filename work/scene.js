@@ -1488,7 +1488,7 @@ const teachingWalkingSurfaces=[]
 
 const teachingGlass=new T.MeshPhysicalMaterial({transparent:true,opacity:.32,roughness:.12,metalness:.12,depthWrite:false,side:T.FrontSide})
 const teachingAisleX=-38
-const teachingEntranceX=-32.86
+const teachingEntranceX=-33.46
 function teachingSurface(x1,x2,z1,z2,y){
  teachingWalkingSurfaces.push({x1,x2,z1,z2,y})
 }
@@ -1974,6 +1974,10 @@ function rebuildTeachingBlock(index){
   box(239,1.96,(b+d)/2,.6,1.53,38,0x274642)
  }
  const front=(15.9-doorInset)/.16
+ // Use the clear span between the two walkway posts for both double doors.
+ const postWidth=1.8, halfBay=(667.5-647-postWidth)/2
+ const leftEntry=657.25,rightEntry=647+(teachingEntranceX-X(647))/.16
+ const startEntry=leftEntry-halfBay,endEntry=rightEntry+halfBay
  const bays=[294,352.5,411,468.5,530,588.5,647]
  const southJoin=index>0, northJoin=index<2
  for(let level=1;level<=5;level++){
@@ -2186,11 +2190,12 @@ function rebuildTeachingBlock(index){
   room(667.5,-11,691.75,23,'south',true)
   room(691.75,-11,716,23,'south',true)
   if(level===1){
-   wall(647,front,666.25,front)
-   wall(677.5,front,683.75,front)
-   for(const u of [671.875,689.375]){
-   const mid=X(u),z0=Z(front),width=1.8
-   const door={x:mid,z:z0+.21,open:0,leaves:[]}
+   wall(647,front,startEntry,front)
+   wall(leftEntry+halfBay,front,rightEntry-halfBay,front)
+   for(const u of [leftEntry,rightEntry]){
+   const mid=X(u),z0=Z(front),width=X(u+halfBay)-X(u-halfBay)
+   const hinge=(width-.07)/2,span=hinge/2
+   const door={x:mid,z:z0+.21,hinge,open:0,leaves:[]}
    lobbyDoors.push(door)
    B(mid,3.22,z0,width,.62,.035,0x839dad,0,teachingGlass)
    for(const y of [2.89,3.55])B(mid,y,z0,width,.08,.17,0x52616d,0,sheetEnamel)
@@ -2198,32 +2203,32 @@ function rebuildTeachingBlock(index){
    const glass=teachingGlass.clone();glass.color.setHex(0x8ab7cb);glass.side=T.DoubleSide
    const rail=new T.Group();rail.position.set(mid,.5,door.z);land.add(rail)
    for(const side of [-1,1]){
-    B(mid+side*.87,2.025,z0,.07,3.05,.16,0x52616d,0,sheetEnamel)
-    const leaf=new T.Group();leaf.userData.side=side;leaf.position.x=side*.87
+    B(mid+side*hinge,2.025,z0,.07,3.05,.16,0x52616d,0,sheetEnamel)
+    const leaf=new T.Group();leaf.userData.side=side;leaf.position.x=side*hinge
     rail.add(leaf);door.leaves.push(leaf)
     const piece=(x,y,z,w,h,d,m=frame)=>{
-     const o=new T.Mesh(cube,m);o.position.set(x-side*.435,y,z);o.scale.set(w,h,d);leaf.add(o)
+     const o=new T.Mesh(cube,m);o.position.set(x-side*span,y,z);o.scale.set(w,h,d);leaf.add(o)
     }
-    piece(0,1.18,0,.86,2.28,.025,glass)
+    piece(0,1.18,0,hinge-.01,2.28,.025,glass)
     for(const t of [-1,1]){
-     piece(t*.425,1.18,0,.05,2.36,.065)
-     piece(0,1.18+t*1.155,0,.82,.05,.065)
-     piece(-side*.34,1.13,t*.078,.032,.73,.032)
-     for(const y of [.81,1.45])piece(-side*.34,y,t*.045,.032,.032,.08)
+     piece(t*(span-.025),1.18,0,.05,2.36,.065)
+     piece(0,1.18+t*1.155,0,hinge-.05,.05,.065)
+     piece(-side*(span-.095),1.13,t*.078,.032,.73,.032)
+     for(const y of [.81,1.45])piece(-side*(span-.095),y,t*.045,.032,.032,.08)
     }
    }
     box(u,3.42,front-2,2.3,.09,2.3,0xf7ebc9,lit)
    }
    wall(696,74,696,front+.5625,{faces:[-1]})
-   wall(695,front,695.4375,front)
+   wall(endEntry,front,695.4375,front)
    wall(696.5625,front,725.3,front)
    for(let t=0;t<3;t++){
     const from=front-9+t*3
-    deck(666.25,from,695,from+3,tile,.16*(t+1))
+    deck(startEntry,from,endEntry,from+3,tile,.16*(t+1))
    }
    // Match the original porch slabs so the door threshold can be crossed on foot.
    for(const [from,to,height] of [[front,121.875,.499],[121.875,124.78,.344],[124.78,127.625,.189]]){
-    teachingSurface(-34.76,-29.6,Z(from),Z(to),height)
+    teachingSurface(X(startEntry),X(endEntry),Z(from),Z(to),height)
    }
   }else room(667.5,74,732.5,104,'north',true)
   wall(716,-11,724,-11)
@@ -2386,7 +2391,7 @@ function rebuildTeachingBlock(index){
   for(const side of [647,667.5]){
    if(level===1){
     box(side,3.41,(northEdge+southEdge)/2,2.3,.32,southEdge-northEdge,0xe2c38b)
-    box(side,1.92,106,1.8,2.66,1.8,0xeccc92)
+    box(side,1.92,106,postWidth,2.66,postWidth,0xeccc92)
     box(side,.48,106,2.1,.40,2.1,0x928b7b)
     for(let v=northEdge+19;v<southEdge;v+=36){
      box(side,1.625,v,1.8,3.25,1.8,0xeccc92)
