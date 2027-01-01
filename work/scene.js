@@ -1039,9 +1039,41 @@ function heartTerraceY(x,z){
    g.stroke(new Path2D('M0 5H103 M0 73H103 M0 58H42V23H16V43H26 M102 23H60V58H86V38H76'));g.restore()
   }
  }),roughness:.35})
+ // The name is a tracing of the brushed gold lettering, in plaque coordinates.
+ // Keep the three smaller rows as measured silhouettes at the photo resolution.
+ const inscription=texture(1088,536,g=>{
+  g.scale(4,4)
+  const heart=new Path2D('M3 17Q0 6 4 4Q6 3 6 6L6 9Q9 5 12 9C16 19 32 15 29 10Q26 8 22 10Q17 9 19 4Q29 7 32 1Q36 -2 36 3Q36 6 31 5L26 6C43 11 27 23 15 17Q11 15 10 11Q8 9 6 15Q5 20 3 17Z')
+  const voice=new Path2D('M17 1Q20 -2 20 4Q29 2 26 6L20 7L19 11Q27 9 26 13L10 16Q3 17 8 13L16 11L16 8L9 9Q5 8 10 6L16 4Z M6 20Q12 18 14 17L16 18L26 16Q32 15 27 24L24 27Q21 31 19 29L10 32Q6 39 2 42L7 32L9 23Q2 25 6 20Z M12 22L11 28L16 27L16 21Z M19 21L18 26L24 24L26 20Z')
+  const gold=g.createLinearGradient(0,15,0,59)
+  gold.addColorStop(0,'#f2b656');gold.addColorStop(.5,'#ffe6a5');gold.addColorStop(1,'#cc8d39')
+  for(const [letter,x,y] of [[heart,68,28],[voice,165,16]]){
+   g.save();g.translate(x,y);g.fillStyle=gold;g.fill(letter,'evenodd');g.restore()
+  }
+  const stamps=document.createElement('canvas')
+  stamps.width=184;stamps.height=39
+  const letters=stamps.getContext('2d')
+  letters.fillStyle='#ffda8e'
+  const rows=[
+   [80,56,'AAQAAAAAAAAAAAAQQAAAHAAIBAAAAChoAGHAAAAAABwJAAAAObgA48AAAG4AKQEAAABgNAPTwAAA/QBkUQIAAPA4A9PAAAAsAHxRAwAAACQD2/QAAL0APQIAAAAwfALQZAAC/0A8CQMAAHL9AMKAAAKVAAAIAwAAAAAAAAAA'],
+   [94,152,'AAAAAAAAAAAAQAAAAAAMAAAIAAAAAAgAAAAAKBAAAAAAGwAwAAAAIQAFAgAAAADRwAB9AD4AA4wAAAAAHQAHeAAS9AHLwAqfALDwAACzgA8DAAAAB//ABv4AY4AGDwAAAAC/0AGQACLwB89Afi0B9vAAAeOAHxIAAAAHZAAPvACC/Ag/AC/8A1vAAPAAtCAAD4AUeAH1sAAC0gAfdkDAAAfr8Ah8AhsILD4A/7QHL0AAsAPw9ACLwAX9AvlkAAFHgH7hQIAAB+/QCLwAMoAUX8AAAAB9AABwA/D0AI+QmL8D/bAAAP+APoIAAAAP1JAdYAAygARKkAAAABgAAf4B0fgPD1D4LgHhwAAA1sAJBgDQAAtA0C//ABJABQwAAAAAGAAP/QDS+AYLQBAsAAJAAAH/wAAAAEAAAACABBUAAAAAAAAAAAAAAAAAAAAAAAAAABAAAAAA'],
+   [107,184,'AAAAAAAAAAAAAAABAAAAAAAAAAIAACAABR0ADgABBAAYsAAtAAAAAAAAAK+AAABQEAEUAAAAABgAA9AABgAAAAAv9AB+QA48AA9AAR8AJCAB/+AfvwAAdAL60AAA8CAOBgAAAAMMAC/QAf8AAAAA9GALJcAOYAAv0AArADBwAfZAHXIAOHAAYKAAAPAgAP8CAAAPHwApkABQAAWtAJCABhiABbAAfQAOAgDi9ADfgA49AHBAAfhQAAH7UDBeAgAACxwAHtAAfwA//gA1wAv8gB/wAD8APA8AgXACqYAdvQDCAAL8YAAD/hBwB0AAAAMogAuAAPwAEAAAL8AJ/IAmgADf9BAWAPAwBHRAFLuADSAC/MAAA/ggKAdAAAAPD8AClAAWgAAAAAdACDTAAwoDjbwMfgAwMAC4gCS3gC3wAHeAAAFQYAgLAwAAHAoAt0AH/8AAAAA/8AoCgAe8AgwADD/QACAAIYAQIAAOQAAHAAAAAEAACAEAAAAAAAYAAUAAAAAANEAAAQABoAAAAAAAQAAAAAAAAAAAAAAAAAAA']
+  ]
+  for(const [y,width,data] of rows){
+   const bits=atob(data)
+   for(let i=0;i<bits.length*4;i++){
+    const value=(bits.charCodeAt(i>>2)>>(6-2*(i&3)))&3
+    if(!value)continue
+    letters.globalAlpha=value/3
+    letters.fillRect(i%width,y-79+Math.floor(i/width),1,1)
+   }
+  }
+  g.imageSmoothingQuality='high'
+  g.drawImage(stamps,66,79)
+ })
+ const gilding=mat({map:inscription,transparent:true,depthWrite:false,roughness:.44,metalness:.2})
  for(let t of [-1,1]){
-  sign('心 声',0,1.935,sz+t*.964,1.56,.47,'#fac66b',t>0?0:pi,false,'','KaiTi,STKaiti,serif')
-  sign('介休一中校友捐建',0,1.51,sz+t*.965,1.28,.13,'#cbab71',t>0?0:pi,false,'','KaiTi,serif')
+  panel(0,1.701,sz+t*.965,2.17,1.07,0xffffff,t>0?0:pi,gilding)
   panel(0,1.19,sz+t*.962,2.16,.18,0xffffff,t>0?0:pi,border)
   panel(t*1.087,1.19,sz,1.915,.18,0xffffff,t*pi/2,border)
  }
@@ -1095,20 +1127,24 @@ function jxCasting(rings,color,sides=20,metal=basic,flute=0){
    }
    return high
   }
+  // The sheet metal has rolled edges and long, shallow pressed folds.
+  // Track their control lines so subdivision preserves the bends.
+  let folds=[]
+  function crease(ids,weight,closed=false){folds.push({ids,weight,closed})}
   // Ribbon running across the hands. Each station defines x, upper fold,
   // thin rolled edge, underside and the fore/aft reach of the fold.
   const band=[
    [775,695,718,724,20],[778,670,729,742,39],[790,642,735,752,65],
-   [803,618,736,758,81],[824,616,722,758,103],[844,614,707,750,117],
+   [797,615,733,757,86],[821,608,718,761,113],[844,612,704,751,124],
    [861,614,695,738,128],[890,620,682,726,140],[916,631,681,727,135],
-   [937,650,687,732,129],[943,656,690,740,125],[952,661,693,748,119],
-   [976,665,699,749,107],[990,666,700,750,105],[1002,666,700,750,105],
-   [1018,665,697,749,111],[1042,659,690,748,120],[1051,651,686,741,124],
-   [1056,643,684,733,128],[1074,627,679,728,137],[1098,614,678,723,142],
-   [1121,604,688,731,137],[1146,600,704,745,123],[1162,598,718,752,105],
-   [1183,631,731,749,78],[1196,657,727,742,46],[1199,680,707,723,25]
+   [937,650,687,732,129],[943,656,690,740,123],[952,661,693,748,113],
+   [976,661,698,746,107],[988,661,698,746,105],[1006,661,698,746,105],
+   [1018,661,696,746,111],[1042,659,690,748,103],[1051,651,686,741,106],
+   [1056,643,684,733,109],[1074,627,679,728,114],[1098,614,678,721,132],
+   [1121,604,688,731,137],[1146,600,704,745,123],[1162,597,714,751,105],
+   [1185,614,725,749,78],[1196,641,721,741,46],[1198,668,705,720,25]
   ]
-  const across=[-1,-.967,-.62,-.49,-.34,-.2,-.07,.07,.2,.34,.49,.62,.967,1]
+  const across=[-1,-.967,-.62,-.49,-.34,-.2,-.07,.07,.2,.34,.49,.62,.938,1]
   const skin=top=>grid(band.length-1,13,(i,j)=>{
    const [x,crest,edge,base,d]=band[i],t=across[j],w=abs(t)
    const wing=clamp((abs(x-996)-58)/95,0,1),outer=wing*wing*(3-2*wing)
@@ -1116,31 +1152,36 @@ function jxCasting(rings,color,sides=20,metal=basic,flute=0){
    // forward past a hollow cheek and returns in a narrow rolled lip.
    const up=crest+(edge-crest-2)*w**1.34
    const down=base+(edge-base+3)*w**2.8
-   const depth=d*(.83+.09*outer)
-   const z=depth*t-outer*54*(1-d/138)
+   const depth=d*(.72+.082*outer)
+   const sweep=x<996?clamp((x-822)/54,0,1)*clamp((996-x)/80,0,1):0
+   const z=depth*t-outer*53*(1-d/138)-outer*(19+8*t)-sweep*(top?18:6)
+    -clamp((x-1048)/66,0,1)*max(0,-t)*6
    const hollow=(1-w*w)*outer*min(1,d/80)
-   const inset=top?13+9*t:3
-   const h=top?edge+(up-edge)*.78:edge+(down-edge)*.83
+   const inset=top?17+12*t:2
+   const h=top?edge+(up-edge)*.89:edge+(down-edge)*.94-outer*(x>996?4:1)
    // Round the rear return in profile, leaving a fine slit below the palm.
    const rise=outer*clamp((-z+15)/91,0,1)
-   const shoulder=crest-(x>996?19:9)
-   const crown=top?rise*(h-shoulder):rise*8
+   const shoulder=crest-(x>996?14:6)
+   const crown=top?rise*(h-shoulder):rise*5
    const roll=outer*clamp((d-30)/65,0,1)*(j===0?1:j===1?.21:0)
-   return [x-Math.sign(x-996)*inset*hollow,h+hollow*(top?6:-4)-crown+roll*(top?37:-20),
+   const hollowY=top?24*hollow*(1+t):outer*3
+   return [x-Math.sign(x-996)*inset*hollow,h+hollowY-crown+roll*(top?34:-20),
     z+roll*(top?0:14)+outer*(j===1?.10*d:0)]
   })
   const upper=skin(true),lower=skin(false)
   join(lower,upper)
+  crease(upper.map(col=>col[13]),.73)
+  crease(lower.map(col=>col[13]),.65)
   cap(upper,true,(i,j)=>j>=2&&j<11&&((i>=5&&i<9)||(i>=18&&i<22)))
   cap(lower,false,(i,j)=>j>=3&&j<10&&((i>=9&&i<13)||(i>=14&&i<18)))
   // A shallow, tapered opening separates the two uprights.
-  const foot=(n,y,l,r,d)=>grid(n,7,(i,j)=>[l+(r-l)*i/n,y,d*(j/3.5-1)])
+  const foot=(n,y,l,r,d)=>grid(n,7,(i,j)=>[l+(r-l)*i/n,y,6+d*.80*(j/3.5-1)])
   let root=foot(9,1003,950,1041,43)
   cap(root,true,i=>i!==4)
   for(const left of [true,false]){
    let part=patch(root,left?0:5,left?4:9)
-   for(const [y,x1,x2,x3,x4,d] of [[987,950,995,997,1041,43],[948,949,994,998,1042,44],
-    [807,942,993,1008,1049,47],[766,941,993,1009,1051,48],[753,940,993,1009,1053,50]])
+   for(const [y,x1,x2,x3,x4,d] of [[987,951,995,997,1040,43],[948,950,993,998,1041,44],
+    [807,943,990,1006,1047,47],[766,942,988,1008,1050,48],[753,941,988,1008,1051,50]])
     part=join(part,left?foot(4,y,x1,x2,d):foot(4,y,x3,x4,d))
    join(part,patch(lower,left?9:14,left?13:18,3,10))
   }
@@ -1152,56 +1193,69 @@ function jxCasting(rings,color,sides=20,metal=basic,flute=0){
   // Four transverse stations per palm, back to front. The palm turns
   // edge-on as it reaches the outside of the curl.
   const palm=([turn,...row],hand)=>grid(4,9,(i,j)=>{
-   const k=min(2,Math.floor(j/3)),v=j/3-k,u=i/4
+   const k=min(2,Math.floor(j/3)),v=j/3-k,u=[0,.104,.5,.896,1][i]
    const [y,l,r,z]=row[k].map((p,m)=>p+(row[k+1][m]-p)*v)
    // Thin the palm diagonally, retaining both projected edges.
    const w=hand<0?j/9:1-j/9
    const shoulder=turn*(1.45-.16*abs(w-.5))
    const x=l+(r-l)*(u+(w-u)*shoulder)
-   return [x,y,z*.82]
+   // Follow the two valleys a short way down the outside of the palm.
+   const flute=hand===1&&i===4&&(j===3||j===6)?clamp((550-y)/54,0,1):0
+   const curl=hand===1?clamp((y-466)/42,0,1)*max(0,(z-40)/80):0
+   return [x-7*flute,y,z*.82-14*curl]
   })
   const blade=(nz,y,l,r,b,f,tilt=0,sweep=0)=>grid(4,nz,(i,j)=>{
-   const u=i/4,v=j/nz
+   const u=[0,.165,.5,.835,1][i],v=nz===3?[0,.18,.82,1][j]:j/nz
    return [l+(r-l)*u,y+tilt*u+sweep*v,(b+(f-b)*v)*.82]
   })
   const leftPalm=[
-   [.1,[631,883,925,-44],[623,882,925,-11],[625,890,933,18],[642,896,938,50]],
-   [.28,[611,865,901,-80],[606,860,927,-34],[610,877,946,31],[619,909,953,76]],
-   [.33,[604,822,853,-99],[598,833,918,-42],[605,866,946,35],[611,922,965,80]],
-   [.39,[596,816,855,-105],[588,820,923,-42],[589,858,946,36],[590,930,971,86]],
-   [.4,[583,818,868,-104],[576,837,930,-40],[573,884,953,38],[569,945,978,87]],
-   [.37,[563,834,883,-84],[547,872,938,-19],[541,916,960,42],[545,952,978,86]],
-   [.28,[536,884,919,-18],[525,920,948,22],[520,940,963,51],[519,954,975,83]],
-   [.13,[506,935,952,29],[496,944,959,49],[492,950,969,69],[492,953,972,80]]
+   [.08,[625,868,930,-45],[620,863,932,-14],[623,877,936,2],[645,896,941,29]],
+   [.21,[610,848,906,-76],[606,844,932,-35],[613,864,946,13],[625,917,959,48]],
+   [.29,[602,823,872,-91],[600,822,915,-45],[614,870,949,15],[616,926,969,58]],
+   [.34,[593,814,866,-93],[586,814,919,-42],[595,859,951,17],[592,939,986,67]],
+   [.36,[576,819,865,-90],[565,830,927,-34],[559,874,965,24],[565,952,990,71]],
+   [.34,[547,835,879,-67],[536,866,937,-9],[532,914,972,42],[539,955,987,79]],
+   [.25,[528,886,917,-18],[516,921,951,26],[508,941,977,56],[511,953,980,83]],
+   [.09,[501,935,958,25],[491,944,963,51],[484,950,973,68],[489,952,976,80]]
   ]
   let left=patch(upper,5,9,2,11)
   const wrists=rim(left)
-  for(const row of leftPalm)left=join(left,palm(row,-1))
-  for(const row of [[460,948,972,47,80],[419,951,972,48,80],[363,952,971,48,79],
-   [342,950,967,48,78,6,7],[332,949,960,48,74,3,7],[330,949,955,48,66,1,4]])
+  for(const [i,row] of leftPalm.entries()){
+   left=join(left,palm(row,-1))
+   if(i===3)crease(rim(left),.76,true)
+  }
+  for(const row of [[460,948,976,51,81],[419,949,975,53,80],[363,950,974,53,79],
+   [342,949,970,54,78,6,7],[334,948,965,54,75,2,6],[331,948,963,54,67,1,4]])
    left=join(left,blade(9,...row))
   cap(left)
   const rightPalm=[
-   [.12,[630,1069,1113,-42],[618,1061,1099,-14],[626,1053,1090,16],[642,1047,1079,42]],
-   [.28,[604,1097,1125,-76],[597,1060,1107,-27],[604,1048,1084,32],[618,1039,1065,76]],
-   [.33,[592,1110,1147,-114],[583,1072,1138,-49],[569,1043,1110,36],[568,1023,1065,99]],
-   [.4,[585,1103,1152,-119],[569,1071,1136,-49],[551,1041,1104,38],[548,1013,1058,112]],
-   [.39,[570,1095,1146,-110],[551,1063,1126,-36],[535,1032,1080,45],[534,1005,1045,119]],
-   [.35,[546,1086,1129,-67],[527,1056,1102,0],[519,1024,1063,57],[520,999,1035,122]],
-   [.24,[510,1065,1105,-22],[501,1047,1081,28],[503,1021,1059,69],[504,998,1029,121]],
-   [.05,[482,1058,1079,6],[468,1048,1068,42],[471,1019,1049,83],[477,996,1029,124]]
+   [.1,[616,1067,1116,-46],[612,1052,1103,-12],[623,1038,1087,23],[639,1040,1076,52]],
+   [.23,[597,1100,1132,-80],[589,1060,1116,-22],[602,1036,1080,39],[618,1025,1058,83]],
+   [.3,[588,1124,1149,-111],[583,1072,1144,-45],[573,1034,1113,45],[573,1014,1066,106]],
+   [.33,[579,1119,1153,-116],[567,1074,1142,-45],[551,1033,1110,47],[554,999,1057,114]],
+   [.36,[564,1105,1150,-110],[548,1065,1130,-32],[532,1023,1077,54],[536,990,1037,119]],
+   [.32,[532,1088,1138,-56],[516,1056,1107,2],[525,1012,1061,64],[522,987,1032,122]],
+   [.20,[507,1064,1102,-12],[506,1046,1078,42],[506,1011,1050,80],[509,988,1030,122]],
+   [.04,[488,1056,1077,32],[472,1045,1069,61],[467,1015,1049,96],[478,989,1030,122]]
   ]
   let right=patch(upper,18,22,2,11)
   wrists.push(...rim(right))
-  for(const row of rightPalm)right=join(right,palm(row,1))
+  const grooves=[[],[]]
+  for(const [i,row] of rightPalm.entries()){
+   right=join(right,palm(row,1))
+   if(i===3)crease(rim(right),.76,true)
+   if(i===6)crease(right[4],.54)
+   if(i>=3){grooves[0].push(right[4][3]);grooves[1].push(right[4][6])}
+  }
+  for(const ids of grooves)crease(ids,.85)
   // Each finger grows out of a third of the same grid. Shared rows
   // form the two valleys without any interior end caps.
   const tips=[
-   [[455,1059,1078,8,37],[440,1060,1076,9,37,1,5],[423,1061,1073,10,32,2,14],[418,1063,1070,11,21,1,7]],
-   [[438,1036,1063,46,79],[408,1039,1062,46,79],[383,1041,1061,46,78,1,4],
-    [361,1039,1056,44,75,4,15],[351,1037,1048,43,66,3,13],[348,1037,1043,42,52,1,6]],
-   [[430,996,1030,86,123],[406,997,1030,87,123],[327,1000,1030,87,122],
-    [282,1002,1029,87,120,4,6],[261,1003,1026,86,119,10,19],[250,1003,1018,86,105,7,12],[248,1004,1009,86,93,2,4]]
+   [[455,1057,1076,35,56],[440,1058,1076,37,59,1,5],[424,1060,1073,38,56,2,12],[418,1062,1069,39,46,1,5]],
+   [[435,1030,1063,68,88],[410,1034,1063,70,93],[385,1043,1062,71,93,2,5],
+    [363,1038,1059,71,92,4,15],[352,1037,1049,71,87,3,14],[349,1038,1042,71,77,1,6]],
+   [[429,992,1033,95,125],[406,994,1033,95,125],[327,997,1032,92,117],
+    [282,1000,1031,91,111,4,6],[265,1001,1029,92,110,10,17],[254,1002,1020,93,107,8,11],[252,1003,1009,93,96,2,3]]
   ]
   tips.forEach((rows,k)=>{
    let tip=patch(right,0,4,k*3,k*3+3)
@@ -1221,10 +1275,11 @@ function jxCasting(rings,color,sides=20,metal=basic,flute=0){
   }
   for(let pass=0;pass<2;pass++){
    const out=[],faces=[],edges=new Map(),corners=new Map()
+   const pair=(a,b)=>min(a,b)*pts.length+max(a,b)
    for(const q of quads){
     const center=avg(...q.map(i=>pts[i])),fc=out.push(center)-1
     const mids=q.map((a,k)=>{
-     const b=q[(k+1)%4],key=min(a,b)*pts.length+max(a,b)
+     const b=q[(k+1)%4],key=pair(a,b)
      let c=corners.get(a)
      if(!c){c={id:out.push(null)-1,sum:[0,0,0],n:0};corners.set(a,c)}
      c.n++
@@ -1242,19 +1297,57 @@ function jxCasting(rings,color,sides=20,metal=basic,flute=0){
    }
    for(const [a,{id,sum,n}] of corners)
     out[id]=pts[a].map((p,k)=>p*(1-2/n)+sum[k]/(n*n))
+   for(const fold of folds){
+    const {ids,weight,closed}=fold,n=ids.length,next=[]
+    const press=(id,p)=>{out[id]=out[id].map((x,k)=>x+weight*(p[k]-x))}
+    ids.forEach((a,i)=>{
+     const b=ids[(i+1)%n],id=corners.get(a).id
+     next.push(id)
+     if(closed||i>0&&i<n-1)press(id,avg(pts[a],pts[a],pts[ids[(i+n-1)%n]],pts[b]))
+     if(closed||i<n-1){
+      const mid=edges.get(pair(a,b))
+      press(mid,avg(pts[a],pts[b]));next.push(mid)
+     }
+    })
+    fold.ids=next
+   }
    pts=out;quads=faces
   }
-  const pos=[],idx=[]
-  for(const [x,y,z] of pts)pos.push((x-996)/74,2.279+(1064-y)/74,z/74)
+  const pos=[],idx=[],tint=[]
+  for(const [x,y,z] of pts){
+   pos.push((x-996)/74,2.279+(1064-y)/74,z/74)
+   // Soft contact shading inside the folded palms and along the slit.
+   const waist=Math.exp(-(((y-614)/35)**2+((abs(x-996)-114)/49)**2+(z/79)**2))
+   const slit=clamp((y-719)/36,0,1)*Math.exp(-(((x-996)/14)**2+(z/30)**2))
+   const shade=1-.54*waist-.42*slit
+   tint.push(shade,shade,shade)
+  }
   for(const [a,b,c,d] of quads)idx.push(a,b,c,a,c,d)
   const g=new T.BufferGeometry()
   g.setAttribute('position',new T.Float32BufferAttribute(pos,3))
+  g.setAttribute('color',new T.Float32BufferAttribute(tint,3))
   g.setIndex(idx);g.computeVertexNormals()
   return g
  }
- const lacquer=new T.MeshPhysicalMaterial({roughness:.199,metalness:.39,clearcoat:.49,clearcoatRoughness:.134,envMapIntensity:.75})
+ const lacquer=mat({roughness:.216,metalness:.33,envMapIntensity:.62,vertexColors:true})
  lacquer.name='心声 · 朱红烤漆'
- put(heartCasting(),lacquer,0xc7080c,0,0,sz,1,1,1)
+ // A broad reflection of the sky above the treeline. Use the incident
+ // lighting as the source so the paint also goes dark at night.
+ lacquer.customProgramCacheKey=()=>'xinsheng-enamel-v1'
+ lacquer.onBeforeCompile=s=>{
+  s.fragmentShader=s.fragmentShader.replace('#include <opaque_fragment>',`
+   vec3 eyeDir=normalize(vViewPosition);
+   vec3 refl=inverseTransformDirection(reflect(-eyeDir,normal),viewMatrix);
+   float skyMix=smoothstep(.12,.35,refl.y);
+   float groundMix=1.-smoothstep(-.48,-.06,refl.y);
+   float rim=pow(clamp(1.-dot(eyeDir,normal),0.,1.),3.);
+   float lightLevel=clamp(outgoingLight.r,0.,1.);
+   outgoingLight*=.61+.37*skyMix+.12*groundMix;
+   outgoingLight+=lightLevel*vec3(.88,.94,1.)*(.011+.29*rim)*skyMix;
+   outgoingLight/=1.+vec3(.33,2.35,2.35)*outgoingLight;
+   #include <opaque_fragment>`)
+ }
+ put(heartCasting(),lacquer,0xe10d08,0,0,sz,1,1,1)
  const bowl=turned([[0,0],[.34,0],[.34,.04],[.25,.085],[.215,.18],[.29,.235],[.46,.286],[.65,.38],[.78,.51],[.815,.53],[.814,.56],[.83,.59],[.86,.665],[.86,.705],[.79,.705],[.748,.645],[.66,.42],[0,.39]],40)
  const sandstone=stoneFinish(122,.68,41),flowers=mat({roughness:.8})
  for(let s of [-1,1])for(let t of [-1,1]){
